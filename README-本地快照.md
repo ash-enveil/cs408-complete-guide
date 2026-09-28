@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 6 轮，feat/20-edge-points）做了什么
+## 本轮（第 7 轮，feat/21-problem-bank）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/21-problem-bank`（从 `feat/20-edge-points` 切出；master、feat/15–20 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **21-大题专项训练与计算题库**（6 个文件：README + 数据结构算法大题 / 组原计算 / OS 计算 / 网络计算 四类专项 + 答案详解）——分题型大题题库（40+ 变式），与 16 选择题易错、17 完整模拟卷、14 代码模板互补 | `21-大题专项训练与计算题库/` |
+| 优化已生成内容 | 新增 **optimize/09 既有内容复核与勘误清单**：复核 20-* 冷门考点（22 项全部通过）；对 21-* 全部题目数值脚本核验（初稿 3 处笔误——OPT 4 框 10→8、C-SCAN 范围 0–99→0–199 且答案 354→370、CRC 余数 1001→1010——交付前已全部修正） | `optimize-已有内容优化修订/` |
+
+## 第 6 轮（feat/20-edge-points）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -60,7 +68,8 @@ feat/16-error-book          b8d7cc7 feat: 16-新增易错题专项与错题管�
 feat/17-mock-exam           58378bb feat: 17-新增冲刺模拟卷与精析；optimize/05 复核勘误
 feat/18-knowledge-map       6df4a7e feat: 18-新增四科知识框架与思维导图；optimize/06 复核17-*模拟卷并修正拓扑题选项
 feat/19-re-exam-guide       0067b07 feat: 19-新增复试准备指南（流程/机试/面试/英语/调剂）；optimize/07 复核18-*知识框架38项全部通过
-feat/20-edge-points         （本轮，基于 0067b07 新增 20-* 与 optimize/08）
+feat/20-edge-points         b23eaea feat: 20-新增冷门考点与边角知识补全（四科各一册+自测清单）；optimize/08 复核19-*复试指南42项全部通过
+feat/21-problem-bank        （本轮，基于 b23eaea 新增 21-* 与 optimize/09）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -76,7 +85,8 @@ feat/20-edge-points         （本轮，基于 0067b07 新增 20-* 与 optimize/
 18-四科知识框架与思维导图（第 4 轮新增）
 19-复试准备指南（第 5 轮新增）
 20-冷门考点与边角知识补全（第 6 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–08）
+21-大题专项训练与计算题库（第 7 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–09）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -94,13 +104,14 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/20-edge-points:refs/heads/feat/20-edge-points
+git push origin feat/21-problem-bank:refs/heads/feat/21-problem-bank
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
 # git push origin feat/17-mock-exam:refs/heads/feat/17-mock-exam
 # git push origin feat/18-knowledge-map:refs/heads/feat/18-knowledge-map
 # git push origin feat/19-re-exam-guide:refs/heads/feat/19-re-exam-guide
+# git push origin feat/20-edge-points:refs/heads/feat/20-edge-points
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
