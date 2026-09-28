@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 为空 / GitHub MCP 工具不可用 / 仓库为私有 404 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 3 轮，feat/17-os-process-scheduling）做了什么
+## 本轮（第 4 轮，feat/18-cpu-pipeline）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/18-cpu-pipeline`（从 `feat/17-os-process-scheduling` 切出；master 与 feat/15、16、17 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **18-计算机组成原理·CPU与指令流水线专项**（5 个文件：README、指令系统与寻址方式、CPU结构与数据通路、指令流水线详解、6 道自编计算例题） | `18-计算机组成原理·CPU与指令流水线专项/` |
+| 优化已生成内容 | 新增 **optimize/06 组成原理与流水线相关已有内容复核与修订清单**（R1–R5 共 5 项口径复核修订动作，对齐 15-*/16-01/optimize-01 与 18-*） | `optimize-已有内容优化修订/` |
+
+## 第 3 轮（feat/17-os-process-scheduling）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -33,7 +41,8 @@
 master                      2970528 docs: 本地快照基线说明（master 分支，不含远程已有内容）
 feat/15-real-exam-analysis  6fc8f4a feat: 15-新增复习时间线，选择题陷阱例题与大题实战模板
 feat/16-error-book          b8d7cc7 feat: 16-新增易错题专项与错题管理；补充真题考点复核清单与时间线优化执行版
-feat/17-os-process-scheduling （本轮，基于 b8d7cc7 新增 17-* 与 optimize/05）
+feat/17-os-process-scheduling 624cb80 feat: 新增 17-操作系统进程与调度专项；补充 OS 口径复核清单 R1-R5
+feat/18-cpu-pipeline        （本轮，基于 624cb80 新增 18-* 与 optimize/06）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -46,28 +55,30 @@ feat/17-os-process-scheduling （本轮，基于 b8d7cc7 新增 17-* 与 optimiz
 15-真题考点分布与命题规律（第 1 轮新增）
 16-易错题专项与错题管理（第 2 轮新增）
 17-操作系统进程与调度专项（第 3 轮新增）
-optimize-已有内容优化修订（持续累积：公式总表 / 体检清单 / 真题考点复核 / 时间线优化执行版 / OS 口径复核）
+18-计算机组成原理·CPU与指令流水线专项（第 4 轮新增）
+optimize-已有内容优化修订（持续累积：公式总表 / 体检清单 / 真题考点复核 / 时间线优化执行版 / OS 口径复核 / 组成原理口径复核）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
 
-**方式 A（推荐）**：在已配置 SSH 凭证的机器上克隆远程仓库，把本目录下的 15-…/、16-…/、17-…/ 与 optimize-…/ 文件夹复制进仓库根目录，更新根 README 目录树后提交推送：
+**方式 A（推荐）**：在已配置 SSH 凭证的机器上克隆远程仓库，把本目录下的 15-…/、16-…/、17-…/、18-…/ 与 optimize-…/ 文件夹复制进仓库根目录，更新根 README 目录树后提交推送：
 
 ```bash
 git clone git@github.com:Lili-art-user/cs408-complete-guide.git
-# 复制 15-…/、16-…/、17-…/ 与 optimize-…/ 四个文件夹进仓库根目录
-# 编辑根 README.md：把 15-…、16-…、17-… 与 optimize-… 加入目录树和考点地图表格
-git add -A && git commit -m "feat: 新增 15-真题考点分布、16-易错题专项、17-操作系统进程与调度专项；补充公式总表与多轮复核修订清单"
+# 复制 15-…/、16-…/、17-…/、18-…/ 与 optimize-…/ 五个文件夹进仓库根目录
+# 编辑根 README.md：把 15-…、16-…、17-…、18-… 与 optimize-… 加入目录树和考点地图表格
+git add -A && git commit -m "feat: 新增 15-真题考点、16-易错题专项、17-OS进程调度专项、18-组成原理CPU与流水线专项；补充公式总表与多轮复核修订清单"
 git push origin master
 ```
 
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/17-os-process-scheduling:refs/heads/feat/17-os-process-scheduling
+git push origin feat/18-cpu-pipeline:refs/heads/feat/18-cpu-pipeline
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
+# git push origin feat/17-os-process-scheduling:refs/heads/feat/17-os-process-scheduling
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
