@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 4 轮，feat/18-knowledge-map）做了什么
+## 本轮（第 5 轮，feat/19-re-exam-guide）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/19-re-exam-guide`（从 `feat/18-knowledge-map` 切出；master、feat/15–18 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **19-复试准备指南**（6 个文件：README + 复试流程与时间线 / 机试准备与常用算法模板 / 408 复试面试问答集 / 英语面试与联系导师 / 调剂与录取流程）——把仓库从「初试备考」拓展到「考研全流程」 | `19-复试准备指南/` |
+| 优化已生成内容 | 新增 **optimize/07 既有内容复核与勘误清单**：对 18-* 四科知识框架做 38 项数值/事实复核（全部通过、无勘误），并完成 18 ↔ 15/16/17 交叉一致性核对 | `optimize-已有内容优化修订/` |
+
+## 第 4 轮（feat/18-knowledge-map）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -42,7 +50,8 @@ master                      2970528 docs: 本地快照基线说明（master 分�
 feat/15-real-exam-analysis  6fc8f4a feat: 15-新增复习时间线，选择题陷阱例题与大题实战模板
 feat/16-error-book          b8d7cc7 feat: 16-新增易错题专项与错题管理；补充真题考点复核清单与时间线优化执行版
 feat/17-mock-exam           58378bb feat: 17-新增冲刺模拟卷与精析；optimize/05 复核勘误
-feat/18-knowledge-map       （本轮，基于 58378bb 新增 18-* 与 optimize/06）
+feat/18-knowledge-map       6df4a7e feat: 18-新增四科知识框架与思维导图；optimize/06 复核17-*模拟卷并修正拓扑题选项
+feat/19-re-exam-guide       （本轮，基于 6df4a7e 新增 19-* 与 optimize/07）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -56,7 +65,8 @@ feat/18-knowledge-map       （本轮，基于 58378bb 新增 18-* 与 optimize/
 16-易错题专项与错题管理（第 2 轮新增）
 17-冲刺模拟卷与精析（第 3 轮新增）
 18-四科知识框架与思维导图（第 4 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05、06）
+19-复试准备指南（第 5 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05、06、07）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -74,11 +84,12 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/18-knowledge-map:refs/heads/feat/18-knowledge-map
+git push origin feat/19-re-exam-guide:refs/heads/feat/19-re-exam-guide
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
 # git push origin feat/17-mock-exam:refs/heads/feat/17-mock-exam
+# git push origin feat/18-knowledge-map:refs/heads/feat/18-knowledge-map
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
