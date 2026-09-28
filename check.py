@@ -93,6 +93,8 @@ def main():
             cdir = os.path.join(sdir, ch)
             if not os.path.isdir(cdir):
                 continue
+            if ch.startswith("00-"):  # 资源目录（如 00-扩展知识点），非章节，不检查
+                continue
             label = f"{subj}/{ch}"
             main = os.path.join(cdir, "README.md")
             if not os.path.exists(main):
