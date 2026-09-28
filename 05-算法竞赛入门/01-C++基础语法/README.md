@@ -498,3 +498,201 @@ int main() {
 | `void swap(int *a, int *b)` | `void swap(int &a, int &b)` 或库函数 swap | 免指针 |
 | `char s[N]` + strcpy/strcmp | `string` | 拼接比较直接用运算符 |
 | 手写 gcd | `__gcd(a, b)` | 一行搞定 |
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:结构体 + 多关键字排序([演示/01-结构体与多关键字排序.cpp](演示/01-结构体与多关键字排序.cpp))
+
+**演示点**:结构体定义、const 成员函数、cmp 函数做 sort 的自定义排序(先总分降序、再姓名升序)、setw 对齐输出。
+
+```cpp
+// 演示 1:结构体 + 多关键字排序 —— 竞赛中最常用的自定义排序
+// 编译:g++ -std=c++17 -O2 01-结构体与多关键字排序.cpp -o demo && ./demo
+#include <iostream>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <iomanip>
+using namespace std;
+
+struct Student {
+    string name;
+    int chinese, math;
+    int total() const { return chinese + math; }   // const 成员函数:不修改自身
+};
+
+/* 多关键字:总分降序;总分相同按姓名字典序升序 */
+bool cmp(const Student &a, const Student &b) {
+    if (a.total() != b.total()) return a.total() > b.total();
+    return a.name < b.name;
+}
+
+int main() {
+    vector<Student> v = {
+        {"zhang", 90, 85}, {"li", 95, 80}, {"wang", 88, 87},
+        {"zhao", 95, 80},  {"qian", 70, 60},
+    };
+    sort(v.begin(), v.end(), cmp);
+    cout << "姓名    语文  数学  总分\n";
+    for (auto &s : v)
+        cout << left << setw(8) << s.name << setw(6) << s.chinese
+             << setw(6) << s.math << s.total() << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-结构体与多关键字排序.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+姓名    语文  数学  总分
+li      95    80    175
+wang    88    87    175
+zhang   90    85    175
+zhao    95    80    175
+qian    70    60    130
+```
+
+
+### 演示 2:string 与文本处理([演示/02-string与文本处理.cpp](演示/02-string与文本处理.cpp))
+
+**演示点**:stringstream 按空格拆分、find 查找、substr 截取、isdigit+stoi 提取数字求和、toupper 逐字符变换。
+
+```cpp
+// 演示 2:string 与文本处理 —— 拆分、查找、截取、数字提取、逐字符变换
+// 编译:g++ -std=c++17 -O2 02-string与文本处理.cpp -o demo && ./demo
+#include <iostream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <cctype>
+using namespace std;
+
+int main() {
+    string line = "the quick brown fox jumps 42 dogs 7 times";
+
+    // 1. 按空格拆分:stringstream 是竞赛拆分最省事的写法
+    vector<string> words;
+    stringstream ss(line);
+    string w;
+    while (ss >> w) words.push_back(w);
+    cout << "单词个数:" << words.size() << "\n";
+
+    // 2. 查找与截取:find 返回下标,找不到返回 string::npos
+    cout << "fox 首次出现的下标:" << line.find("fox") << "\n";
+    cout << "截取 [4,9):" << line.substr(4, 5) << "\n";
+
+    // 3. 提取数字并求和:isdigit 判断 + stoi 转换
+    int sum = 0;
+    for (auto &x : words)
+        if (isdigit((unsigned char)x[0])) sum += stoi(x);
+    cout << "数字之和:" << sum << "\n";
+
+    // 4. 逐字符变换:首字母大写
+    for (auto &x : words) x[0] = toupper((unsigned char)x[0]);
+    for (auto &x : words) cout << x << " ";
+    cout << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-string与文本处理.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+单词个数:9
+fox 首次出现的下标:16
+截取 [4,9):quick
+数字之和:49
+The Quick Brown Fox Jumps 42 Dogs 7 Times 
+```
+
+
+### 演示 3:对拍——用暴力解检验高效解([演示/03-对拍演示.cpp](演示/03-对拍演示.cpp))
+
+**演示点**:mt19937 固定种子造随机数据、O(n²) 暴力与 O(n) Kadane 对比一万组、不一致时输出反例数据。
+
+```cpp
+// 演示 3:对拍 —— 用"暴力解"检验"高效解",竞赛保命技能
+// 编译:g++ -std=c++17 -O2 03-对拍演示.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <climits>
+#include <random>
+using namespace std;
+
+/* 暴力 O(n^2):枚举所有子段,求最大子段和 */
+long long brute(const vector<int> &a) {
+    long long best = LLONG_MIN;
+    for (size_t i = 0; i < a.size(); i++) {
+        long long s = 0;
+        for (size_t j = i; j < a.size(); j++) {
+            s += a[j];
+            best = max(best, s);
+        }
+    }
+    return best;
+}
+
+/* 高效 O(n):Kadane 动态规划 */
+long long fast(const vector<int> &a) {
+    long long best = LLONG_MIN, cur = LLONG_MIN;
+    for (int x : a) {
+        cur = max(cur + (long long)x, (long long)x);
+        best = max(best, cur);
+    }
+    return best;
+}
+
+mt19937 rng(2026);   // 固定种子:结果可复现
+
+int main() {
+    const int ROUNDS = 10000;
+    for (int t = 1; t <= ROUNDS; t++) {
+        int n = (int)(rng() % 8) + 1;
+        vector<int> a(n);
+        for (int &x : a) x = (int)(rng() % 21) - 10;   // 元素取 [-10,10]
+        if (brute(a) != fast(a)) {
+            cout << "第 " << t << " 组发现不一致!数据:";
+            for (int x : a) cout << x << " ";
+            cout << "\n暴力=" << brute(a) << " 快解=" << fast(a) << "\n";
+            return 1;
+        }
+    }
+    cout << ROUNDS << " 组随机数据对拍全部通过\n";
+
+    vector<int> demo = {-2, 1, -3, 4, -1, 2, 1, -5, 4};
+    cout << "示例 {-2,1,-3,4,-1,2,1,-5,4} 最大子段和 = " << fast(demo)
+         << "(来自子段 4,-1,2,1)\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-对拍演示.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+10000 组随机数据对拍全部通过
+示例 {-2,1,-3,4,-1,2,1,-5,4} 最大子段和 = 6(来自子段 4,-1,2,1)
+```

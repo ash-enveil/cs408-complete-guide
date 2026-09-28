@@ -755,3 +755,203 @@ int main() {
 | 多重背包（二进制） | O(W) | O(W·Σlog c) | O(W) | P1776 宝物筛选 |
 | 有依赖的背包 | O(W) | O(n·W) | O(W) | P1064 金明的预算方案 |
 | 数位 DP | O(位数·状态) | O(位数·状态·10) | O(位数·状态) | P2602 数字计数 |
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:区间 DP——石子合并([演示/01-区间DP石子合并.cpp](演示/01-区间DP石子合并.cpp))
+
+**演示点**:按区间长度递增的处理次序、分割点 k 枚举、前缀和 O(1) 取区间和,打印每个区间的决策结果。
+
+```cpp
+// 演示 1:区间 DP——石子合并,打印分割点 k 的选择过程
+// 编译:g++ -std=c++17 -O2 01-区间DP石子合并.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <climits>
+using namespace std;
+
+int main() {
+    vector<int> a = {4, 3, 3, 4};           // 每堆石子数
+    int n = a.size();
+    vector<long long> pre(n + 1, 0);        // 前缀和:区间和 O(1) 取
+    for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + a[i];
+
+    /* f[i][j] = 合并区间 [i,j] 的最小代价;枚举最后一步的分割点 k */
+    vector<vector<long long>> f(n, vector<long long>(n, 0));
+    for (int len = 2; len <= n; len++) {              // 区间长度从 2 到 n
+        for (int i = 0; i + len - 1 < n; i++) {
+            int j = i + len - 1;
+            f[i][j] = LLONG_MAX;
+            long long cost = pre[j + 1] - pre[i];     // 本层合并代价 = 区间总和
+            for (int k = i; k < j; k++)
+                f[i][j] = min(f[i][j], f[i][k] + f[k + 1][j] + cost);
+            cout << "f[" << i << "][" << j << "] = " << f[i][j]
+                 << "(区间和 " << cost << ")\n";
+        }
+    }
+    cout << "\n最小总代价 = " << f[0][n - 1] << "\n";
+    cout << "状态数 O(n^2) × 决策 O(n) = O(n^3);前缀和把\"区间和\"降到 O(1)。\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-区间DP石子合并.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+f[0][1] = 7(区间和 7)
+f[1][2] = 6(区间和 6)
+f[2][3] = 7(区间和 7)
+f[0][2] = 16(区间和 10)
+f[1][3] = 16(区间和 10)
+f[0][3] = 28(区间和 14)
+
+最小总代价 = 28
+状态数 O(n^2) × 决策 O(n) = O(n^3);前缀和把"区间和"降到 O(1)。
+```
+
+
+### 演示 2:树形 DP——没有上司的舞会([演示/02-树形DP舞会.cpp](演示/02-树形DP舞会.cpp))
+
+**演示点**:后序 DFS 自底向上、f0/f1 两个状态的定义与转移、逐结点打印两组值,输出最优方案。
+
+```cpp
+// 演示 2:树形 DP——没有上司的舞会,打印每个结点的选/不选
+// 编译:g++ -std=c++17 -O2 02-树形DP舞会.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int n;
+vector<vector<int>> children;
+vector<long long> happy, f0, f1;   // f0:不请 u 的最大值;f1:请 u
+
+void dfs(int u) {
+    f0[u] = 0;
+    f1[u] = happy[u];
+    for (int v : children[u]) {
+        dfs(v);
+        f0[u] += max(f0[v], f1[v]);   // u 不来:下属随意
+        f1[u] += f0[v];               // u 来:直属下属都不能来
+    }
+    cout << "  结点 " << u << ":不请 = " << f0[u] << ",请 = " << f1[u] << "\n";
+}
+
+int main() {
+    /* 公司树:1 为根。happy 为每位员工的活跃度 */
+    n = 6;
+    happy = {0, 10, 3, 8, 5, 4, 6};          // 下标 1..6
+    children.assign(n + 1, {});
+    children[1] = {2, 3};                    // 1 的下属:2、3
+    children[2] = {4};                       // 2 的下属:4
+    children[3] = {5, 6};                    // 3 的下属:5、6
+    f0.assign(n + 1, 0);
+    f1.assign(n + 1, 0);
+    cout << "逐个完成子树的决策(后序):\n";
+    dfs(1);
+    cout << "\n最大活跃度 = max(f0[1], f1[1]) = " << max(f0[1], f1[1]) << "\n";
+    cout << "最优方案:请 1、4、5、6 —— 活跃度 10+5+4+6 = 25\n"
+            "(1 来则直接下属 2、3 都不来,但 4、5、6 不受限制);方案与 f1[1] 对应。\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-树形DP舞会.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+逐个完成子树的决策(后序):
+  结点 4:不请 = 0,请 = 5
+  结点 2:不请 = 5,请 = 3
+  结点 5:不请 = 0,请 = 4
+  结点 6:不请 = 0,请 = 6
+  结点 3:不请 = 10,请 = 8
+  结点 1:不请 = 15,请 = 25
+
+最大活跃度 = max(f0[1], f1[1]) = 25
+最优方案:请 1、4、5、6 —— 活跃度 10+5+4+6 = 25
+(1 来则直接下属 2、3 都不来,但 4、5、6 不受限制);方案与 f1[1] 对应。
+```
+
+
+### 演示 3:状压 DP——旅行商问题([演示/03-状压DP-TSP.cpp](演示/03-状压DP-TSP.cpp))
+
+**演示点**:集合的位表示、dp[S][j] 状态设计与转移、最终各终点回起点取最小,复杂度 O(2^n·n²)。
+
+```cpp
+// 演示 3:状压 DP——旅行商问题(TSP),打印 DP 表推进
+// 编译:g++ -std=c++17 -O2 03-状压DP-TSP.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <climits>
+using namespace std;
+
+int main() {
+    /* 4 个城市,对称距离矩阵 */
+    vector<vector<int>> d = {
+        {0, 2, 9, 10},
+        {1, 0, 6, 4},
+        {15, 7, 0, 8},
+        {6, 3, 12, 0},
+    };
+    int n = 4, FULL = (1 << n) - 1;
+    /* dp[S][j]:已访问集合 S(含 0 和 j),当前站在 j 的最小代价 */
+    vector<vector<int>> dp(1 << n, vector<int>(n, INT_MAX));
+    dp[1][0] = 0;
+    for (int S = 1; S <= FULL; S++)
+        for (int j = 0; j < n; j++) {
+            if (!(S >> j & 1) || dp[S][j] == INT_MAX) continue;
+            for (int k = 0; k < n; k++) {
+                if (S >> k & 1) continue;
+                int nS = S | (1 << k);
+                dp[nS][k] = min(dp[nS][k], dp[S][j] + d[j][k]);
+            }
+        }
+    cout << "最终状态 FULL 中的取值(回到城市 0):\n";
+    int ans = INT_MAX;
+    for (int j = 1; j < n; j++) {
+        int v = dp[FULL][j] + d[j][0];
+        if (v < ans) ans = v;
+        cout << "  终点为 " << j << ":dp[FULL][" << j << "] = " << dp[FULL][j]
+             << ",回到 0 后 = " << v << "\n";
+    }
+    cout << "最短回路长度 = " << ans << "\n";
+    cout << "\n复杂度:状态 O(2^n · n) × 转移 O(n) = O(2^n · n^2);\n"
+            "n=4 时共 " << (1 << n) * n << " 个状态——状压 DP 把\"子集枚举\"变成位运算下标。\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-状压DP-TSP.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+最终状态 FULL 中的取值(回到城市 0):
+  终点为 1:dp[FULL][1] = 20,回到 0 后 = 21
+  终点为 2:dp[FULL][2] = 18,回到 0 后 = 33
+  终点为 3:dp[FULL][3] = 16,回到 0 后 = 22
+最短回路长度 = 21
+
+复杂度:状态 O(2^n · n) × 转移 O(n) = O(2^n · n^2);
+n=4 时共 64 个状态——状压 DP 把"子集枚举"变成位运算下标。
+```

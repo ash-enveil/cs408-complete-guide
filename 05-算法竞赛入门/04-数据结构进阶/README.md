@@ -792,3 +792,237 @@ void kmp(char s[], int n, char p[], int m) { // 输出 p 在 s 中所有起点�
 | 稀疏表 ST | O(n log n) | 不支持 | **O(1)** | O(n log n) | ~15 行 |
 | Trie | — | O(串长) | O(串长) | O(总长×字符集) | ~20 行 |
 | KMP | O(m) | — | O(n + m) | O(m) | ~15 行 |
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:并查集(路径压缩 + 按大小合并)([演示/01-并查集.cpp](演示/01-并查集.cpp))
+
+**演示点**:find 路径压缩、unite 小树挂大树与无效合并跳过、每次合并的过程输出、最终代表元与连通分量计数。
+
+```cpp
+// 演示 1:并查集(路径压缩 + 按大小合并)—— 打印合并与压缩过程
+// 编译:g++ -std=c++17 -O2 01-并查集.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> fa, siz;
+
+int find(int x) {
+    if (fa[x] == x) return x;
+    return fa[x] = find(fa[x]);          // 路径压缩:沿途结点直接挂到根
+}
+
+bool unite(int a, int b) {
+    int ra = find(a), rb = find(b);
+    if (ra == rb) {
+        cout << "  Union(" << a << "," << b << "):已在同一集合,跳过\n";
+        return false;
+    }
+    if (siz[ra] < siz[rb]) swap(ra, rb);  // 按大小合并:小树挂大树
+    fa[rb] = ra;
+    siz[ra] += siz[rb];
+    cout << "  Union(" << a << "," << b << "):根 " << rb << " 挂到根 " << ra
+         << ",新集合大小 " << siz[ra] << "\n";
+    return true;
+}
+
+int main() {
+    int n = 8;
+    fa.resize(n + 1);
+    siz.assign(n + 1, 1);
+    for (int i = 1; i <= n; i++) fa[i] = i;
+
+    vector<pair<int, int>> ops = {{1, 2}, {3, 4}, {2, 4}, {5, 6}, {1, 4}, {7, 8}, {1, 7}, {3, 6}};
+    cout << "依次合并:\n";
+    for (auto [a, b] : ops) unite(a, b);
+
+    cout << "\n最终每个元素所在集合的代表元:\n";
+    for (int i = 1; i <= n; i++) cout << i << " → " << find(i) << "\n";
+    int cnt = 0;
+    for (int i = 1; i <= n; i++) cnt += (find(i) == i);
+    cout << "连通分量(集合)个数:" << cnt << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-并查集.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+依次合并:
+  Union(1,2):根 2 挂到根 1,新集合大小 2
+  Union(3,4):根 4 挂到根 3,新集合大小 2
+  Union(2,4):根 3 挂到根 1,新集合大小 4
+  Union(5,6):根 6 挂到根 5,新集合大小 2
+  Union(1,4):已在同一集合,跳过
+  Union(7,8):根 8 挂到根 7,新集合大小 2
+  Union(1,7):根 7 挂到根 1,新集合大小 6
+  Union(3,6):根 5 挂到根 1,新集合大小 8
+
+最终每个元素所在集合的代表元:
+1 → 1
+2 → 1
+3 → 1
+4 → 1
+5 → 1
+6 → 1
+7 → 1
+8 → 1
+连通分量(集合)个数:1
+```
+
+
+### 演示 2:树状数组单点加与区间和([演示/02-树状数组.cpp](演示/02-树状数组.cpp))
+
+**演示点**:lowbit 原理可视化(打印 add 时被更新的下标)、前缀和查询、与暴力双重循环对全部区间验证一致。
+
+```cpp
+// 演示 2:树状数组 —— 单点加 + 区间和,与暴力对照验证
+// 编译:g++ -std=c++17 -O2 02-树状数组.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <cstring>
+using namespace std;
+
+struct BIT {
+    int n;
+    vector<long long> t;
+    BIT(int n) : n(n), t(n + 1, 0) {}
+    int lowbit(int x) { return x & (-x); }
+    void add(int i, long long v) {           // 单点加
+        for (; i <= n; i += lowbit(i)) t[i] += v;
+    }
+    long long ask(int i) {                   // 前缀和 [1..i]
+        long long s = 0;
+        for (; i > 0; i -= lowbit(i)) s += t[i];
+        return s;
+    }
+    long long range(int l, int r) { return ask(r) - ask(l - 1); }
+};
+
+int main() {
+    vector<int> a = {0, 5, 2, 7, 1, 9, 4};   // 下标从 1 开始,a[0] 不用
+    int n = (int)a.size() - 1;
+    BIT bit(n);
+    cout << "建树状数组(逐个单点加):\n";
+    for (int i = 1; i <= n; i++) {
+        bit.add(i, a[i]);
+        cout << "  add(" << i << "," << a[i] << ")  树内被更新的下标:";
+        for (int j = i; j <= n; j += bit.lowbit(j)) cout << j << " ";
+        cout << "\n";
+    }
+    cout << "区间 [2,5] 的和:树状数组 = " << bit.range(2, 5);
+    long long brute = 0;
+    for (int i = 2; i <= 5; i++) brute += a[i];
+    cout << ",暴力 = " << brute << " ✓\n";
+
+    cout << "执行 add(3, 10) 后:\n";
+    bit.add(3, 10);
+    for (int l = 1; l <= n; l++)
+        for (int r = l; r <= n; r++) {
+            long long s1 = bit.range(l, r), s2 = 0;
+            for (int i = l; i <= r; i++) s2 += a[i] + (i == 3 ? 10 : 0);
+            if (s1 != s2) { cout << "验证失败 [" << l << "," << r << "]\n"; return 1; }
+        }
+    cout << "  全部 " << n * (n + 1) / 2 << " 个区间的区间和与暴力一致 ✓\n";
+    cout << "区间 [2,6] 的和 = " << bit.range(2, 6) << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-树状数组.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+建树状数组(逐个单点加):
+  add(1,5)  树内被更新的下标:1 2 4 
+  add(2,2)  树内被更新的下标:2 4 
+  add(3,7)  树内被更新的下标:3 4 
+  add(4,1)  树内被更新的下标:4 
+  add(5,9)  树内被更新的下标:5 6 
+  add(6,4)  树内被更新的下标:6 
+区间 [2,5] 的和:树状数组 = 19,暴力 = 19 ✓
+执行 add(3, 10) 后:
+  全部 21 个区间的区间和与暴力一致 ✓
+区间 [2,6] 的和 = 33
+```
+
+
+### 演示 3:单调队列滑动窗口最大值([演示/03-单调队列滑动窗口.cpp](演示/03-单调队列滑动窗口.cpp))
+
+**演示点**:队头出界弹出、队尾劣值弹出、队列内下标单调递减,逐步打印窗口与队列状态,O(n) 结论。
+
+```cpp
+// 演示 3:单调队列 —— 滑动窗口最大值,打印每一步窗口与队列状态
+// 编译:g++ -std=c++17 -O2 03-单调队列滑动窗口.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <deque>
+using namespace std;
+
+int main() {
+    vector<int> a = {4, 3, 5, 4, 3, 3, 6, 7};
+    int k = 3, n = a.size();
+    deque<int> dq;                            // 存下标,队列内值单调递减(求最大值)
+    cout << "数组:";
+    for (int x : a) cout << x << " ";
+    cout << "\n窗口大小 k = " << k << "\n\n";
+
+    for (int i = 0; i < n; i++) {
+        /* 1. 队头出界(下标 <= i-k)则弹出 */
+        if (!dq.empty() && dq.front() <= i - k) dq.pop_front();
+        /* 2. 队尾比当前元素小或等 → 永远当不了最大值,弹出 */
+        while (!dq.empty() && a[dq.back()] <= a[i]) dq.pop_back();
+        dq.push_back(i);
+        /* 3. 窗口形成后输出 */
+        if (i >= k - 1) {
+            cout << "窗口 [" << a[i - k + 1];
+            for (int j = i - k + 2; j <= i; j++) cout << "," << a[j];
+            cout << "] 最大值 = " << a[dq.front()]
+                 << "(队内下标:";
+            for (int j : dq) cout << j << " ";
+            cout << ")\n";
+        }
+    }
+    cout << "\n每个元素最多进出队一次,总时间 O(n)。\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-单调队列滑动窗口.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+数组:4 3 5 4 3 3 6 7 
+窗口大小 k = 3
+
+窗口 [4,3,5] 最大值 = 5(队内下标:2 )
+窗口 [3,5,4] 最大值 = 5(队内下标:2 3 )
+窗口 [5,4,3] 最大值 = 5(队内下标:2 3 4 )
+窗口 [4,3,3] 最大值 = 4(队内下标:3 5 )
+窗口 [3,3,6] 最大值 = 6(队内下标:6 )
+窗口 [3,6,7] 最大值 = 7(队内下标:7 )
+
+每个元素最多进出队一次,总时间 O(n)。
+```

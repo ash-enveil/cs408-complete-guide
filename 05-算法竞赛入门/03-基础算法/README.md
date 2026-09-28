@@ -14,8 +14,8 @@
 4. [双指针与滑动窗口](#四双指针与滑动窗口)
 5. [贪心](#五贪心)
 6. [递归与分治](#六递归与分治)
-7. [深度优先搜索 DFS](#七深度优先搜索dfs)
-8. [广度优先搜索 BFS](#八广度优先搜索bfs)
+7. [深度优先搜索 DFS](#七深度优先搜索-dfs)
+8. [广度优先搜索 BFS](#八广度优先搜索-bfs)
 9. [动态规划入门](#九动态规划入门)
 10. [前缀和与差分](#十前缀和与差分)
 11. [本章易错点汇总](#十一本章易错点汇总)
@@ -898,3 +898,208 @@ int main() {
 16. **汉诺塔步数 2ⁿ − 1**：n=64 永远算不完；不要尝试对大 n 实际运行递归，直接用公式输出步数。
 17. **多源 BFS**：所有源点同时入队、`dist` 同时初始化为 0，等价于"虚拟超级源点"做单源 BFS；不要逐个源点跑 BFS 取 min（会退化到 O(源点数 × nm)）。
 18. **模拟题的 1-indexed vs 0-indexed**：题目用 1-indexed 而代码用 0-indexed 时极易越界；建议统一约定一种并贯穿全代码，输入处做一次转换。
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:二分答案——打印每轮判断过程([演示/01-二分答案.cpp](演示/01-二分答案.cpp))
+
+**演示点**:"最小化最大值"问题的二分答案写法、check 函数设计、lo/hi 收缩与答案记录,输出显示完整搜索轨迹。
+
+```cpp
+// 演示 1:二分答案 —— "最大值最小化/最小值最大化"套路,打印每轮判断过程
+// 编译:g++ -std=c++17 -O2 01-二分答案.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+using namespace std;
+
+/* 问题:把 K 根木头锯成若干段,每段长度为整数,至少要得到总长 >= L 的木材,
+   求"单段长度上限"——不,经典化:每根只能锯成若干"长度不超过 cap"的段,
+   问最小的 cap 使能凑出总长 >= L 的段总长。此处演示更直观的版本:
+   n 根木头长度 a[i],最多锯 k 次(成 k+1 段),最小化最大段长。 */
+bool check(const vector<long long> &a, int k, long long cap) {
+    long long need = 0;
+    for (long long x : a) need += (x - 1) / cap;   // 长 x 的木头锯成 <=cap 的段需切 (x-1)/cap 次
+    return need <= k;
+}
+
+int main() {
+    vector<long long> a = {9, 8, 15, 22};
+    int k = 4;                       // 最多切 4 刀
+    long long lo = 1, hi = 22, ans = -1;
+    cout << "木头:{9, 8, 15, 22},最多切 " << k << " 刀,最小化最大段长\n";
+    while (lo <= hi) {
+        long long mid = (lo + hi) / 2;
+        bool ok = check(a, k, mid);
+        cout << "  尝试 cap = " << mid << " → " << (ok ? "可行" : "不可行");
+        if (ok) { ans = mid; hi = mid - 1; cout << ",答案候选,继续向左\n"; }
+        else    { lo = mid + 1; cout << ",向右\n"; }
+    }
+    cout << "最小可能的最大段长 = " << ans << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-二分答案.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+木头:{9, 8, 15, 22},最多切 4 刀,最小化最大段长
+  尝试 cap = 11 → 可行,答案候选,继续向左
+  尝试 cap = 5 → 不可行,向右
+  尝试 cap = 8 → 可行,答案候选,继续向左
+  尝试 cap = 6 → 不可行,向右
+  尝试 cap = 7 → 不可行,向右
+最小可能的最大段长 = 8
+```
+
+
+### 演示 2:BFS 迷宫最短路([演示/02-BFS迷宫最短路.cpp](演示/02-BFS迷宫最短路.cpp))
+
+**演示点**:网格 BFS 四方向扩散、距离场打印、pre 数组回溯路径,C++17 结构化绑定与 pair 队列。
+
+```cpp
+// 演示 2:BFS 迷宫最短路 —— 队列逐层扩散,打印距离场
+// 编译:g++ -std=c++17 -O2 02-BFS迷宫最短路.cpp -o demo && ./demo
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    /* '.' 可走,'#' 墙,S 起点,E 终点 */
+    vector<string> g = {
+        "S..#.",
+        ".#...",
+        ".#.#.",
+        "...#E",
+        ".....",
+    };
+    int n = g.size(), m = g[0].size();
+    pair<int, int> S = {0, 0}, E = {3, 4};
+    vector<vector<int>> dist(n, vector<int>(m, -1));
+    vector<vector<pair<int, int>>> pre(n, vector<pair<int, int>>(m, {-1, -1}));
+    queue<pair<int, int>> q;
+    dist[S.first][S.second] = 0;
+    q.push(S);
+    int dx[] = {1, -1, 0, 0}, dy[] = {0, 0, 1, -1};
+    while (!q.empty()) {
+        auto [x, y] = q.front(); q.pop();       // C++17 结构化绑定
+        for (int d = 0; d < 4; d++) {
+            int nx = x + dx[d], ny = y + dy[d];
+            if (nx < 0 || nx >= n || ny < 0 || ny >= m) continue;
+            if (g[nx][ny] == '#' || dist[nx][ny] != -1) continue;
+            dist[nx][ny] = dist[x][y] + 1;
+            pre[nx][ny] = {x, y};
+            q.push({nx, ny});
+        }
+    }
+    cout << "距离场(-1 表示墙或不可达):\n";
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < m; j++) cout << dist[i][j] << "\t";
+        cout << "\n";
+    }
+    cout << "最短步数 = " << dist[E.first][E.second] << "\n";
+
+    /* 回溯路径 */
+    vector<pair<int, int>> path;
+    for (auto cur = E; cur.first != -1; cur = pre[cur.first][cur.second])
+        path.push_back(cur);
+    cout << "路径(倒序):";
+    for (int i = path.size() - 1; i >= 0; i--)
+        cout << "(" << path[i].first << "," << path[i].second << ") ";
+    cout << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-BFS迷宫最短路.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+距离场(-1 表示墙或不可达):
+0	1	2	-1	6	
+1	-1	3	4	5	
+2	-1	4	-1	6	
+3	4	5	-1	7	
+4	5	6	7	8	
+最短步数 = 7
+路径(倒序):(0,0) (0,1) (0,2) (1,2) (1,3) (1,4) (2,4) (3,4) 
+```
+
+
+### 演示 3:前缀和与差分([演示/03-前缀和与差分.cpp](演示/03-前缀和与差分.cpp))
+
+**演示点**:前缀和 O(1) 区间求和、差分数组 O(1) 区间加、两次区间操作后的还原输出,lambda 封装 add。
+
+```cpp
+// 演示 3:前缀和与差分 —— 区间修改 + 单点查询的经典组合
+// 编译:g++ -std=c++17 -O2 03-前缀和与差分.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {3, 1, 4, 1, 5, 9, 2, 6};
+    int n = a.size();
+
+    /* 前缀和:O(1) 回答区间和 */
+    vector<long long> pre(n + 1, 0);
+    for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + a[i];
+    cout << "前缀和数组:";
+    for (int i = 1; i <= n; i++) cout << pre[i] << " ";
+    cout << "\n区间 [3,6] 的和 = " << pre[6] - pre[2] << "\n";
+
+    /* 差分:O(1) 完成区间加 */
+    vector<long long> d(n + 1, 0);
+    for (int i = 0; i < n; i++) d[i] = a[i] - (i ? a[i - 1] : 0);
+    auto add = [&](int l, int r, int v) {   // 区间 [l,r] 每个数加 v
+        d[l] += v; d[r + 1] -= v;
+    };
+    add(2, 5, 3);    // 下标 2..5 各 +3
+    add(0, 3, 10);   // 下标 0..3 各 +10
+    cout << "执行 [2,5]+3 与 [0,3]+10 后:\n";
+    long long cur = 0;
+    for (int i = 0; i < n; i++) {
+        cur += d[i];
+        cout << "a[" << i << "] = " << cur << "\n";
+    }
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-前缀和与差分.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+前缀和数组:3 4 8 9 14 23 25 31 
+区间 [3,6] 的和 = 19
+执行 [2,5]+3 与 [0,3]+10 后:
+a[0] = 13
+a[1] = 11
+a[2] = 17
+a[3] = 14
+a[4] = 8
+a[5] = 12
+a[6] = 2
+a[7] = 6
+```

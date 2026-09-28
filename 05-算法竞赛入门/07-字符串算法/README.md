@@ -698,3 +698,220 @@ int main() {
 | Manacher / Z 函数 | O(n) | O(n) | Manacher 处理后串长 2n+1 |
 | 最小表示 | O(n) | O(1) | 原地双指针 |
 | 后缀数组（倍增） | O(n log n) | O(n) | DC3 / SA-IS 可 O(n) |
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:KMP——next 数组与失配过程([演示/01-KMP演示.cpp](演示/01-KMP演示.cpp))
+
+**演示点**:next 数组的含义与求解、失配时 j 回退而文本指针不回退、逐步打印失配回退过程,O(n+m) 结论。
+
+```cpp
+// 演示 1:KMP——打印 next 数组求法与匹配过程
+// 编译:g++ -std=c++17 -O2 01-KMP演示.cpp -o demo && ./demo
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    string p = "ABABC";                 // 模式串
+    string s = "ABABABCABAB";           // 文本串
+    int m = p.size();
+
+    /* next[i]:p[0..i-1] 的最长相等前后缀长度 */
+    vector<int> nxt(m + 1, 0);
+    nxt[0] = -1;                        // 约定 next[0] = -1
+    for (int i = 1, j = -1; i < m; i++) {
+        while (j >= 0 && p[i] != p[j]) j = nxt[j];
+        nxt[i + 1] = ++j;
+    }
+    cout << "模式串 " << p << " 的 next 数组:\n  下标:";
+    for (int i = 0; i <= m; i++) cout << i << " ";
+    cout << "\n  值:  ";
+    for (int i = 0; i <= m; i++) cout << nxt[i] << " ";
+    cout << "\n";
+
+    /* 匹配:失配时 j = next[j],文本指针 i 不回退 */
+    cout << "\n匹配过程:\n";
+    for (int i = 0, j = 0; i < (int)s.size(); i++) {
+        while (j >= 0 && s[i] != p[j]) {
+            cout << "  i=" << i << " 失配('" << s[i] << "'≠'" << p[j]
+                 << "'),j 回退到 next[" << j << "]=" << nxt[j] << "\n";
+            j = nxt[j];
+        }
+        j++;
+        if (j == m) {
+            cout << "  在文本下标 " << i - m + 1 << " 处命中!\n";
+            j = nxt[j];                 // 可继续找下一次出现
+        }
+    }
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-KMP演示.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+模式串 ABABC 的 next 数组:
+  下标:0 1 2 3 4 5 
+  值:  -1 0 0 1 2 0 
+
+匹配过程:
+  i=4 失配('A'≠'C'),j 回退到 next[4]=2
+  在文本下标 2 处命中!
+```
+
+
+### 演示 2:Trie 字典树([演示/02-Trie演示.cpp](演示/02-Trie演示.cpp))
+
+**演示点**:数组式 Trie 插入/精确查询、结尾计数 vs 经过计数、查询 appl 得 0 的前缀共享讲解。
+
+```cpp
+// 演示 2:Trie 字典树——插入、精确查询、前缀计数
+// 编译:g++ -std=c++17 -O2 02-Trie演示.cpp -o demo && ./demo
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Trie {
+    struct Node {
+        int cnt = 0;                    // 以该结点结尾的单词数
+        int child[26] = {0};            // 0 表示无孩子(结点从 1 开始编号)
+    };
+    vector<Node> t{Node()};             // t[0] 为根
+    void insert(const string &s) {
+        int p = 0;
+        for (char c : s) {
+            int k = c - 'a';
+            if (!t[p].child[k]) { t[p].child[k] = t.size(); t.push_back(Node()); }
+            p = t[p].child[k];
+        }
+        t[p].cnt++;
+    }
+    int count(const string &s) {        // 精确查询
+        int p = 0;
+        for (char c : s) {
+            p = t[p].child[c - 'a'];
+            if (!p) return 0;
+        }
+        return t[p].cnt;
+    }
+};
+
+int main() {
+    Trie trie;
+    vector<string> words = {"apple", "app", "apply", "app", "ape", "banana"};
+    cout << "依次插入:";
+    for (auto &w : words) { cout << w << " "; trie.insert(w); }
+    cout << "\n(插入 app 两次,用于演示计数)\n\n";
+    for (string q : {"app", "apple", "appl", "banana", "cat"})
+        cout << "精确查询 " << q << " → " << trie.count(q) << " 次\n";
+    cout << "\n说明:查询 \"appl\" 得 0,因为没有任何单词以它结尾——\n"
+            "但所有单词共享前缀结点,这正是 Trie \"按前缀组织\"的意义;统计前缀出现次数\n"
+            "只需把 cnt 改为\"经过计数\",查询时返回路径末结点的经过数即可(见章节正文模板)。\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-Trie演示.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+依次插入:apple app apply app ape banana 
+(插入 app 两次,用于演示计数)
+
+精确查询 app → 2 次
+精确查询 apple → 1 次
+精确查询 appl → 0 次
+精确查询 banana → 1 次
+精确查询 cat → 0 次
+
+说明:查询 "appl" 得 0,因为没有任何单词以它结尾——
+但所有单词共享前缀结点,这正是 Trie "按前缀组织"的意义;统计前缀出现次数
+只需把 cnt 改为"经过计数",查询时返回路径末结点的经过数即可(见章节正文模板)。
+```
+
+
+### 演示 3:字符串哈希 O(1) 子串判断([演示/03-字符串哈希.cpp](演示/03-字符串哈希.cpp))
+
+**演示点**:前缀哈希预处理、子串哈希的前缀相减公式、回文判断(正反哈希)、冲突风险与双哈希提醒。
+
+```cpp
+// 演示 3:字符串哈希——O(1) 判断任意子串相等/回文
+// 编译:g++ -std=c++17 -O2 03-字符串哈希.cpp -o demo && ./demo
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    string s = "abcdeedcbaXYZ";
+    int n = s.size();
+    const unsigned long long B = 131, MOD = (1ULL << 61) - 1;
+
+    /* h[i] = s[0..i-1] 的哈希;pw[i] = B^i */
+    vector<unsigned long long> h(n + 1, 0), pw(n + 1, 1);
+    for (int i = 0; i < n; i++) {
+        h[i + 1] = (h[i] * B + s[i]) % MOD;
+        pw[i + 1] = pw[i] * B % MOD;
+    }
+    /* 子串 s[l..r](0 起,闭区间)的哈希:前缀相减再除掉低位权值 */
+    auto get = [&](int l, int r) {
+        return (h[r + 1] + MOD - h[l] * pw[r - l + 1] % MOD) % MOD;
+    };
+    auto isPal = [&](int l, int r) {    // 回文 ⇔ 正向哈希 == 反向哈希
+        return get(l, r) == get(n - 1 - r, n - 1 - l);
+    };
+
+    cout << "原串:" << s << "(长度 " << n << ")\n\n";
+    cout << "预处理 O(n) 后,任意子串判断均 O(1):\n";
+    cout << "  [0,8] \"abcdeedcb\" 是否回文:" << (isPal(0, 8) ? "是" : "否") << "\n";
+    cout << "  [0,9] \"abcdeedcba\" 是否回文:" << (isPal(0, 9) ? "是" : "否") << "\n";
+    cout << "  [5,9] \"edcba\" 是否回文:" << (isPal(5, 9) ? "是" : "否") << "\n";
+    cout << "  [2,6] \"cdeed\" 是否回文:" << (isPal(2, 6) ? "是" : "否") << "\n";
+    cout << "  子串 [0,3] 与 [8,11] 是否相同:"
+         << (get(0, 3) == get(8, 11) ? "是" : "否") << "(\"abcd\" vs \"cbaX\")\n";
+    cout << "\n注意:哈希存在极小概率冲突,竞赛中常用双哈希/大质数降低风险;\n"
+            "被卡哈希时退回 KMP/Manacher 等确定性算法。\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-字符串哈希.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+原串:abcdeedcbaXYZ(长度 13)
+
+预处理 O(n) 后,任意子串判断均 O(1):
+  [0,8] "abcdeedcb" 是否回文:否
+  [0,9] "abcdeedcba" 是否回文:否
+  [5,9] "edcba" 是否回文:否
+  [2,6] "cdeed" 是否回文:否
+  子串 [0,3] 与 [8,11] 是否相同:否("abcd" vs "cbaX")
+
+注意:哈希存在极小概率冲突,竞赛中常用双哈希/大质数降低风险;
+被卡哈希时退回 KMP/Manacher 等确定性算法。
+```
