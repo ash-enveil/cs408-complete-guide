@@ -1,17 +1,17 @@
 # cs408-complete-guide —— 2026-09-28 本地快照说明
 
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
-> 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 为空 / GitHub MCP 工具不可用 / 仓库为私有 404 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
+> 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 2 轮，feat/16-error-book）做了什么
+## 本轮（第 3 轮，feat/17-mock-exam）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
-| 创建分支（不影响其他分支） | `feat/16-error-book`（从 `feat/15-real-exam-analysis` 切出；master 与 feat/15 均未改动） | 本仓库 git 分支 |
-| 拓展方向+拓展内容 | 新增顶层目录 **16-易错题专项与错题管理**（5 个文件：README、四科高频易错点、12 道自编易错题精讲、错题本模板、考前回顾清单） | `16-易错题专项与错题管理/` |
-| 优化已生成内容 | 新增 **optimize/03 真题考点内容复核与修订清单**（对 15-* 四册逐份复核，含已执行/待执行修订项）；**optimize/04 复习时间线优化执行版**（15-04 的日级+碎片时间+12 周周历升级） | `optimize-已有内容优化修订/` |
+| 创建分支（不影响其他分支） | `feat/17-mock-exam`（从 `feat/16-error-book` 切出；master、feat/15、feat/16 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **17-冲刺模拟卷与精析**（5 个文件：README、全真模拟卷 40 单选+7 大题、选择题答案解析、大题答案与采分点、答题卡与复盘模板） | `17-冲刺模拟卷与精析/` |
+| 优化已生成内容 | 新增 **optimize/05 既有内容复核与勘误清单**：对 16-02 全部 12 道例题做数值级复核（11 题正确、1 处勘误：题 7 变式 OPT 缺页数 9→7），并核对 15-03 四个大题模板与 15-01 分值口径 | `optimize-已有内容优化修订/` |
 
-## 第 1 轮（feat/15-real-exam-analysis）做了什么
+## 第 2 轮（feat/16-error-book）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -24,7 +24,8 @@
 ```
 master                      2970528 docs: 本地快照基线说明（master 分支，不含远程已有内容）
 feat/15-real-exam-analysis  6fc8f4a feat: 15-新增复习时间线，选择题陷阱例题与大题实战模板
-feat/16-error-book          （本轮，基于 6fc8f4a 新增 16-* 与 optimize/03、04）
+feat/16-error-book          b8d7cc7 feat: 16-新增易错题专项与错题管理；补充真题考点复核清单与时间线优化执行版
+feat/17-mock-exam           （本轮，基于 b8d7cc7 新增 17-* 与 optimize/05）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -36,27 +37,29 @@ feat/16-error-book          （本轮，基于 6fc8f4a 新增 16-* 与 optimize/
 11-（中间主题）/ 12-存储系统与虚存计算专项 / 13-（中间主题）/ 14-数据结构算法大题与手写代码
 15-真题考点分布与命题规律（第 1 轮新增）
 16-易错题专项与错题管理（第 2 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版）
+17-冲刺模拟卷与精析（第 3 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 既有内容复核与勘误清单）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
 
-**方式 A（推荐）**：在已配置 SSH 凭证的机器上克隆远程仓库，把本目录下的 15-…/、16-…/ 与 optimize-…/ 文件夹复制进仓库根目录，更新根 README 目录树后提交推送：
+**方式 A（推荐）**：在已配置 SSH 凭证的机器上克隆远程仓库，把本目录下的 15-…/、16-…/、17-…/ 与 optimize-…/ 文件夹复制进仓库根目录，更新根 README 目录树后提交推送：
 
 ```bash
 git clone git@github.com:Lili-art-user/cs408-complete-guide.git
-# 复制 15-…/、16-…/ 与 optimize-…/ 三个文件夹进仓库根目录
-# 编辑根 README.md：把 15-…、16-… 与 optimize-… 加入目录树和考点地图表格
-git add -A && git commit -m "feat: 新增 15-真题考点分布与命题规律、16-易错题专项与错题管理；补充公式总表、体检清单、真题考点复核清单与时间线优化执行版"
+# 复制 15-…/、16-…/、17-…/ 与 optimize-…/ 四个文件夹进仓库根目录
+# 编辑根 README.md：把 15-…、16-…、17-… 与 optimize-… 加入目录树和考点地图表格
+git add -A && git commit -m "feat: 新增 15-真题考点分布、16-易错题、17-冲刺模拟卷；补充公式总表、体检清单、复核清单与勘误清单"
 git push origin master
 ```
 
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/16-error-book:refs/heads/feat/16-error-book
+git push origin feat/17-mock-exam:refs/heads/feat/17-mock-exam
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
+# git push origin feat/16-error-book:refs/heads/feat/16-error-book
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
