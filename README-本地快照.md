@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 9 轮，feat/23-concept-dictionary）做了什么
+## 本轮（第 10 轮，feat/24-outline-checklist）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/24-outline-checklist`（从 `feat/23-concept-dictionary` 切出；master、feat/15–23 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **24-大纲考点全覆盖自查表**（6 个文件：README + 数据结构 35 / 组原 35 / OS 32 / 网络 30 条考点自查表 + 汇总闭环表）——把 15–23 全部内容映射回大纲考点，形成复习收尾闭环工具 | `24-大纲考点全覆盖自查表/` |
+| 优化已生成内容 | 新增 **optimize/12 既有内容复核与勘误清单**：复核 23-* 索引-正文一致性（33 组全对）；22-* 修正项抽样重算（题 15 标记 7 位等全部正确）；24-* 映射有效性（21 个引用无 MISS、合计 132 条） | `optimize-已有内容优化修订/` |
+
+## 第 9 轮（feat/23-concept-dictionary）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -87,7 +95,8 @@ feat/19-re-exam-guide       0067b07 feat: 19-新增复试准备指南（流程/�
 feat/20-edge-points         b23eaea feat: 20-新增冷门考点与边角知识补全（四科各一册+自测清单）；optimize/08 复核19-*复试指南42项全部通过
 feat/21-problem-bank        583bc6b feat: 21-新增大题专项训练与计算题库（四科分题型40+变式）；optimize/09 复核20-*并核验21-*全部数值
 feat/22-mock-exam-v2        931b432 feat: 22-新增冲刺模拟卷卷二（40单选+7大题全卷与解析）；optimize/10 全卷数值核验并修正10处初稿笔误
-feat/23-concept-dictionary  （本轮，基于 931b432 新增 23-* 与 optimize/11）
+feat/23-concept-dictionary  8948f16 feat: 23-新增易混概念辨析词典（四科33组对比+跨科索引）；optimize/11 复核22-*一致性并核对23-*事实
+feat/24-outline-checklist   （本轮，基于 8948f16 新增 24-* 与 optimize/12）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -106,7 +115,8 @@ feat/23-concept-dictionary  （本轮，基于 931b432 新增 23-* 与 optimize/
 21-大题专项训练与计算题库（第 7 轮新增）
 22-冲刺模拟卷（卷二）（第 8 轮新增）
 23-易混概念辨析词典（第 9 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–11）
+24-大纲考点全覆盖自查表（第 10 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–12）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -124,7 +134,7 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/23-concept-dictionary:refs/heads/feat/23-concept-dictionary
+git push origin feat/24-outline-checklist:refs/heads/feat/24-outline-checklist
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
@@ -134,6 +144,7 @@ git push origin feat/23-concept-dictionary:refs/heads/feat/23-concept-dictionary
 # git push origin feat/20-edge-points:refs/heads/feat/20-edge-points
 # git push origin feat/21-problem-bank:refs/heads/feat/21-problem-bank
 # git push origin feat/22-mock-exam-v2:refs/heads/feat/22-mock-exam-v2
+# git push origin feat/23-concept-dictionary:refs/heads/feat/23-concept-dictionary
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
