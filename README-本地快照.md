@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 14 轮，feat/28-speed-mc）做了什么
+## 本轮（第 15 轮，feat/29-mock-exam-v3）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/29-mock-exam-v3`（从 `feat/28-speed-mc` 切出；master、feat/15–28 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **29-冲刺模拟卷（卷三）**（5 个文件：README + 全真卷 40 单选+7 大题（聚焦未覆盖考点：KMP nextval/广义表/基数排序/规格化浮点/读者-写者/单缓冲/NAT/IPv6 等）+ 选择解析 + 大题采分点 + 答题卡复盘）——与 17/22/28 零重复的第三套全真卷 | `29-冲刺模拟卷（卷三）/` |
+| 优化已生成内容 | 新增 **optimize/17 既有内容复核与勘误清单**：28-* 抽查通过；29-* 40 题答案一致性、7 大题数值（KMP next[5]=4、基数第二趟、ASL=26/9、OPT=8/LRU=12/CLOCK=12、流水线 2.68、子网 /18-/20）全量脚本核验、8 项零重复检查通过 | `optimize-已有内容优化修订/` |
+
+## 第 14 轮（feat/28-speed-mc）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -132,7 +140,8 @@ feat/24-outline-checklist   d95823b feat: 24-新增大纲考点全覆盖自查�
 feat/25-answer-templates   1200519 feat: 25-新增答题模板与采分点规范（四类大题模板+全卷时间分配）；optimize/13 复核24-*题号引用真实性
 feat/26-flashcards   e6a0b84 feat: 26-新增四科速记卡片（164张抽认卡）；optimize/14 复核25-*大题科目分布并勘误修正25-05
 feat/27-30day-plan   83ba594 feat: 27-新增考前30天冲刺执行计划（逐日任务+6轮模考+最后3天清单）；optimize/15 复核26-*卡片数值与27-*引用
-feat/28-speed-mc   （本轮，基于 83ba594 新增 28-* 与 optimize/16）
+feat/28-speed-mc   d57b764 feat: 28-新增高频选择题速刷（3套60题全新+解析+查漏表）；optimize/16 复核27-*口径并核验28-*零重复
+feat/29-mock-exam-v3   （本轮，基于 d57b764 新增 29-* 与 optimize/17）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -156,7 +165,8 @@ feat/28-speed-mc   （本轮，基于 83ba594 新增 28-* 与 optimize/16）
 26-四科速记卡片（第 12 轮新增）
 27-考前30天冲刺执行计划（第 13 轮新增）
 28-高频选择题速刷（第 14 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–16）
+29-冲刺模拟卷（卷三）（第 15 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–17）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -174,7 +184,7 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/28-speed-mc:refs/heads/feat/28-speed-mc
+git push origin feat/29-mock-exam-v3:refs/heads/feat/29-mock-exam-v3
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
@@ -189,6 +199,7 @@ git push origin feat/28-speed-mc:refs/heads/feat/28-speed-mc
 # git push origin feat/25-answer-templates:refs/heads/feat/25-answer-templates
 # git push origin feat/26-flashcards:refs/heads/feat/26-flashcards
 # git push origin feat/27-30day-plan:refs/heads/feat/27-30day-plan
+# git push origin feat/28-speed-mc:refs/heads/feat/28-speed-mc
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
