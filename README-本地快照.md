@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 13 轮，feat/27-30day-plan）做了什么
+## 本轮（第 14 轮，feat/28-speed-mc）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/28-speed-mc`（从 `feat/27-30day-plan` 切出；master、feat/15–27 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **28-高频选择题速刷**（6 个文件：README + 速刷卷一/二/三各 20 题 + 答案与解析 + 查漏登记表）——**60 道全新选择题**（每套四科各 5 题、30 分钟限时），查漏定位，与 17/22 全真卷零重复 | `28-高频选择题速刷/` |
+| 优化已生成内容 | 新增 **optimize/16 既有内容复核与勘误清单**：27-* 六大口径全部确认；28-* 60 题脚本独立验证（修正卷面 7 处初稿歧义/矛盾 + 更换 1 处与 22 卷重复的置换串）；零重复检查通过 | `optimize-已有内容优化修订/` |
+
+## 第 13 轮（feat/27-30day-plan）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -123,7 +131,8 @@ feat/23-concept-dictionary  8948f16 feat: 23-新增易混概念辨析词典（�
 feat/24-outline-checklist   d95823b feat: 24-新增大纲考点全覆盖自查表（132条考点映射15-23）；optimize/12 复核23-*索引与22-*抽样数值
 feat/25-answer-templates   1200519 feat: 25-新增答题模板与采分点规范（四类大题模板+全卷时间分配）；optimize/13 复核24-*题号引用真实性
 feat/26-flashcards   e6a0b84 feat: 26-新增四科速记卡片（164张抽认卡）；optimize/14 复核25-*大题科目分布并勘误修正25-05
-feat/27-30day-plan   （本轮，基于 e6a0b84 新增 27-* 与 optimize/15）
+feat/27-30day-plan   83ba594 feat: 27-新增考前30天冲刺执行计划（逐日任务+6轮模考+最后3天清单）；optimize/15 复核26-*卡片数值与27-*引用
+feat/28-speed-mc   （本轮，基于 83ba594 新增 28-* 与 optimize/16）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -146,7 +155,8 @@ feat/27-30day-plan   （本轮，基于 e6a0b84 新增 27-* 与 optimize/15）
 25-大题答题模板与采分点规范（第 11 轮新增）
 26-四科速记卡片（第 12 轮新增）
 27-考前30天冲刺执行计划（第 13 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–15）
+28-高频选择题速刷（第 14 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–16）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -164,7 +174,7 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/27-30day-plan:refs/heads/feat/27-30day-plan
+git push origin feat/28-speed-mc:refs/heads/feat/28-speed-mc
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
@@ -178,6 +188,7 @@ git push origin feat/27-30day-plan:refs/heads/feat/27-30day-plan
 # git push origin feat/24-outline-checklist:refs/heads/feat/24-outline-checklist
 # git push origin feat/25-answer-templates:refs/heads/feat/25-answer-templates
 # git push origin feat/26-flashcards:refs/heads/feat/26-flashcards
+# git push origin feat/27-30day-plan:refs/heads/feat/27-30day-plan
 # 之后在 GitHub 上对 master 发起 PR 即可合并
 ```
 
