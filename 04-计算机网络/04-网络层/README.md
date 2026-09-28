@@ -12,7 +12,7 @@
 3. [子网划分与 CIDR](#三子网划分与-cidr)
 4. [ARP、DHCP、ICMP 与 NAT](#四arpdhcpicmp-与-nat)
 5. [IPv6](#五ipv6)
-6. [路由协议：RIP、OSPF、BGP](#六路由协议ripospfbpg)
+6. [路由协议：RIP、OSPF、BGP](#六路由协议ripospfbgp)
 7. [IP 组播与移动 IP](#七ip-组播与移动-ip)
 8. [网络层设备：路由器](#八网络层设备路由器)
 9. [本章易错点汇总](#九本章易错点汇总)
