@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 为空 / GitHub MCP 工具不可用 / 仓库为私有 404 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 7 轮，feat/21-file-io）做了什么
+## 本轮（第 8 轮，feat/22-tree-graph）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/22-tree-graph`（从 `feat/21-file-io` 切出；master 与 feat/15–21 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **22-数据结构·树与图专项**（5 个文件：README、二叉树性质与遍历、树与森林·BST·AVL·哈夫曼、图存储遍历与生成树、8 道自编计算例题含并查集） | `22-数据结构·树与图专项/` |
+| 优化已生成内容 | 新增 **optimize/10 树图相关已有内容复核与修订清单**（R1–R5 共 5 项口径复核修订动作，对齐 15-*/16-01/optimize-01/14-* 与 22-*） | `optimize-已有内容优化修订/` |
+
+## 第 7 轮（feat/21-file-io）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -69,7 +77,8 @@ feat/17-os-process-scheduling 624cb80 feat: 新增 17-操作系统进程与调�
 feat/18-cpu-pipeline        385703f feat: 18-新增组成原理CPU与指令流水线专项；补充组成原理口径复核清单 R1-R5
 feat/19-data-representation  77732e2 feat: 新增 19-组成原理·数据表示与运算专项；补充数据表示口径复核清单 R1-R5
 feat/20-sort-search          2b90e91 feat: 20-新增数据结构排序与查找专项；补充排序查找口径复核清单 R1-R5
-feat/21-file-io              （本轮，基于 2b90e91 新增 21-* 与 optimize/09）
+feat/21-file-io              15c1ab9 feat: 新增 21-操作系统·文件系统与IO管理专项；补充文件I/O口径复核清单 R1-R5
+feat/22-tree-graph           （本轮，基于 15c1ab9 新增 22-* 与 optimize/10）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -86,26 +95,28 @@ feat/21-file-io              （本轮，基于 2b90e91 新增 21-* 与 optimize
 19-组成原理·数据表示与运算专项（第 5 轮新增）
 20-数据结构·排序与查找专项（第 6 轮新增）
 21-操作系统·文件系统与IO管理专项（第 7 轮新增）
-optimize-已有内容优化修订（持续累积：公式总表 / 体检清单 / 真题考点复核 / 时间线优化执行版 / OS 口径复核 / 组成原理口径复核 / 数据表示口径复核 / 排序查找口径复核 / 文件I/O口径复核）
+22-数据结构·树与图专项（第 8 轮新增）
+optimize-已有内容优化修订（持续累积：公式总表 / 体检清单 / 真题考点复核 / 时间线优化执行版 / OS 口径复核 / 组成原理口径复核 / 数据表示口径复核 / 排序查找口径复核 / 文件I/O口径复核 / 树图口径复核）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
 
-**方式 A（推荐）**：在已配置 SSH 凭证的机器上克隆远程仓库，把本目录下的 15-…/、16-…/、17-…/、18-…/、19-…/、20-…/、21-…/ 与 optimize-…/ 文件夹复制进仓库根目录，更新根 README 目录树后提交推送：
+**方式 A（推荐）**：在已配置 SSH 凭证的机器上克隆远程仓库，把本目录下的 15-…/、16-…/、17-…/、18-…/、19-…/、20-…/、21-…/、22-…/ 与 optimize-…/ 文件夹复制进仓库根目录，更新根 README 目录树后提交推送：
 
 ```bash
 git clone git@github.com:Lili-art-user/cs408-complete-guide.git
-# 复制 15-…/、16-…/、17-…/、18-…/、19-…/、20-…/、21-…/ 与 optimize-…/ 八个文件夹进仓库根目录
-# 编辑根 README.md：把 15-…、16-…、17-…、18-…、19-…、20-…、21-… 与 optimize-… 加入目录树和考点地图表格
-git add -A && git commit -m "feat: 新增 15-真题考点、16-易错题专项、17-OS进程调度、18-组成原理CPU流水线、19-数据表示、20-排序查找、21-文件与I/O专项；补充公式总表与多轮复核修订清单"
+# 复制 15-…/、16-…/、17-…/、18-…/、19-…/、20-…/、21-…/、22-…/ 与 optimize-…/ 九个文件夹进仓库根目录
+# 编辑根 README.md：把 15-…、16-…、17-…、18-…、19-…、20-…、21-…、22-… 与 optimize-… 加入目录树和考点地图表格
+git add -A && git commit -m "feat: 新增 15-真题考点、16-易错题专项、17-OS进程调度、18-组成原理CPU流水线、19-数据表示、20-排序查找、21-文件与I/O专项、22-树与图专项；补充公式总表与多轮复核修订清单"
 git push origin master
 ```
 
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/21-file-io:refs/heads/feat/21-file-io
+git push origin feat/22-tree-graph:refs/heads/feat/22-tree-graph
 # 之前轮次的分支同理：
+# git push origin feat/21-file-io:refs/heads/feat/21-file-io
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
 # git push origin feat/17-os-process-scheduling:refs/heads/feat/17-os-process-scheduling
