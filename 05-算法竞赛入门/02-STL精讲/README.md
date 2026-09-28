@@ -697,3 +697,200 @@ int main() {
 13. **stack/queue 的 pop() 不返回值**：先 `top()/front()` 取值再 `pop()`；对空容器调用是 UB。
 14. **accumulate 初值决定结果类型**：求 long long 和必须写 `accumulate(first, last, 0LL)`，写 0 会 int 溢出。
 15. **string::find 返回值**：找不到返回 `string::npos`（-1 的无符号形式），必须先与 npos 比较再用作下标。
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:priority_queue 大小根堆 + 合并果子([演示/01-堆与自定义比较.cpp](演示/01-堆与自定义比较.cpp))
+
+**演示点**:默认大根堆、greater 三参数小根堆、结构体自定义比较器、堆做"合并果子"(哈夫曼思想)的全过程。
+
+```cpp
+// 演示 1:priority_queue 大小根堆 + 合并果子(哈夫曼思想)
+// 编译:g++ -std=c++17 -O2 01-堆与自定义比较.cpp -o demo && ./demo
+#include <iostream>
+#include <queue>
+#include <vector>
+#include <functional>
+using namespace std;
+
+/* 自定义比较:让 Fruit 按 w 升序(小根堆)。口诀:与 sort 相反,"a 优先级低于 b"返回 true */
+struct Fruit { int w; };
+struct CmpFruit {
+    bool operator()(const Fruit &a, const Fruit &b) const { return a.w > b.w; }
+};
+
+int main() {
+    priority_queue<int> maxHeap;                              // 大根堆(默认)
+    priority_queue<int, vector<int>, greater<int>> minHeap;   // 小根堆(三参数模板)
+    for (int x : {3, 1, 4, 1, 5}) { maxHeap.push(x); minHeap.push(x); }
+    cout << "大根堆依次弹出:";
+    while (!maxHeap.empty()) { cout << maxHeap.top() << " "; maxHeap.pop(); }
+    cout << "\n小根堆依次弹出:";
+    while (!minHeap.empty()) { cout << minHeap.top() << " "; minHeap.pop(); }
+
+    /* 应用:合并果子 —— 每次合并两堆代价为两堆之和,求最小总代价 */
+    priority_queue<int, vector<int>, greater<int>> q;
+    priority_queue<Fruit, vector<Fruit>, CmpFruit> fq;        // 结构体小根堆写法演示
+    for (int x : {1, 2, 3, 4, 8}) { q.push(x); fq.push({x}); }
+    cout << "\n结构体小根堆堆顶:" << fq.top().w << "\n";
+    cout << "合并果子过程:\n";
+    long long cost = 0;
+    while (q.size() > 1) {
+        int a = q.top(); q.pop();
+        int b = q.top(); q.pop();
+        cost += a + b;
+        cout << "  合并 " << a << " + " << b << " = " << a + b
+             << ",累计代价 " << cost << "\n";
+        q.push(a + b);
+    }
+    cout << "最小总代价:" << cost << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-堆与自定义比较.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+大根堆依次弹出:5 4 3 1 1 
+小根堆依次弹出:1 1 3 4 5 
+结构体小根堆堆顶:1
+合并果子过程:
+  合并 1 + 2 = 3,累计代价 3
+  合并 3 + 3 = 6,累计代价 9
+  合并 4 + 6 = 10,累计代价 19
+  合并 8 + 10 = 18,累计代价 37
+最小总代价:37
+```
+
+
+### 演示 2:map 词频统计 + set 去重([演示/02-map-set统计与去重.cpp](演示/02-map-set统计与去重.cpp))
+
+**演示点**:map 下标访问自动建键、按 key 有序遍历、C++17 结构化绑定、set 构造去重、count 查找。
+
+```cpp
+// 演示 2:map 词频统计 + set 去重 —— 关联容器最常用的两个套路
+// 编译:g++ -std=c++17 -O2 02-map-set统计与去重.cpp -o demo && ./demo
+#include <iostream>
+#include <string>
+#include <vector>
+#include <map>
+#include <set>
+using namespace std;
+
+int main() {
+    vector<string> words = {"apple", "banana", "apple", "cherry",
+                            "banana", "apple", "date", "cherry"};
+
+    /* map 统计词频:遍历时自动按 key 字典序升序 */
+    map<string, int> cnt;
+    for (auto &w : words) cnt[w]++;          // 不存在时自动创建并置 0
+    cout << "词频统计(map 按 key 升序):\n";
+    for (auto &[w, c] : cnt)                  // C++17 结构化绑定
+        cout << "  " << w << " 出现 " << c << " 次\n";
+
+    /* set 去重:构造时迭代器区间直接建集合 */
+    set<string> uniq(words.begin(), words.end());
+    cout << "去重后共 " << uniq.size() << " 种单词\n";
+
+    /* 查找:count 返回 0/1;find 返回迭代器 */
+    cout << "count(apple) = " << cnt.count("apple")
+         << ",count(pear) = " << cnt.count("pear") << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-map-set统计与去重.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+词频统计(map 按 key 升序):
+  apple 出现 3 次
+  banana 出现 2 次
+  cherry 出现 2 次
+  date 出现 1 次
+去重后共 4 种单词
+count(apple) = 1,count(pear) = 0
+```
+
+
+### 演示 3:algorithm 高频函数一屏速演([演示/03-algorithm函数速演.cpp](演示/03-algorithm函数速演.cpp))
+
+**演示点**:sort、lower_bound/upper_bound 计数、unique 去重(须先排序)、reverse、max/min_element、accumulate。
+
+```cpp
+// 演示 3:algorithm 高频函数一屏速演 —— 每个都是赛场常客
+// 编译:g++ -std=c++17 -O2 03-algorithm函数速演.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <numeric>
+using namespace std;
+
+void show(const char *tag, const vector<int> &v) {
+    cout << tag << ":";
+    for (int x : v) cout << " " << x;
+    cout << "\n";
+}
+
+int main() {
+    vector<int> v = {5, 2, 8, 2, 9, 1, 5, 5};
+    show("原始      ", v);
+
+    sort(v.begin(), v.end());
+    show("sort 后   ", v);
+
+    /* 有序序列上的二分:lower_bound 第一个 >= x,upper_bound 第一个 > x */
+    cout << "lower_bound(5) 下标 = " << lower_bound(v.begin(), v.end(), 5) - v.begin()
+         << ",upper_bound(5) 下标 = " << upper_bound(v.begin(), v.end(), 5) - v.begin() << "\n";
+    cout << "5 的个数 = upper − lower = "
+         << upper_bound(v.begin(), v.end(), 5) - lower_bound(v.begin(), v.end(), 5) << "\n";
+
+    /* unique 只把重复元素挪到尾部并返回新逻辑尾,需先有序;配合 erase/resize 收缩 */
+    int n = (int)(unique(v.begin(), v.end()) - v.begin());
+    v.resize(n);
+    show("unique 后 ", v);
+
+    vector<int> w = v;
+    reverse(w.begin(), w.end());
+    show("reverse 后", w);
+
+    cout << "max = " << *max_element(v.begin(), v.end())
+         << ",min = " << *min_element(v.begin(), v.end())
+         << ",sum = " << accumulate(v.begin(), v.end(), 0) << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-algorithm函数速演.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+原始      : 5 2 8 2 9 1 5 5
+sort 后   : 1 2 2 5 5 5 8 9
+lower_bound(5) 下标 = 3,upper_bound(5) 下标 = 6
+5 的个数 = upper − lower = 3
+unique 后 : 1 2 5 8 9
+reverse 后: 9 8 5 2 1
+max = 9,min = 1,sum = 25
+```

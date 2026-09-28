@@ -897,3 +897,224 @@ int main() {
 13. **匈牙利 `used[]` 每轮重置**：每次为左部点找增广路前 `memset(used, 0, ...)`；`match_[]` 跨轮持续，不能清。
 14. **拓扑排序判环**：拓扑序长度 < n ⇔ 有环。Kahn 用"已输出顶点数 < n"判；DFS 法用"遇到 vis=1（栈中）节点即有环"。
 15. **无向图 Tarjan 跳过入边**：必须用边编号 `(e ^ 1) == faEdge` 判断（成对存边 + XOR 配对），仅靠 `v == fa` 在重边图上会漏判桥。`tot` 起步为 1 才能保证 XOR 配对正确。
+
+---
+
+## 附:可运行演示
+
+> 下列程序均在交付时真实编译运行过(g++/clang, `-std=c++17 -O2 -Wall` 零警告),输出为**实际运行结果**而非手写;源文件存于本目录 [演示/](演示/) 下,可直接复制运行。竞赛场上可统一改用 `#include <bits/stdc++.h>`(GCC 提供)。
+
+
+### 演示 1:Dijkstra 每轮 dist 表([演示/01-Dijkstra过程演示.cpp](演示/01-Dijkstra过程演示.cpp))
+
+**演示点**:邻接矩阵版 O(n²) 贪心:每轮选未定型中 dist 最小者并松弛,逐轮打印 dist 表,直观理解"定型"含义。
+
+```cpp
+// 演示 1:Dijkstra——打印每一轮的 dist 表,看"贪心定型"如何推进
+// 编译:g++ -std=c++17 -O2 01-Dijkstra过程演示.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n = 5;                                    // 顶点 1..5
+    long long INF = 1e18;
+    vector<vector<long long>> w(n + 1, vector<long long>(n + 1, INF));
+    for (int i = 1; i <= n; i++) w[i][i] = 0;
+    /* 有向边 */
+    auto edge = [&](int u, int v, long long c) { w[u][v] = c; };
+    edge(1, 2, 4); edge(1, 3, 1); edge(3, 2, 2);
+    edge(2, 5, 4); edge(3, 4, 5); edge(4, 5, 3); edge(2, 4, -2 + 10); // (2,4)=8
+
+    int s = 1;
+    vector<long long> dist(n + 1, INF);
+    vector<bool> done(n + 1, false);
+    dist[s] = 0;
+    cout << "起点 1,每轮选出未定型中 dist 最小的顶点:\n";
+    cout << "轮次  选定  dist[1..5]\n";
+    for (int round = 1; round <= n; round++) {
+        int u = 0;
+        for (int v = 1; v <= n; v++)
+            if (!done[v] && (u == 0 || dist[v] < dist[u])) u = v;
+        if (u == 0 || dist[u] >= INF) break;
+        done[u] = true;
+        cout << "  " << round << "    " << u << "    ";
+        for (int v = 1; v <= n; v++)
+            cout << (dist[v] >= INF ? "INF" : to_string(dist[v])) << " ";
+        cout << "\n";
+        for (int v = 1; v <= n; v++)
+            if (!done[v] && w[u][v] < INF)
+                dist[v] = min(dist[v], dist[u] + w[u][v]);   // 松弛
+    }
+    cout << "最终 1 到各点最短距离:";
+    for (int v = 1; v <= n; v++)
+        cout << v << ":" << (dist[v] >= INF ? "不可达" : to_string(dist[v])) << " ";
+    cout << "\n(注意 2 号在轮次 2 定型为 3——先经 3 中转更短,体现贪心;\n";
+    cout << " 邻接矩阵版 O(n^2),n=5 的演示规模刚好;堆优化版 O(m log n))\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/01-Dijkstra过程演示.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+起点 1,每轮选出未定型中 dist 最小的顶点:
+轮次  选定  dist[1..5]
+  1    1    0 INF INF INF INF 
+  2    3    0 4 1 INF INF 
+  3    2    0 3 1 6 INF 
+  4    4    0 3 1 6 7 
+  5    5    0 3 1 6 7 
+最终 1 到各点最短距离:1:0 2:3 3:1 4:6 5:7 
+(注意 2 号在轮次 2 定型为 3——先经 3 中转更短,体现贪心;
+ 邻接矩阵版 O(n^2),n=5 的演示规模刚好;堆优化版 O(m log n))
+```
+
+
+### 演示 2:Kruskal 最小生成树([演示/02-Kruskal最小生成树.cpp](演示/02-Kruskal最小生成树.cpp))
+
+**演示点**:边排序 + 并查集判环,打印每条边"采纳/拒绝"的理由,选满 n−1 条边即得 MST。
+
+```cpp
+// 演示 2:Kruskal 最小生成树——边排序 + 并查集,打印每条边的取舍
+// 编译:g++ -std=c++17 -O2 02-Kruskal最小生成树.cpp -o demo && ./demo
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+struct Edge { int u, v, w; };
+vector<int> fa;
+int find(int x) { return fa[x] == x ? x : fa[x] = find(fa[x]); }
+
+int main() {
+    int n = 6;
+    vector<Edge> es = {
+        {1, 2, 6}, {1, 3, 1}, {1, 4, 5}, {2, 3, 5},
+        {2, 5, 3}, {3, 4, 5}, {3, 5, 6}, {3, 6, 4}, {4, 6, 2}, {5, 6, 6},
+    };
+    sort(es.begin(), es.end(), [](const Edge &a, const Edge &b) { return a.w < b.w; });
+    fa.resize(n + 1);
+    for (int i = 1; i <= n; i++) fa[i] = i;
+
+    cout << "边按权排序后逐条尝试(权小的先选):\n";
+    int cnt = 0, total = 0;
+    for (auto &e : es) {
+        int ru = find(e.u), rv = find(e.v);
+        bool ok = ru != rv;
+        cout << "  边(" << e.u << "-" << e.v << ")权 " << e.w << ":";
+        if (ok) {
+            fa[ru] = rv;
+            total += e.w;
+            cnt++;
+            cout << " 采纳(连通 " << e.u << " 与 " << e.v << " 所在分量)\n";
+        } else {
+            cout << " 拒绝(" << e.u << " 与 " << e.v << " 已连通,会成环)\n";
+        }
+        if (cnt == n - 1) break;
+    }
+    cout << "共选 " << cnt << " 条边,总权值 = " << total << "\n";
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/02-Kruskal最小生成树.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+边按权排序后逐条尝试(权小的先选):
+  边(1-3)权 1: 采纳(连通 1 与 3 所在分量)
+  边(4-6)权 2: 采纳(连通 4 与 6 所在分量)
+  边(2-5)权 3: 采纳(连通 2 与 5 所在分量)
+  边(3-6)权 4: 采纳(连通 3 与 6 所在分量)
+  边(1-4)权 5: 拒绝(1 与 4 已连通,会成环)
+  边(2-3)权 5: 采纳(连通 2 与 3 所在分量)
+共选 5 条边,总权值 = 15
+```
+
+
+### 演示 3:拓扑排序全过程([演示/03-拓扑排序.cpp](演示/03-拓扑排序.cpp))
+
+**演示点**:入度削减 + 队列(或栈),打印每步弹出的顶点与后继入度变化、检测有环、讨论序列不唯一性。
+
+```cpp
+// 演示 3:拓扑排序——入度削减 + 队列,打印每步入度表
+// 编译:g++ -std=c++17 -O2 03-拓扑排序.cpp -o demo && ./demo
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n = 6;
+    vector<vector<int>> g(n + 1);
+    vector<int> indeg(n + 1, 0);
+    auto edge = [&](int u, int v) { g[u].push_back(v); indeg[v]++; };
+    edge(1, 2); edge(1, 4); edge(2, 6); edge(4, 3);
+    edge(6, 3); edge(3, 5); edge(6, 5);
+
+    queue<int> q;   // 也可用栈:结果不唯一
+    for (int i = 1; i <= n; i++)
+        if (indeg[i] == 0) q.push(i);
+
+    cout << "初始入度:";
+    for (int i = 1; i <= n; i++) cout << i << ":" << indeg[i] << " ";
+    cout << "\n\n每步弹出队头、削减后继入度:\n";
+    vector<int> order;
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        order.push_back(u);
+        cout << "  弹出 " << u << " → 序列 { ";
+        for (int x : order) cout << x << " ";
+        cout << "},后继入度更新:";
+        for (int v : g[u]) {
+            indeg[v]--;
+            cout << v << ":" << indeg[v] << " ";
+            if (indeg[v] == 0) q.push(v);
+        }
+        cout << "\n";
+    }
+    if ((int)order.size() < n)
+        cout << "弹出顶点数 < n,图中有环,无拓扑序列!\n";
+    else {
+        cout << "\n一个合法拓扑序列:";
+        for (int x : order) cout << x << " ";
+        cout << "\n(弹出时若同时有多个入度 0 的顶点,序列不唯一)\n";
+    }
+    return 0;
+}
+```
+
+编译运行:
+
+```bash
+g++ -std=c++17 -O2 "演示/03-拓扑排序.cpp" -o demo && ./demo
+```
+
+**实际运行输出**:
+
+```text
+初始入度:1:0 2:1 3:2 4:1 5:2 6:1 
+
+每步弹出队头、削减后继入度:
+  弹出 1 → 序列 { 1 },后继入度更新:2:0 4:0 
+  弹出 2 → 序列 { 1 2 },后继入度更新:6:0 
+  弹出 4 → 序列 { 1 2 4 },后继入度更新:3:1 
+  弹出 6 → 序列 { 1 2 4 6 },后继入度更新:3:0 5:1 
+  弹出 3 → 序列 { 1 2 4 6 3 },后继入度更新:5:0 
+  弹出 5 → 序列 { 1 2 4 6 3 5 },后继入度更新:
+
+一个合法拓扑序列:1 2 4 6 3 5 
+(弹出时若同时有多个入度 0 的顶点,序列不唯一)
+```
