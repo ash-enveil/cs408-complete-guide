@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>输入 URL 到页面渲染完整流程可视化</title>
+<!-- 引入 Vue 3 CDN -->
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<!-- 引入 GSAP CDN -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3"></script>
+<style>
+  /* 全局样式：深色背景，居中布局 */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 14px;
+  }
+  h1 {
+    text-align: center;
+    color: #f8fafc;
+    margin-bottom: 12px;
+    font-size: 1.5em;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.9em;
+    margin-bottom: 14px;
+  }
+  /* 顶部进度条 */
+  .progress-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(6px);
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    border: 1px solid rgba(148,163,184,0.15);
+  }
+  .progress-track {
+    height: 8px;
+    background: rgba(148,163,184,0.15);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f59e0b, #ef4444, #ec4899);
+    border-radius: 4px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .stage-pills {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .pill {
+    flex: 1 1 auto;
+    min-width: 70px;
+    padding: 4px 6px;
+    background: rgba(148,163,184,0.1);
+    border: 1px solid rgba(148,163,184,0.2);
+    border-radius: 12px;
+    font-size: 11px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pill.active {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    color: #fff;
+    border-color: transparent;
+    transform: scale(1.05);
+    box-shadow: 0 0 8px rgba(239,68,68,0.5);
+  }
+  .pill.done {
+    background: rgba(34,197,94,0.2);
+    border-color: rgba(34,197,94,0.5);
+    color: #4ade80;
+  }
+
+  /* 控制按钮区 */
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  button:hover:not(:disabled) { background: #2563eb; transform: translateY(-1px); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: #f59e0b; }
+  button.primary:hover { background: #d97706; }
+  button.danger { background: #ef4444; }
+  button.danger:hover { background: #dc2626; }
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .speed-control input { width: 80px; }
+
+  /* 主舞台卡片 */
+  .stage-card {
+    background: rgba(30, 41, 59, 0.6);
+    border-radius: 12px;
+    padding: 18px;
+    margin: 14px auto;
+    max-width: 1000px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    border: 1px solid rgba(148,163,184,0.15);
+    min-height: 380px;
+  }
+  .stage-title {
+    color: #fbbf24;
+    font-size: 1.25em;
+    margin-bottom: 6px;
+    border-left: 4px solid #f59e0b;
+    padding-left: 10px;
+  }
+  .stage-desc {
+    color: #cbd5e1;
+    font-size: 0.92em;
+    margin-bottom: 12px;
+    line-height: 1.6;
+  }
+  .stage-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .anim-box {
+    flex: 1 1 360px;
+    min-width: 300px;
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 8px;
+    padding: 12px;
+    border: 1px solid rgba(148,163,184,0.1);
+  }
+  .info-box {
+    flex: 1 1 280px;
+    min-width: 260px;
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 8px;
+    padding: 12px;
+    border: 1px solid rgba(148,163,184,0.1);
+    font-size: 0.85em;
+    line-height: 1.7;
+  }
+  .info-box h3 { color: #fbbf24; margin-bottom: 6px; font-size: 1em; }
+  .info-box ul { margin-left: 18px; color: #cbd5e1; }
+  .info-box li { margin: 3px 0; }
+  .info-box .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(59,130,246,0.2);
+    color: #93c5fd;
+    font-size: 0.8em;
+    margin: 0 2px;
+  }
+
+  /* SVG 通用 */
+  svg { display: block; max-width: 100%; height: auto; }
+  .axis-line { stroke-width: 2; }
+  .client-axis { stroke: #60a5fa; }
+  .server-axis { stroke: #34d399; }
+  .endpoint-label { font-size: 13px; font-weight: bold; text-anchor: middle; }
+  .msg-label { font-size: 11px; fill: #e2e8f0; text-anchor: middle; }
+
+  /* URL 分解可视化 */
+  .url-display {
+    font-family: "SF Mono", Consolas, monospace;
+    background: #0f172a;
+    padding: 14px;
+    border-radius: 6px;
+    font-size: 1.1em;
+    text-align: center;
+    word-break: break-all;
+    margin-bottom: 12px;
+  }
+  .url-part {
+    display: inline-block;
+    padding: 4px 8px;
+    margin: 0 2px;
+    border-radius: 4px;
+    opacity: 0.3;
+    transition: all 0.5s;
+  }
+  .url-part.active { opacity: 1; transform: translateY(-2px); }
+  .url-protocol { background: rgba(96,165,250,0.3); color: #93c5fd; }
+  .url-host { background: rgba(244,114,182,0.3); color: #f9a8d4; }
+  .url-port { background: rgba(251,191,36,0.3); color: #fcd34d; }
+  .url-path { background: rgba(52,211,153,0.3); color: #6ee7b7; }
+  .url-query { background: rgba(167,139,250,0.3); color: #c4b5fd; }
+  .url-detail {
+    margin-top: 10px;
+    padding: 8px;
+    background: rgba(15,23,42,0.5);
+    border-radius: 6px;
+    font-size: 0.85em;
+    color: #cbd5e1;
+  }
+
+  /* HTTP 报文样式 */
+  .http-msg {
+    font-family: "SF Mono", Consolas, monospace;
+    background: #0f172a;
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 0.82em;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .http-line { display: block; padding: 2px 4px; border-radius: 3px; opacity: 0.4; transition: all 0.4s; }
+  .http-line.active { opacity: 1; background: rgba(245,158,11,0.15); }
+  .http-line.request-line { color: #fcd34d; font-weight: bold; }
+  .http-line.header-line { color: #93c5fd; }
+  .http-line.body-line { color: #6ee7b7; }
+  .http-line.status-line { color: #fcd34d; font-weight: bold; }
+
+  /* 服务器处理流程 */
+  .server-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .server-node {
+    background: rgba(30,41,59,0.8);
+    border: 2px solid rgba(148,163,184,0.3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.4s;
+    position: relative;
+  }
+  .server-node.active {
+    border-color: #f59e0b;
+    background: rgba(245,158,11,0.15);
+    box-shadow: 0 0 12px rgba(245,158,11,0.4);
+  }
+  .server-node .node-icon { font-size: 1.4em; }
+  .server-node .node-name { font-weight: bold; color: #f8fafc; margin: 2px 0; }
+  .server-node .node-detail { font-size: 0.78em; color: #94a3b8; }
+
+  /* 渲染树 */
+  .render-tree text { font-size: 11px; fill: #e2e8f0; }
+  .render-tree .tree-node rect { stroke-width: 2; }
+  .dom-node rect { fill: #60a5fa; stroke: #3b82f6; }
+  .cssom-node rect { fill: #f472b6; stroke: #ec4899; }
+  .render-node rect { fill: #fbbf24; stroke: #f59e0b; }
+
+  /* 说明区 */
+  .notes-section {
+    background: rgba(30, 41, 59, 0.6);
+    border-radius: 12px;
+    padding: 18px;
+    margin: 16px auto;
+    max-width: 1000px;
+    border: 1px solid rgba(148,163,184,0.15);
+  }
+  .notes-section h2 {
+    color: #fbbf24;
+    margin-bottom: 12px;
+    font-size: 1.15em;
+    border-left: 4px solid #f59e0b;
+    padding-left: 10px;
+  }
+  .notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .note-card {
+    background: rgba(15,23,42,0.5);
+    border-radius: 8px;
+    padding: 12px;
+    border: 1px solid rgba(148,163,184,0.1);
+    font-size: 0.85em;
+    line-height: 1.7;
+  }
+  .note-card h3 { color: #fcd34d; margin-bottom: 6px; font-size: 0.98em; }
+  .note-card ul { margin-left: 18px; color: #cbd5e1; }
+  .note-card li { margin: 3px 0; }
+  .note-card .qa { margin: 6px 0; }
+  .note-card .qa .q { color: #f9a8d4; font-weight: bold; }
+  .note-card .qa .a { color: #cbd5e1; padding-left: 8px; display: block; }
+
+  /* 移动端适配 */
+  @media (max-width: 640px) {
+    body { padding: 8px; }
+    h1 { font-size: 1.2em; }
+    .stage-card { padding: 12px; }
+    .stage-title { font-size: 1.05em; }
+    .pill { min-width: 50px; font-size: 10px; padding: 3px 4px; }
+    button { padding: 6px 10px; font-size: 12px; }
+    .speed-control { width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>输入 URL 到页面渲染完整流程可视化</h1>
+  <div class="subtitle">CS408 网络综合大题常考 · 浏览器请求全流程时序演示</div>
+
+  <!-- 顶部进度条 -->
+  <div class="progress-bar">
+    <div class="progress-track">
+      <div class="progress-fill" :style="{ width: progressPercent + '%' }"></div>
+    </div>
+    <div class="stage-pills">
+      <div v-for="(stage, idx) in stages" :key="idx"
+           class="pill"
+           :class="{ active: idx === currentStage, done: idx < currentStage }"
+           @click="goToStage(idx)">
+        {{ idx + 1 }}.{{ stage.shortName }}
+      </div>
+    </div>
+  </div>
+
+  <!-- 控制区 -->
+  <div class="controls">
+    <button @click="prevStage" :disabled="currentStage === 0">◀ 上一步</button>
+    <button class="primary" @click="toggleAutoPlay">{{ autoPlay ? '⏸ 暂停' : '▶ 自动播放' }}</button>
+    <button @click="nextStage" :disabled="currentStage === stages.length - 1">下一步 ▶</button>
+    <button class="danger" @click="reset">↺ 重置</button>
+    <div class="speed-control">
+      速度
+      <input type="range" min="0.5" max="3" step="0.1" v-model.number="speed">
+      {{ speed.toFixed(1) }}x
+    </div>
+  </div>
+
+  <!-- 阶段卡片 -->
+  <div class="stage-card" ref="stageCard">
+    <div class="stage-title">{{ currentStage + 1 }}. {{ currentStageData.name }}</div>
+    <div class="stage-desc" v-html="currentStageData.desc"></div>
+    <div class="stage-content">
+      <!-- 左侧动画区 -->
+      <div class="anim-box" ref="animBox">
+        <!-- 阶段1：URL 解析 -->
+        <div v-if="currentStage === 0">
+          <div class="url-display">
+            <span class="url-part url-protocol" :class="{ active: urlStep >= 1 }">https://</span><span class="url-part url-host" :class="{ active: urlStep >= 2 }">www.example.com</span><span class="url-part url-port" :class="{ active: urlStep >= 3 }">:443</span><span class="url-part url-path" :class="{ active: urlStep >= 4 }">/index.html</span><span class="url-part url-query" :class="{ active: urlStep >= 5 }">?q=408</span>
+          </div>
+          <div class="url-detail" v-if="urlStep >= 1">
+            <strong style="color:#93c5fd">协议 (scheme):</strong> https —— 走 TLS 加密通道，端口默认 443；http 默认 80
+          </div>
+          <div class="url-detail" v-if="urlStep >= 2">
+            <strong style="color:#f9a8d4">主机 (host):</strong> www.example.com —— 需通过 DNS 解析为 IP 地址
+          </div>
+          <div class="url-detail" v-if="urlStep >= 3">
+            <strong style="color:#fcd34d">端口 (port):</strong> 443 —— HTTPS 默认端口，可省略
+          </div>
+          <div class="url-detail" v-if="urlStep >= 4">
+            <strong style="color:#6ee7b7">路径 (path):</strong> /index.html —— 服务器资源定位
+          </div>
+          <div class="url-detail" v-if="urlStep >= 5">
+            <strong style="color:#c4b5fd">查询 (query):</strong> ?q=408 —— GET 参数，由后端解析
+          </div>
+        </div>
+
+        <!-- 阶段2：DNS 解析（树形） -->
+        <div v-else-if="currentStage === 1">
+          <svg viewBox="0 0 400 280" ref="dnsSvg"></svg>
+        </div>
+
+        <!-- 阶段3：建立连接（TCP 三次握手 + TLS） -->
+        <div v-else-if="currentStage === 2">
+          <svg viewBox="0 0 400 280" ref="tcpSvg"></svg>
+        </div>
+
+        <!-- 阶段4：发送请求 -->
+        <div v-else-if="currentStage === 3">
+          <div class="http-msg">
+            <span class="http-line request-line" :class="{ active: httpLine >= 1 }">GET /index.html?q=408 HTTP/1.1</span><span class="http-line header-line" :class="{ active: httpLine >= 2 }">Host: www.example.com</span><span class="http-line header-line" :class="{ active: httpLine >= 3 }">User-Agent: Mozilla/5.0</span><span class="http-line header-line" :class="{ active: httpLine >= 4 }">Accept: text/html</span><span class="http-line header-line" :class="{ active: httpLine >= 5 }">Cookie: sid=abc123</span><span class="http-line header-line" :class="{ active: httpLine >= 6 }">Connection: keep-alive</span><span class="http-line header-line" :class="{ active: httpLine >= 7 }">(空行 CRLF)</span><span class="http-line body-line" :class="{ active: httpLine >= 8 }">[请求体：GET 请求一般为空]</span>
+          </div>
+        </div>
+
+        <!-- 阶段5：服务器处理 -->
+        <div v-else-if="currentStage === 4">
+          <div class="server-flow">
+            <div class="server-node" :class="{ active: serverStep >= 1 }" :ref="el => serverNodes[0] = el">
+              <div class="node-icon">🌐</div>
+              <div class="node-name">Web 服务器 (Nginx/Apache)</div>
+              <div class="node-detail">接收 HTTP 请求 → 反向代理 → 转发到应用服务器</div>
+            </div>
+            <div class="server-node" :class="{ active: serverStep >= 2 }" :ref="el => serverNodes[1] = el">
+              <div class="node-icon">⚙️</div>
+              <div class="node-name">应用服务器 (Tomcat/Node)</div>
+              <div class="node-detail">路由匹配 → 业务逻辑 → 查询数据库</div>
+            </div>
+            <div class="server-node" :class="{ active: serverStep >= 3 }" :ref="el => serverNodes[2] = el">
+              <div class="node-icon">🗄️</div>
+              <div class="node-name">数据库 (MySQL/Redis)</div>
+              <div class="node-detail">SQL 查询 → 返回数据 → 应用层组装响应</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 阶段6：返回响应 -->
+        <div v-else-if="currentStage === 5">
+          <div class="http-msg">
+            <span class="http-line status-line" :class="{ active: respLine >= 1 }">HTTP/1.1 200 OK</span><span class="http-line header-line" :class="{ active: respLine >= 2 }">Content-Type: text/html; charset=UTF-8</span><span class="http-line header-line" :class="{ active: respLine >= 3 }">Content-Length: 1024</span><span class="http-line header-line" :class="{ active: respLine >= 4 }">Set-Cookie: token=xyz; HttpOnly</span><span class="http-line header-line" :class="{ active: respLine >= 5 }">Cache-Control: max-age=3600</span><span class="http-line header-line" :class="{ active: respLine >= 6 }">(空行 CRLF)</span><span class="http-line body-line" :class="{ active: respLine >= 7 }">&lt;!DOCTYPE html&gt;...&lt;html&gt;...&lt;/html&gt;</span>
+          </div>
+        </div>
+
+        <!-- 阶段7：断开连接（四次挥手） -->
+        <div v-else-if="currentStage === 6">
+          <svg viewBox="0 0 400 280" ref="finSvg"></svg>
+        </div>
+
+        <!-- 阶段8：浏览器渲染 -->
+        <div v-else-if="currentStage === 7">
+          <svg class="render-tree" viewBox="0 0 400 280" ref="renderSvg"></svg>
+        </div>
+      </div>
+
+      <!-- 右侧信息区 -->
+      <div class="info-box">
+        <h3>{{ currentStageData.name }} · 关键点</h3>
+        <ul>
+          <li v-for="(point, i) in currentStageData.points" :key="i" v-html="point"></li>
+        </ul>
+        <h3 style="margin-top:10px">涉及协议</h3>
+        <div>
+          <span class="tag" v-for="(p, i) in currentStageData.protocols" :key="i">{{ p }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 说明区 -->
+  <div class="notes-section">
+    <h2>📚 完整流程考点速记</h2>
+    <div class="notes-grid">
+      <div class="note-card">
+        <h3>整体流程一句话</h3>
+        <ul>
+          <li>URL 解析 → DNS 解析 → TCP 三次握手 → (TLS 握手) → 发送 HTTP 请求 → 服务器处理 → 返回 HTTP 响应 → TCP 四次挥手 → 浏览器解析渲染</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h3>各阶段涉及协议</h3>
+        <ul>
+          <li>URL 解析：应用层（HTTP/HTTPS）</li>
+          <li>DNS 解析：应用层（DNS，基于 UDP，53 端口）</li>
+          <li>建立/断开连接：传输层（TCP）</li>
+          <li>HTTPS 握手：应用层（TLS/SSL）+ 表示层（加密）</li>
+          <li>HTTP 请求/响应：应用层（HTTP）</li>
+          <li>路由转发：网络层（IP）+ 数据链路层（ARP、以太网）</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h3>常见面试题</h3>
+        <div class="qa">
+          <span class="q">Q1: 为什么是三次握手而不是两次？</span>
+          <span class="a">防止已失效的连接请求报文突然到达服务器，导致资源浪费；同时同步双方序列号。</span>
+        </div>
+        <div class="qa">
+          <span class="q">Q2: 为什么挥手要四次？</span>
+          <span class="a">TCP 全双工，服务器收到 FIN 后，可能还有数据未发完，需先 ACK，数据发完再发 FIN。</span>
+        </div>
+        <div class="qa">
+          <span class="q">Q3: DNS 为什么用 UDP？</span>
+          <span class="a">DNS 报文小，UDP 无连接开销低；但区域传送（ zone transfer）用 TCP 保证可靠性。</span>
+        </div>
+        <div class="qa">
+          <span class="q">Q4: 浏览器一个域名同时最多几个 TCP 连接？</span>
+          <span class="a">HTTP/1.1 默认 6 个（同域名），HTTP/2 多路复用只需 1 个。</span>
+        </div>
+        <div class="qa">
+          <span class="q">Q5: 浏览器渲染过程中 reflow 与 repaint 的区别？</span>
+          <span class="a">reflow（回流）：几何属性变化引起重新布局；repaint（重绘）：仅颜色等变化，不重新布局。reflow 开销更大。</span>
+        </div>
+      </div>
+      <div class="note-card">
+        <h3>状态码速记</h3>
+        <ul>
+          <li>1xx 信息：100 Continue</li>
+          <li>2xx 成功：200 OK / 206 Partial Content</li>
+          <li>3xx 重定向：301 永久 / 302 临时 / 304 Not Modified</li>
+          <li>4xx 客户端错误：400 / 401 / 403 / 404</li>
+          <li>5xx 服务端错误：500 / 502 / 503 / 504</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, computed, watch, nextTick, onMounted, onBeforeUnmount } = Vue;
+
+createApp({
+  setup() {
+    // 阶段定义：每个阶段包含名称、短名、描述、关键点、协议
+    const stages = ref([
+      {
+        name: 'URL 解析',
+        shortName: 'URL解析',
+        desc: '浏览器将用户输入的 URL 拆解为协议、主机、端口、路径、查询参数等组成部分，编码非 ASCII 字符（如中文 URL 编码）。',
+        points: [
+          '协议决定后续是否走 <strong>TLS</strong> 加密通道',
+          '主机名是域名，需要 DNS 解析为 IP',
+          '<strong>URL 编码</strong>：非 ASCII 字符按 UTF-8 编码后百分号转义',
+          'HSTS 列表：若域名在列表中，http 自动跳 https',
+          '同源策略：协议+主机+端口三者相同为同源'
+        ],
+        protocols: ['HTTP', 'HTTPS', 'URI']
+      },
+      {
+        name: 'DNS 解析',
+        shortName: 'DNS解析',
+        desc: '将域名解析为 IP 地址。查询顺序：浏览器缓存 → OS 缓存 → hosts 文件 → 本地 DNS 服务器 → 根 → 顶级 → 权威。本地 DNS 与客户端之间为<strong>递归查询</strong>，本地 DNS 与各级域名服务器之间通常为<strong>迭代查询</strong>。',
+        points: [
+          'DNS 默认使用 <strong>UDP 53 端口</strong>',
+          '递归：客户端只问本地 DNS，由它一路问到底',
+          '迭代：本地 DNS 每一级得到下一级 NS 地址，再继续问',
+          '区域传送（主从同步）才用 TCP 53',
+          '缓存 TTL 决定记录有效期'
+        ],
+        protocols: ['DNS', 'UDP', 'TCP（区域传送）']
+      },
+      {
+        name: '建立连接',
+        shortName: '三次握手',
+        desc: 'TCP 三次握手建立可靠连接：<br>① 客户端发送 SYN，seq=x；<br>② 服务器回 SYN+ACK，seq=y, ack=x+1；<br>③ 客户端发 ACK，ack=y+1，连接建立。<br>HTTPS 还需在 TCP 之上完成 <strong>TLS 握手</strong>（ClientHello → ServerHello → 证书验证 → 密钥交换 → Finished）。',
+        points: [
+          'SYN 同步位：建立连接时 seq 才有效',
+          '三次握手目的：<strong>同步双方序列号</strong>，防止历史连接',
+          'TIME_WAIT 存在原因：确保最后 ACK 到达；防止旧报文影响新连接',
+          'TLS 握手在 TCP 之上，需要 1~2 个 RTT（TLS 1.3 只需 1 RTT）',
+          'HTTPS = HTTP + TLS，端口 443'
+        ],
+        protocols: ['TCP', 'TLS/SSL', 'IP', 'ARP']
+      },
+      {
+        name: '发送请求',
+        shortName: '发送请求',
+        desc: '浏览器构造 HTTP 请求报文：请求行（方法 URL 版本）+ 请求头（Host、User-Agent、Cookie 等）+ 空行 + 请求体（POST 才有）。',
+        points: [
+          '请求行：方法 + URI + HTTP 版本，如 <code>GET /index.html HTTP/1.1</code>',
+          '常用方法：GET / POST / PUT / DELETE / PATCH',
+          '<strong>Host 头</strong>是 HTTP/1.1 必填项（虚拟主机依赖）',
+          'Cookie 携带会话标识，服务器据此识别用户',
+          'GET 请求参数在 URL，POST 在 body；都不安全都需 URL 编码'
+        ],
+        protocols: ['HTTP', 'HTTPS', 'TCP']
+      },
+      {
+        name: '服务器处理',
+        shortName: '服务器处理',
+        desc: '请求经反向代理（Nginx）转发到应用服务器（Tomcat/Node），应用服务器执行业务逻辑、查询数据库或缓存，组装响应内容。',
+        points: [
+          '反向代理：负载均衡、静态缓存、SSL 卸载',
+          '应用层 MVC：路由 → 控制器 → 模型 → 视图',
+          '数据库访问常用 ORM/连接池优化性能',
+          '缓存层：Redis / Memcached 减少数据库压力',
+          'CDN：静态资源就近返回，减少回源'
+        ],
+        protocols: ['HTTP', 'FastCGI', 'MySQL', 'Redis']
+      },
+      {
+        name: '返回响应',
+        shortName: '返回响应',
+        desc: '服务器返回 HTTP 响应：状态行（版本 状态码 短语）+ 响应头 + 空行 + 响应体（HTML/JSON/图片等）。',
+        points: [
+          '状态行：<code>HTTP/1.1 200 OK</code>',
+          'Content-Type 决定浏览器如何解析响应体',
+          'Set-Cookie：服务器下发 Cookie，浏览器后续请求携带',
+          'Cache-Control / ETag：缓存控制，304 时不重传 body',
+          '状态码 5 大类：1xx 信息 / 2xx 成功 / 3xx 重定向 / 4xx 客户端 / 5xx 服务端'
+        ],
+        protocols: ['HTTP', 'HTTPS']
+      },
+      {
+        name: '断开连接',
+        shortName: '四次挥手',
+        desc: 'TCP 四次挥手释放连接：<br>① 主动方发 FIN，进入 FIN_WAIT_1；<br>② 被动方回 ACK，进入 CLOSE_WAIT，主动方进入 FIN_WAIT_2；<br>③ 被动方数据发完后发 FIN，进入 LAST_ACK；<br>④ 主动方回 ACK，进入 TIME_WAIT，等待 2MSL 后关闭。<br>HTTP/1.1 默认 keep-alive，可复用连接。',
+        points: [
+          'FIN 释放位：通知对方本端不再发送数据',
+          '四次原因：TCP <strong>全双工</strong>，每端各自独立关闭',
+          'TIME_WAIT 持续 2MSL：保证最后 ACK 到达 + 防止旧报文',
+          'CLOSE_WAIT 堆积：应用层未 close()，常见 bug',
+          'Keep-Alive：复用 TCP 连接，避免重复握手'
+        ],
+        protocols: ['TCP', 'HTTP']
+      },
+      {
+        name: '浏览器渲染',
+        shortName: '浏览器渲染',
+        desc: '解析 HTML 构建 DOM 树 → 解析 CSS 构建 CSSOM 树 → 合并生成渲染树（Render Tree）→ 布局（Layout/Reflow）→ 绘制（Paint）→ 合成（Composite）。',
+        points: [
+          '<strong>DOM 树</strong>：HTML 解析为节点树',
+          '<strong>CSSOM 树</strong>：CSS 解析为样式规则树',
+          '<strong>渲染树</strong>：DOM + CSSOM 合并，不可见元素（head、display:none）不在其中',
+          'Layout 计算几何位置，Paint 像素填充',
+          'Composite 层合成（GPU 加速）',
+          'JS 阻塞 DOM 解析，async/defer 优化'
+        ],
+        protocols: ['HTML', 'CSS', 'JS', 'DOM']
+      }
+    ]);
+
+    // 响应式状态
+    const currentStage = ref(0);
+    const urlStep = ref(0);
+    const dnsStep = ref(0);
+    const tcpStep = ref(0);
+    const finStep = ref(0);
+    const httpLine = ref(0);
+    const respLine = ref(0);
+    const serverStep = ref(0);
+    const renderStep = ref(0);
+    const autoPlay = ref(false);
+    const speed = ref(1);
+    let autoTimer = null;
+    let subTimer = null;
+
+    // SVG 元素引用
+    const dnsSvg = ref(null);
+    const tcpSvg = ref(null);
+    const finSvg = ref(null);
+    const renderSvg = ref(null);
+    const serverNodes = ref([]);
+
+    // 计算属性
+    const currentStageData = computed(() => stages.value[currentStage.value]);
+    const progressPercent = computed(() => (currentStage.value + 1) / stages.value.length * 100);
+
+    // 阶段子步骤数（决定自动播放时停留多少子步）
+    const stageSubSteps = [5, 8, 6, 8, 3, 7, 6, 5];
+
+    // 获取当前子步与设置子步
+    function getSubStep(stage) {
+      switch (stage) {
+        case 0: return urlStep.value;
+        case 1: return dnsStep.value;
+        case 2: return tcpStep.value;
+        case 3: return httpLine.value;
+        case 4: return serverStep.value;
+        case 5: return respLine.value;
+        case 6: return finStep.value;
+        case 7: return renderStep.value;
+      }
+      return 0;
+    }
+    function setSubStep(stage, v) {
+      switch (stage) {
+        case 0: urlStep.value = v; break;
+        case 1: dnsStep.value = v; break;
+        case 2: tcpStep.value = v; break;
+        case 3: httpLine.value = v; break;
+        case 4: serverStep.value = v; break;
+        case 5: respLine.value = v; break;
+        case 6: finStep.value = v; break;
+        case 7: renderStep.value = v; break;
+      }
+    }
+
+    // GSAP 入场动画
+    function playEnterAnim() {
+      nextTick(() => {
+        if (!window.gsap) return;
+        gsap.fromTo('.stage-card',
+          { opacity: 0, y: 30, scale: 0.98 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power2.out' }
+        );
+        gsap.fromTo('.stage-title',
+          { opacity: 0, x: -20 },
+          { opacity: 1, x: 0, duration: 0.4, delay: 0.1, ease: 'power2.out' }
+        );
+        // 根据阶段绘制对应 SVG
+        drawStageSvg();
+      });
+    }
+
+    // 绘制各阶段 SVG 动画
+    function drawStageSvg() {
+      const stage = currentStage.value;
+      if (stage === 1) drawDnsTree();
+      else if (stage === 2) drawTcpHandshake();
+      else if (stage === 6) drawTcpFin();
+      else if (stage === 7) drawRenderTree();
+    }
+
+    // DNS 递归树
+    function drawDnsTree() {
+      const svg = dnsSvg.value;
+      if (!svg) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      svg.innerHTML = '';
+      // 坐标定义
+      const nodes = [
+        { x: 200, y: 30, label: '本地 DNS', color: '#fbbf24' },
+        { x: 200, y: 80, label: '根 DNS (.)', color: '#60a5fa' },
+        { x: 100, y: 140, label: '.com 顶级', color: '#34d399' },
+        { x: 300, y: 140, label: '(迭代返回)', color: '#94a3b8' },
+        { x: 100, y: 200, label: '权威 example.com', color: '#f472b6' },
+        { x: 100, y: 250, label: '返回 IP: 1.2.3.4', color: '#fcd34d' }
+      ];
+      // 连线
+      const lines = [
+        { from: 0, to: 1, color: '#3b82f6', label: '递归' },
+        { from: 1, to: 2, color: '#f97316', label: '迭代' },
+        { from: 2, to: 4, color: '#f97316', label: '迭代' },
+        { from: 4, to: 5, color: '#3b82f6', label: 'IP 返回' }
+      ];
+      lines.forEach((l, i) => {
+        const a = nodes[l.from], b = nodes[l.to];
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', `M${a.x},${a.y} L${b.x},${b.y}`);
+        path.setAttribute('stroke', l.color);
+        path.setAttribute('stroke-width', '2');
+        path.setAttribute('fill', 'none');
+        path.setAttribute('marker-end', 'url(#arrow-' + l.color.replace('#','') + ')');
+        path.setAttribute('opacity', '0');
+        svg.appendChild(path);
+        if (i < getSubStep(1) || (i === 0 && getSubStep(1) >= 1) || (i === 1 && getSubStep(1) >= 3) || (i === 2 && getSubStep(1) >= 5) || (i === 3 && getSubStep(1) >= 7)) {
+          path.setAttribute('opacity', '1');
+        }
+      });
+      // 箭头定义
+      ['3b82f6', 'f97316'].forEach(color => {
+        const defs = document.createElementNS(NS, 'defs');
+        const marker = document.createElementNS(NS, 'marker');
+        marker.setAttribute('id', 'arrow-' + color);
+        marker.setAttribute('viewBox', '0 0 10 10');
+        marker.setAttribute('refX', '8');
+        marker.setAttribute('refY', '5');
+        marker.setAttribute('markerWidth', '6');
+        marker.setAttribute('markerHeight', '6');
+        marker.setAttribute('orient', 'auto');
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', 'M0,0 L10,5 L0,10 Z');
+        p.setAttribute('fill', '#' + color);
+        marker.appendChild(p);
+        defs.appendChild(marker);
+        svg.appendChild(defs);
+      });
+      // 节点
+      nodes.forEach((n, i) => {
+        const visible = (i === 0 && getSubStep(1) >= 1) ||
+                        (i === 1 && getSubStep(1) >= 2) ||
+                        (i === 2 && getSubStep(1) >= 4) ||
+                        (i === 4 && getSubStep(1) >= 6) ||
+                        (i === 5 && getSubStep(1) >= 8) ||
+                        (i === 3 && getSubStep(1) >= 5);
+        const rect = document.createElementNS(NS, 'rect');
+        rect.setAttribute('x', n.x - 60);
+        rect.setAttribute('y', n.y - 14);
+        rect.setAttribute('width', '120');
+        rect.setAttribute('height', '28');
+        rect.setAttribute('rx', '6');
+        rect.setAttribute('fill', 'rgba(15,23,42,0.7)');
+        rect.setAttribute('stroke', n.color);
+        rect.setAttribute('stroke-width', '2');
+        rect.setAttribute('opacity', visible ? '1' : '0.2');
+        svg.appendChild(rect);
+        const text = document.createElementNS(NS, 'text');
+        text.setAttribute('x', n.x);
+        text.setAttribute('y', n.y + 4);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('font-size', '11');
+        text.setAttribute('fill', '#e2e8f0');
+        text.textContent = n.label;
+        text.setAttribute('opacity', visible ? '1' : '0.2');
+        svg.appendChild(text);
+      });
+      // 图例
+      const legend = document.createElementNS(NS, 'g');
+      legend.setAttribute('font-size', '10');
+      legend.setAttribute('fill', '#94a3b8');
+      const l1 = document.createElementNS(NS, 'text');
+      l1.setAttribute('x', '10'); l1.setAttribute('y', '270');
+      l1.textContent = '🔵 递归(蓝)  🟠 迭代(橙)';
+      legend.appendChild(l1);
+      svg.appendChild(legend);
+    }
+
+    // TCP 三次握手时序图
+    function drawTcpHandshake() {
+      const svg = tcpSvg.value;
+      if (!svg) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      svg.innerHTML = '';
+      const step = getSubStep(2);
+
+      // 两条竖线：客户端 / 服务器
+      const axisY1 = 30, axisY2 = 250;
+      const clientX = 80, serverX = 320;
+      const makeAxis = (x, color, label) => {
+        const line = document.createElementNS(NS, 'line');
+        line.setAttribute('x1', x); line.setAttribute('y1', axisY1);
+        line.setAttribute('x2', x); line.setAttribute('y2', axisY2);
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-dasharray', '4 2');
+        svg.appendChild(line);
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', x); t.setAttribute('y', axisY1 - 8);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '12');
+        t.setAttribute('font-weight', 'bold');
+        t.setAttribute('fill', color);
+        t.textContent = label;
+        svg.appendChild(t);
+      };
+      makeAxis(clientX, '#60a5fa', '客户端');
+      makeAxis(serverX, '#34d399', '服务器');
+
+      // 三个报文
+      const msgs = [
+        { y: 70, from: clientX, to: serverX, label: 'SYN seq=x', color: '#fbbf24', dir: 1 },
+        { y: 130, from: serverX, to: clientX, label: 'SYN+ACK seq=y ack=x+1', color: '#34d399', dir: -1 },
+        { y: 190, from: clientX, to: serverX, label: 'ACK ack=y+1', color: '#60a5fa', dir: 1 }
+      ];
+      msgs.forEach((m, i) => {
+        if (step < i + 1) return;
+        const opacity = (step >= i + 1) ? '1' : '0.2';
+        const path = document.createElementNS(NS, 'line');
+        path.setAttribute('x1', m.from); path.setAttribute('y1', m.y);
+        path.setAttribute('x2', m.to); path.setAttribute('y2', m.y);
+        path.setAttribute('stroke', m.color);
+        path.setAttribute('stroke-width', '2.5');
+        path.setAttribute('marker-end', 'url(#tcp-arrow-' + m.color.replace('#','') + ')');
+        path.setAttribute('opacity', opacity);
+        svg.appendChild(path);
+        const text = document.createElementNS(NS, 'text');
+        text.setAttribute('x', (m.from + m.to) / 2);
+        text.setAttribute('y', m.y - 6);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('font-size', '10');
+        text.setAttribute('fill', m.color);
+        text.textContent = m.label;
+        svg.appendChild(text);
+      });
+      // 箭头标记
+      ['#fbbf24', '#34d399', '#60a5fa'].forEach(color => {
+        const defs = document.createElementNS(NS, 'defs');
+        const marker = document.createElementNS(NS, 'marker');
+        marker.setAttribute('id', 'tcp-arrow-' + color.replace('#',''));
+        marker.setAttribute('viewBox', '0 0 10 10');
+        marker.setAttribute('refX', '9');
+        marker.setAttribute('refY', '5');
+        marker.setAttribute('markerWidth', '8');
+        marker.setAttribute('markerHeight', '8');
+        marker.setAttribute('orient', 'auto');
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', 'M0,0 L10,5 L0,10 Z');
+        p.setAttribute('fill', color);
+        marker.appendChild(p);
+        defs.appendChild(marker);
+        svg.appendChild(defs);
+      });
+      // 状态标注
+      const states = [
+        { x: 30, y: 100, text: 'SYN_SENT', color: '#60a5fa' },
+        { x: 360, y: 100, text: 'SYN_RCVD', color: '#34d399' },
+        { x: 30, y: 220, text: 'ESTABLISHED', color: '#fcd34d' },
+        { x: 360, y: 220, text: 'ESTABLISHED', color: '#fcd34d' }
+      ];
+      states.forEach((s, i) => {
+        if (step < 2 && i >= 2) return;
+        if (step < 1 && i >= 1) return;
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', s.x); t.setAttribute('y', s.y);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '9');
+        t.setAttribute('fill', s.color);
+        t.textContent = s.text;
+        svg.appendChild(t);
+      });
+      // TLS 提示（若 step >= 4）
+      if (step >= 4) {
+        const tls = document.createElementNS(NS, 'text');
+        tls.setAttribute('x', 200); tls.setAttribute('y', 250);
+        tls.setAttribute('text-anchor', 'middle');
+        tls.setAttribute('font-size', '10');
+        tls.setAttribute('fill', '#c4b5fd');
+        tls.textContent = '➕ HTTPS: TLS 握手 (ClientHello → ServerHello → 密钥交换)';
+        svg.appendChild(tls);
+      }
+    }
+
+    // TCP 四次挥手
+    function drawTcpFin() {
+      const svg = finSvg.value;
+      if (!svg) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      svg.innerHTML = '';
+      const step = getSubStep(6);
+      const axisY1 = 30, axisY2 = 260;
+      const clientX = 80, serverX = 320;
+      const makeAxis = (x, color, label) => {
+        const line = document.createElementNS(NS, 'line');
+        line.setAttribute('x1', x); line.setAttribute('y1', axisY1);
+        line.setAttribute('x2', x); line.setAttribute('y2', axisY2);
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-dasharray', '4 2');
+        svg.appendChild(line);
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', x); t.setAttribute('y', axisY1 - 8);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '12');
+        t.setAttribute('font-weight', 'bold');
+        t.setAttribute('fill', color);
+        t.textContent = label;
+        svg.appendChild(t);
+      };
+      makeAxis(clientX, '#60a5fa', '主动方');
+      makeAxis(serverX, '#34d399', '被动方');
+
+      const msgs = [
+        { y: 70, from: clientX, to: serverX, label: 'FIN seq=u', color: '#fbbf24', state1: 'FIN_WAIT_1', state2: 'CLOSE_WAIT' },
+        { y: 120, from: serverX, to: clientX, label: 'ACK ack=u+1', color: '#34d399', state1: 'FIN_WAIT_2', state2: 'CLOSE_WAIT' },
+        { y: 170, from: serverX, to: clientX, label: 'FIN seq=v', color: '#fbbf24', state1: 'FIN_WAIT_2', state2: 'LAST_ACK' },
+        { y: 220, from: clientX, to: serverX, label: 'ACK ack=v+1', color: '#60a5fa', state1: 'TIME_WAIT 2MSL', state2: 'CLOSED' }
+      ];
+      msgs.forEach((m, i) => {
+        if (step < i + 1) return;
+        const path = document.createElementNS(NS, 'line');
+        path.setAttribute('x1', m.from); path.setAttribute('y1', m.y);
+        path.setAttribute('x2', m.to); path.setAttribute('y2', m.y);
+        path.setAttribute('stroke', m.color);
+        path.setAttribute('stroke-width', '2.5');
+        path.setAttribute('marker-end', 'url(#fin-arrow-' + m.color.replace('#','') + ')');
+        svg.appendChild(path);
+        const text = document.createElementNS(NS, 'text');
+        text.setAttribute('x', (m.from + m.to) / 2);
+        text.setAttribute('y', m.y - 6);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('font-size', '10');
+        text.setAttribute('fill', m.color);
+        text.textContent = m.label;
+        svg.appendChild(text);
+        // 状态
+        const t1 = document.createElementNS(NS, 'text');
+        t1.setAttribute('x', 25); t1.setAttribute('y', m.y);
+        t1.setAttribute('text-anchor', 'middle'); t1.setAttribute('font-size', '8'); t1.setAttribute('fill', '#94a3b8');
+        t1.textContent = m.state1; svg.appendChild(t1);
+        const t2 = document.createElementNS(NS, 'text');
+        t2.setAttribute('x', 360); t2.setAttribute('y', m.y);
+        t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('font-size', '8'); t2.setAttribute('fill', '#94a3b8');
+        t2.textContent = m.state2; svg.appendChild(t2);
+      });
+      ['#fbbf24', '#34d399', '#60a5fa'].forEach(color => {
+        const defs = document.createElementNS(NS, 'defs');
+        const marker = document.createElementNS(NS, 'marker');
+        marker.setAttribute('id', 'fin-arrow-' + color.replace('#',''));
+        marker.setAttribute('viewBox', '0 0 10 10');
+        marker.setAttribute('refX', '9'); marker.setAttribute('refY', '5');
+        marker.setAttribute('markerWidth', '8'); marker.setAttribute('markerHeight', '8');
+        marker.setAttribute('orient', 'auto');
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', 'M0,0 L10,5 L0,10 Z');
+        p.setAttribute('fill', color);
+        marker.appendChild(p); defs.appendChild(marker); svg.appendChild(defs);
+      });
+    }
+
+    // 浏览器渲染树
+    function drawRenderTree() {
+      const svg = renderSvg.value;
+      if (!svg) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      svg.innerHTML = '';
+      const step = getSubStep(7);
+      // DOM 节点（左上）
+      const domNodes = [
+        { x: 30, y: 30, w: 60, h: 24, label: 'html', class: 'dom-node' },
+        { x: 20, y: 80, w: 50, h: 22, label: 'head', class: 'dom-node' },
+        { x: 80, y: 80, w: 60, h: 22, label: 'body', class: 'dom-node' },
+        { x: 70, y: 130, w: 70, h: 22, label: 'div', class: 'dom-node' },
+        { x: 60, y: 175, w: 50, h: 22, label: 'p', class: 'dom-node' },
+        { x: 110, y: 175, w: 50, h: 22, label: 'img', class: 'dom-node' }
+      ];
+      // CSSOM 节点（右上）
+      const cssNodes = [
+        { x: 240, y: 30, w: 130, h: 24, label: 'body{font}', class: 'cssom-node' },
+        { x: 240, y: 80, w: 130, h: 22, label: 'p{color:red}', class: 'cssom-node' },
+        { x: 240, y: 130, w: 130, h: 22, label: 'img{w:100}', class: 'cssom-node' }
+      ];
+      // 渲染树节点（下方）
+      const renderNodes = [
+        { x: 170, y: 230, w: 60, h: 24, label: 'Render', class: 'render-node' },
+        { x: 100, y: 255, w: 50, h: 18, label: 'body', class: 'render-node' },
+        { x: 170, y: 255, w: 40, h: 18, label: 'p', class: 'render-node' },
+        { x: 230, y: 255, w: 40, h: 18, label: 'img', class: 'render-node' }
+      ];
+      const visible = (i) => {
+        if (i === 0) return step >= 1; // DOM
+        if (i === 1) return step >= 2; // CSSOM
+        if (i === 2) return step >= 3; // 渲染树合并
+        if (i === 3) return step >= 4; // 布局绘制
+        return false;
+      };
+      const drawNodes = (nodes, visIdx) => {
+        if (!visible(visIdx)) return;
+        nodes.forEach(n => {
+          const r = document.createElementNS(NS, 'rect');
+          r.setAttribute('x', n.x); r.setAttribute('y', n.y);
+          r.setAttribute('width', n.w); r.setAttribute('height', n.h);
+          r.setAttribute('rx', '4'); r.setAttribute('fill', 'rgba(15,23,42,0.7)');
+          r.setAttribute('stroke', n.class === 'dom-node' ? '#60a5fa' : n.class === 'cssom-node' ? '#f472b6' : '#fbbf24');
+          r.setAttribute('stroke-width', '2');
+          svg.appendChild(r);
+          const t = document.createElementNS(NS, 'text');
+          t.setAttribute('x', n.x + n.w / 2); t.setAttribute('y', n.y + 15);
+          t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '10');
+          t.setAttribute('fill', '#e2e8f0'); t.textContent = n.label;
+          svg.appendChild(t);
+        });
+      };
+      // 标题
+      const t1 = document.createElementNS(NS, 'text');
+      t1.setAttribute('x', 80); t1.setAttribute('y', 15);
+      t1.setAttribute('text-anchor', 'middle'); t1.setAttribute('font-size', '11');
+      t1.setAttribute('fill', '#60a5fa'); t1.setAttribute('font-weight', 'bold');
+      t1.textContent = step >= 1 ? 'DOM 树 ✓' : 'DOM 树';
+      svg.appendChild(t1);
+      const t2 = document.createElementNS(NS, 'text');
+      t2.setAttribute('x', 305); t2.setAttribute('y', 15);
+      t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('font-size', '11');
+      t2.setAttribute('fill', '#f472b6'); t2.setAttribute('font-weight', 'bold');
+      t2.textContent = step >= 2 ? 'CSSOM 树 ✓' : 'CSSOM 树';
+      svg.appendChild(t2);
+      const t3 = document.createElementNS(NS, 'text');
+      t3.setAttribute('x', 200); t3.setAttribute('y', 215);
+      t3.setAttribute('text-anchor', 'middle'); t3.setAttribute('font-size', '11');
+      t3.setAttribute('fill', '#fbbf24'); t3.setAttribute('font-weight', 'bold');
+      t3.textContent = step >= 3 ? '渲染树 (Render Tree) ✓' : '渲染树';
+      svg.appendChild(t3);
+
+      drawNodes(domNodes, 0);
+      drawNodes(cssNodes, 1);
+      if (visible(2)) {
+        // 连接 DOM 和 CSSOM 到渲染树
+        const arrow1 = document.createElementNS(NS, 'line');
+        arrow1.setAttribute('x1', 100); arrow1.setAttribute('y1', 200);
+        arrow1.setAttribute('x2', 180); arrow1.setAttribute('y2', 230);
+        arrow1.setAttribute('stroke', '#94a3b8'); arrow1.setAttribute('stroke-width', '1.5');
+        arrow1.setAttribute('stroke-dasharray', '3 2');
+        svg.appendChild(arrow1);
+        const arrow2 = document.createElementNS(NS, 'line');
+        arrow2.setAttribute('x1', 305); arrow2.setAttribute('y1', 152);
+        arrow2.setAttribute('x2', 220); arrow2.setAttribute('y2', 230);
+        arrow2.setAttribute('stroke', '#94a3b8'); arrow2.setAttribute('stroke-width', '1.5');
+        arrow2.setAttribute('stroke-dasharray', '3 2');
+        svg.appendChild(arrow2);
+        drawNodes(renderNodes, 2);
+      }
+      if (visible(3)) {
+        const finalT = document.createElementNS(NS, 'text');
+        finalT.setAttribute('x', 200); finalT.setAttribute('y', 275);
+        finalT.setAttribute('text-anchor', 'middle'); finalT.setAttribute('font-size', '10');
+        finalT.setAttribute('fill', '#4ade80');
+        finalT.textContent = '→ 布局 Layout → 绘制 Paint → 合成 Composite';
+        svg.appendChild(finalT);
+      }
+    }
+
+    // 切换阶段
+    function goToStage(idx) {
+      currentStage.value = idx;
+      // 重置该阶段子步为 0，再动画前进
+      setSubStep(idx, 0);
+      playEnterAnim();
+      // 启动子步自动推进（GSAP 时序）
+      startSubStepAdvance();
+    }
+
+    // 前进 / 后退一个阶段
+    function nextStage() {
+      if (currentStage.value < stages.value.length - 1) {
+        goToStage(currentStage.value + 1);
+      } else {
+        autoPlay.value = false;
+        clearInterval(autoTimer);
+      }
+    }
+    function prevStage() {
+      if (currentStage.value > 0) {
+        goToStage(currentStage.value - 1);
+      }
+    }
+
+    // 重置
+    function reset() {
+      autoPlay.value = false;
+      clearInterval(autoTimer);
+      clearInterval(subTimer);
+      currentStage.value = 0;
+      for (let i = 0; i < stages.value.length; i++) setSubStep(i, 0);
+      playEnterAnim();
+      startSubStepAdvance();
+    }
+
+    // 自动播放
+    function toggleAutoPlay() {
+      autoPlay.value = !autoPlay.value;
+      if (autoPlay.value) {
+        autoTimer = setInterval(() => {
+          if (currentStage.value < stages.value.length - 1) {
+            nextStage();
+          } else {
+            autoPlay.value = false;
+            clearInterval(autoTimer);
+          }
+        }, 4500 / speed.value);
+      } else {
+        clearInterval(autoTimer);
+      }
+    }
+
+    // 子步推进：每个阶段内部按时间自动逐步前进
+    function startSubStepAdvance() {
+      clearInterval(subTimer);
+      const stage = currentStage.value;
+      const totalSub = stageSubSteps[stage];
+      subTimer = setInterval(() => {
+        const cur = getSubStep(stage);
+        if (cur < totalSub) {
+          setSubStep(stage, cur + 1);
+          // 重绘 SVG
+          drawStageSvg();
+          // GSAP 高亮当前新增项
+          if (window.gsap) {
+            const sel = `.http-line.active, .url-part.active, .server-node.active`;
+            gsap.fromTo(sel, { scale: 1.05 }, { scale: 1, duration: 0.3 });
+          }
+        } else {
+          clearInterval(subTimer);
+        }
+      }, 1200 / speed.value);
+    }
+
+    // 监听速度变化时重启自动播放定时器（保持当前播放状态）
+    watch(speed, () => {
+      if (autoPlay.value) {
+        clearInterval(autoTimer);
+        autoTimer = setInterval(() => {
+          if (currentStage.value < stages.value.length - 1) {
+            nextStage();
+          } else {
+            autoPlay.value = false;
+            clearInterval(autoTimer);
+          }
+        }, 4500 / speed.value);
+      }
+      // 同步重启子步定时器
+      startSubStepAdvance();
+    });
+
+    // 监听 currentStage 变化以重绘
+    watch(currentStage, () => {
+      nextTick(() => drawStageSvg());
+    });
+
+    onMounted(() => {
+      playEnterAnim();
+      startSubStepAdvance();
+    });
+
+    onBeforeUnmount(() => {
+      clearInterval(autoTimer);
+      clearInterval(subTimer);
+    });
+
+    return {
+      stages,
+      currentStage,
+      currentStageData,
+      progressPercent,
+      autoPlay,
+      speed,
+      urlStep,
+      dnsStep,
+      tcpStep,
+      httpLine,
+      respLine,
+      serverStep,
+      renderStep,
+      dnsSvg,
+      tcpSvg,
+      finSvg,
+      renderSvg,
+      serverNodes,
+      goToStage,
+      nextStage,
+      prevStage,
+      toggleAutoPlay,
+      reset
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

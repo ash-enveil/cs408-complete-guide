@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>红黑树插入删除可视化</title>
+<!--
+  考点覆盖：
+  1. 红黑树五大性质（根黑/红节点孩子黑/黑高一致等）
+  2. 插入调整：LL/RR/LR/RL 四种情况 + 叔父变色
+  3. 删除调整：双黑修复四类 case（兄弟红/兄弟黑两子黑/近红远黑/远红）
+  4. 黑高 bh 计算（从节点到叶子路径上黑色节点数，不含自身含 NIL）
+  5. 红黑树 vs AVL 对比（旋转次数、平衡严格度、应用场景）
+  6. 408 易错点：弱平衡 BST、黑高定义、根强制黑、插入最多 2 旋删除最多 3 旋
+-->
+<style>
+/* ============ 全局变量与深色主题 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #1a1a2e;
+  --bg-2: #16213e;
+  --panel: #1e2a4a;
+  --panel-2: #233356;
+  --border: #3a4a6e;
+  --text: #e6e9f5;
+  --muted: #94a3c8;
+  --accent: #4fc3f7;
+  --accent-2: #a78bfa;
+  --red: #e74c3c;
+  --black: #2c3e50;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --yellow: #facc15;
+  --pink: #f472b6;
+  --cyan: #22d3ee;
+}
+body {
+  background: radial-gradient(circle at top, #1e2a4a 0%, #1a1a2e 60%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  min-height: 100vh;
+  padding: 14px;
+  line-height: 1.6;
+}
+.container { max-width: 1180px; margin: 0 auto; }
+
+/* ============ 标题区 ============ */
+.hero { text-align: center; padding: 10px 0 4px; }
+.hero h1 {
+  font-size: 1.7rem; font-weight: 700;
+  background: linear-gradient(90deg, #e74c3c, #f472b6, #a78bfa);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 4px;
+}
+.hero .subtitle { color: var(--muted); font-size: 0.9rem; }
+
+/* ============ 卡片 ============ */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+}
+.card h2 {
+  font-size: 1rem; color: #7dd3fc;
+  margin-bottom: 8px; font-weight: 600;
+  border-left: 3px solid var(--accent); padding-left: 8px;
+}
+.card h3 { font-size: 0.9rem; color: var(--accent); margin: 10px 0 6px; font-weight: 600; }
+
+/* ============ 输入区 ============ */
+.input-row {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  align-items: center; justify-content: center;
+}
+.input-row label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.88rem; color: var(--muted);
+}
+.input-row input[type="text"] {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-size: 0.86rem;
+  width: 260px; font-family: 'SF Mono', Consolas, Menlo, monospace;
+}
+.input-row input[type="text"]:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(79,195,247,0.2);
+}
+button {
+  background: var(--accent); color: #0b1220; border: none;
+  padding: 7px 14px; border-radius: 6px;
+  font-size: 0.86rem; font-weight: 600;
+  cursor: pointer; transition: background 0.15s, transform 0.08s;
+}
+button:hover:not(:disabled) { background: #29b6f6; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+button.secondary:hover:not(:disabled) { background: #2a3b5a; }
+button.success { background: #166534; border: 1px solid #22c55e; color: #dcfce7; }
+button.success:hover:not(:disabled) { background: #14532d; }
+button.danger  { background: #7f1d1d; border: 1px solid #ef4444; color: #fee2e2; }
+button.danger:hover:not(:disabled)  { background: #5b1717; }
+button.primary { background: #1e40af; border: 1px solid #3b82f6; color: #dbeafe; }
+button.primary:hover:not(:disabled) { background: #1d4ed8; }
+
+.hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+.hint code { background: var(--bg); padding: 2px 5px; border-radius: 4px; color: var(--yellow); }
+
+/* ============ 预设案例 ============ */
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.preset-btn {
+  padding: 5px 10px; font-size: 0.82rem;
+  border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text);
+  transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--accent); background: #2a3b5a; }
+
+/* ============ 控制区 ============ */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; justify-content: center; margin: 6px 0;
+}
+.controls label { font-size: 0.86rem; color: var(--muted); }
+.speed-wrap { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.84rem; }
+input[type="range"] { accent-color: var(--accent); }
+
+/* ============ 步骤说明 ============ */
+.step-info {
+  background: var(--bg);
+  border-left: 4px solid var(--orange);
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin: 10px 0;
+  font-size: 0.92rem;
+  min-height: 60px;
+  color: #fde68a;
+  line-height: 1.7;
+}
+.step-info .badge {
+  display: inline-block; padding: 1px 7px;
+  background: var(--orange); color: #0b1220;
+  border-radius: 4px; font-size: 0.78rem;
+  font-weight: 700; margin-right: 6px;
+}
+.step-info .badge.crit { background: var(--red); color: #fff; }
+.step-info .badge.ok   { background: var(--green); color: #0b1220; }
+.step-info .badge.rec  { background: var(--accent-2); color: #fff; }
+.step-info code {
+  background: var(--panel-2); padding: 1px 6px;
+  border-radius: 3px; color: #fbbf24; font-size: 0.86rem;
+}
+
+/* ============ 统计 ============ */
+.stat-row {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  margin-top: 10px; font-size: 0.88rem; color: var(--muted);
+  justify-content: center;
+}
+.stat-row b { color: var(--accent-2); }
+.stat-row .stat-box {
+  background: var(--panel-2); border: 1px solid var(--border);
+  padding: 4px 10px; border-radius: 6px;
+}
+
+/* ============ 主布局：树 + 侧栏 ============ */
+.main-grid {
+  display: grid; grid-template-columns: 1fr 300px; gap: 12px;
+}
+@media (max-width: 900px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+/* ============ SVG 画布 ============ */
+.svg-wrap {
+  width: 100%; overflow: auto;
+  background: #141a30;
+  border-radius: 10px;
+  border: 1px solid var(--panel-2);
+  padding: 8px;
+}
+svg.tree-svg {
+  width: 100%; min-width: 540px;
+  height: auto; display: block;
+}
+.edge { stroke: #475569; stroke-width: 2; transition: stroke 0.3s; }
+.edge.highlight { stroke: var(--orange); stroke-width: 3; }
+
+/* ============ 图例 ============ */
+.legend {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  justify-content: center; margin-top: 8px;
+  font-size: 0.82rem; color: #cbd5e1;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-color { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.legend-color.square { border-radius: 2px; }
+
+/* ============ 五大性质面板 ============ */
+.properties { list-style: none; padding: 0; }
+.properties li {
+  font-size: 0.84rem; padding: 6px 8px; margin: 4px 0;
+  border-radius: 5px; border: 1px solid var(--border);
+  background: var(--panel-2); color: #cbd5e1;
+  display: flex; align-items: flex-start; gap: 6px;
+  transition: all 0.25s;
+}
+.properties li .num {
+  flex: none; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); color: #0b1220;
+  font-size: 0.74rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.properties li.ok { border-color: var(--green); background: #0f2818; color: #bbf7d0; }
+.properties li.ok .num { background: var(--green); color: #0b1220; }
+.properties li.bad { border-color: var(--red); background: #2a1010; color: #fecaca; }
+.properties li.bad .num { background: var(--red); color: #fff; }
+
+/* ============ AVL 对比表 ============ */
+.cmp-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.78rem; margin-top: 4px;
+}
+.cmp-table th, .cmp-table td {
+  border: 1px solid var(--border); padding: 4px 6px; text-align: center;
+}
+.cmp-table th { background: var(--panel-2); color: #93c5fd; }
+.cmp-table td:first-child { color: var(--muted); text-align: left; }
+.cmp-table td.r { color: #fca5a5; }
+.cmp-table td.b { color: #93c5fd; }
+
+/* ============ 旋转类型卡 ============ */
+.rotation-types {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px; margin-top: 10px;
+}
+.rot-card {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 10px;
+  font-size: 0.82rem; color: #cbd5e1;
+  transition: all 0.25s;
+}
+.rot-card strong { color: var(--accent); display: block; margin-bottom: 2px; }
+.rot-card.active {
+  border-color: var(--orange);
+  box-shadow: 0 0 10px rgba(245,158,11,0.5);
+  background: #422006;
+}
+.rot-card.active strong { color: var(--orange); }
+
+/* ============ 输入序列可视化 ============ */
+.input-seq {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; margin-top: 8px;
+  min-height: 44px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 6px; font-size: 0.9rem;
+}
+.input-seq .label { color: var(--muted); margin-right: 6px; }
+.input-seq .item {
+  display: inline-block; min-width: 30px; text-align: center;
+  padding: 4px 8px; border-radius: 5px;
+  background: var(--panel); border: 1px solid var(--border);
+  color: var(--text); font-weight: 600;
+}
+.input-seq .item.pending { opacity: 0.45; }
+.input-seq .item.current {
+  background: var(--orange); color: #0b1220; border-color: var(--orange);
+  box-shadow: 0 0 6px rgba(245,158,11,0.6);
+}
+.input-seq .item.done { background: #14532d; border-color: var(--green); color: #dcfce7; }
+
+/* ============ 原理 / 考点提示 ============ */
+.principle { font-size: 0.86rem; color: #cbd5e1; }
+.principle strong { color: #93c5fd; }
+.principle code { background: var(--bg); padding: 2px 6px; border-radius: 4px; color: #fbbf24; }
+.principle ul { padding-left: 20px; margin-top: 6px; }
+.principle li { margin: 4px 0; }
+.principle .tip {
+  background: var(--panel-2); border-left: 3px solid var(--accent-2);
+  padding: 6px 10px; margin-top: 8px; border-radius: 4px; color: #e9d5ff;
+}
+.tips-list { padding-left: 20px; }
+.tips-list li { margin: 6px 0; font-size: 0.85rem; color: #cbd5e1; }
+.tips-list li code { background: var(--bg); padding: 1px 5px; border-radius: 3px; color: var(--yellow); }
+.tips-list li b { color: #fca5a5; }
+footer { text-align: center; padding: 14px; color: var(--muted); font-size: 0.8rem; }
+
+/* ============ D3 节点样式 ============ */
+.node circle.node-circle {
+  stroke-width: 2; stroke: #ffffff66;
+  transition: fill 0.3s, stroke 0.3s;
+}
+.node circle.red { fill: var(--red); stroke: #fff; }
+.node circle.black { fill: var(--black); stroke: #fff; }
+.node circle.glow { stroke: var(--orange); stroke-width: 3; filter: drop-shadow(0 0 6px var(--orange)); }
+.node text.node-text {
+  fill: #fff; font-size: 13px; font-weight: 700;
+  text-anchor: middle; dominant-baseline: middle; pointer-events: none;
+}
+.node text.bh-text {
+  fill: var(--yellow); font-size: 10px; text-anchor: middle;
+  font-family: 'SF Mono', Consolas, monospace;
+}
+.node rect.nil-rect {
+  fill: #0b1220; stroke: #64748b; stroke-width: 1.5;
+}
+.node text.nil-text {
+  fill: #64748b; font-size: 8px; text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+/* ============ 移动端 ============ */
+@media (max-width: 640px) {
+  .hero h1 { font-size: 1.3rem; }
+  .card { padding: 10px; }
+  button, .preset-btn { font-size: 0.78rem; padding: 5px 10px; }
+  .input-row input[type="text"] { width: 200px; }
+  .properties li { font-size: 0.78rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <h1>红黑树插入删除可视化</h1>
+    <p class="subtitle">五大性质 · 插入/删除调整 · 黑高 bh · 对比 AVL</p>
+  </div>
+
+  <!-- 输入与预设 -->
+  <div class="card">
+    <h2>插入序列输入</h2>
+    <div class="input-row">
+      <label>序列：
+        <input type="text" id="seq-input" value="10,5,15,3,7,12,20,1,6,8" placeholder="如 10,5,15,3,7">
+      </label>
+      <button id="btn-load" class="primary">载入序列</button>
+      <button id="btn-reset" class="danger">↺ 重置</button>
+    </div>
+    <div class="preset-row">
+      <button class="preset-btn" data-seq="10,5,15,3,7,12,20,1,6,8"><span>默认</span>10,5,15,...</button>
+      <button class="preset-btn" data-seq="7,3,18,10,22,8,11,26"><span>综合</span>7,3,18,10,22,8,11,26</button>
+      <button class="preset-btn" data-seq="1,2,3,4,5,6,7"><span>升序</span>1,2,3,4,5,6,7</button>
+      <button class="preset-btn" data-seq="10,9,8,7,6,5,4"><span>降序</span>10,9,8,7,6,5,4</button>
+      <button class="preset-btn" data-seq="41,38,31,12,19,8"><span>CLRS</span>41,38,31,12,19,8</button>
+    </div>
+    <div class="hint">提示：节点下方显示 <code>bh</code>（黑高 = 到叶子路径上黑色节点数，不含自身含 NIL）。点击 <code>单步</code> 逐步插入并观察调整。</div>
+    <div class="input-seq" id="input-seq-display"></div>
+  </div>
+
+  <!-- 删除控制 -->
+  <div class="card">
+    <h2>删除节点</h2>
+    <div class="input-row">
+      <label>待删节点值：
+        <input type="text" id="del-input" placeholder="输入已存在的键值" style="width:140px">
+      </label>
+      <button id="btn-delete" class="danger">删除节点</button>
+      <span class="hint" style="margin:0">（删除黑节点会触发双黑修复，建议先插入若干节点）</span>
+    </div>
+  </div>
+
+  <!-- 控制区 -->
+  <div class="card">
+    <div class="controls">
+      <button id="btn-step" class="success">▶ 单步</button>
+      <button id="btn-auto" class="primary">⏩ 自动播放</button>
+      <button id="btn-reset2" class="secondary">↺ 重置</button>
+      <div class="speed-wrap">
+        速度：
+        <input type="range" id="speed-range" min="300" max="2500" step="100" value="1000">
+        <span id="speed-label">1000ms</span>
+      </div>
+    </div>
+    <div class="step-info" id="step-info">载入序列后点击"单步"开始演示。</div>
+    <div class="stat-row" id="stat-row"></div>
+  </div>
+
+  <!-- 主可视化 + 侧栏 -->
+  <div class="main-grid">
+    <div class="card">
+      <h2>红黑树可视化（节点下方数字为黑高 bh）</h2>
+      <div class="svg-wrap" id="svg-wrap">
+        <svg id="tree-svg" class="tree-svg" viewBox="0 0 720 360" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-color" style="background:#e74c3c"></span>红色节点</span>
+        <span class="legend-item"><span class="legend-color" style="background:#2c3e50;border:1px solid #fff"></span>黑色节点</span>
+        <span class="legend-item"><span class="legend-color square" style="background:#0b1220;border:1px solid #64748b"></span>NIL 叶子</span>
+        <span class="legend-item"><span class="legend-color" style="background:transparent;border:2px solid #f59e0b"></span>当前操作</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>红黑树五大性质</h2>
+      <ul class="properties" id="properties"></ul>
+
+      <h3>对比 AVL</h3>
+      <table class="cmp-table">
+        <tr><th>指标</th><th>红黑树</th><th>AVL</th></tr>
+        <tr><td>平衡严格度</td><td class="r">弱平衡</td><td class="b">强平衡</td></tr>
+        <tr><td>判据</td><td>黑高相同</td><td>|BF|≤1</td></tr>
+        <tr><td>树高上界</td><td class="r">≤2log(n+1)</td><td class="b">≤1.44log(n+2)</td></tr>
+        <tr><td>插入旋转</td><td class="r">≤2 次</td><td class="b">≤1 次</td></tr>
+        <tr><td>删除旋转</td><td class="r">≤3 次</td><td class="b">O(log n)</td></tr>
+        <tr><td>变色</td><td class="r">可能传根</td><td class="b">无</td></tr>
+        <tr><td>查找常数</td><td class="r">略大</td><td class="b">更优</td></tr>
+        <tr><td>典型应用</td><td colspan="2">RB：C++map/JavaTreeMap/LinuxCFS · AVL：读多写少</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- 四种旋转说明卡 -->
+  <div class="card">
+    <h2>插入调整四种旋转情况（叔父为黑时）</h2>
+    <div class="rotation-types" id="rot-types">
+      <div class="rot-card" data-type="LL">
+        <strong>LL 型 → 右单旋</strong>
+        父为左子，新节点在父的左子。祖父右旋，父升格、变黑，祖变红。
+      </div>
+      <div class="rot-card" data-type="RR">
+        <strong>RR 型 → 左单旋</strong>
+        父为右子，新节点在父的右子。祖父左旋，父升格、变黑，祖变红。
+      </div>
+      <div class="rot-card" data-type="LR">
+        <strong>LR 型 → 先左后右双旋</strong>
+        父为左子，新节点在父的右子。先左旋父，再右旋祖父。
+      </div>
+      <div class="rot-card" data-type="RL">
+        <strong>RL 型 → 先右后左双旋</strong>
+        父为右子，新节点在父的左子。先右旋父，再左旋祖父。
+      </div>
+      <div class="rot-card" data-type="CASE1">
+        <strong>叔父为红 · 变色上溯</strong>
+        无需旋转：父、叔变黑，祖父变红，问题上传至祖父。
+      </div>
+    </div>
+  </div>
+
+  <!-- 考点提示 -->
+  <div class="card">
+    <h2>408 考点提示与易错点</h2>
+    <div class="principle">
+      <ul>
+        <li><strong>弱平衡 BST</strong>：红黑树是"弱平衡"二叉搜索树，<b>不是完全平衡</b>。左右子树高度差可能 &gt; 1，但任一节点左右黑高相等。</li>
+        <li><strong>黑高定义</strong>：从某节点到叶子节点的路径上黑色节点数，<b>不含该节点自身，但包含 NIL 叶子</b>。根的黑高 = 树的黑高。</li>
+        <li><strong>根必黑、红不连</strong>：根强制黑色；红节点的两个孩子必黑 ⇒ 一条路径上不能有连续两个红节点。</li>
+        <li><strong>NIL 是黑叶子</strong>：外部叶子（NIL）视为黑色，计入黑高。新插入节点默认<b>红色</b>（避免破坏黑高）。</li>
+        <li><strong>插入最多 2 次旋转</strong>：插入调整 LL/RR 一次旋转，LR/RL 两次旋转；变色可能传播到根。</li>
+        <li><strong>删除最多 3 次旋转</strong>：删除黑节点引发"双黑"，需通过兄弟的四种 case 修复，旋转次数 ≤ 3。</li>
+        <li><strong>结论</strong>：n 个内部节点红黑树高度 ≤ 2log₂(n+1)，查找/插入/删除均 O(log n)。</li>
+      </ul>
+      <div class="tip">易错：黑高沿任一路径计算都相同（红黑树保证）；新插节点涂红是为不破坏黑高，但可能破坏"红不连"，故需调整。</div>
+    </div>
+  </div>
+
+  <footer>CS408 计算机考研复习 · 红黑树插入删除可视化（D3.js）</footer>
+</div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+/* ===================================================================
+ * 红黑树插入删除可视化
+ * - 自实现 RBTree（NIL 哨兵 + isNil 判断）
+ * - 每步打快照，渲染时用 D3 keyed join 做平滑过渡
+ * =================================================================== */
+
+/* ---------- 红黑树实现 ---------- */
+class RBTree {
+  constructor() {
+    this.steps = [];
+    this.root = this.makeNil();
+  }
+  makeNil() { return { key: null, color: 'B', left: null, right: null, parent: null, isNil: true }; }
+  makeNode(key) { return { key, color: 'R', left: this.makeNil(), right: this.makeNil(), parent: null, isNil: false }; }
+  isNil(n) { return n === null || n.isNil === true; }
+  reset() { this.root = this.makeNil(); this.steps = []; }
+
+  // 节点 key 文本（NIL 显示为 NIL）
+  nk(n) { return this.isNil(n) ? 'NIL' : String(n.key); }
+
+  // 黑高：从 node 出发到叶子路径上黑色节点数（不含 node，含 NIL）
+  blackHeight(node) {
+    if (this.isNil(node)) return 0;
+    let bh = 0;
+    let cur = node.left;
+    while (!this.isNil(cur)) {
+      if (cur.color === 'B') bh++;
+      cur = cur.left;
+    }
+    bh++; // NIL 叶子自身黑色
+    return bh;
+  }
+
+  // 打快照：序列化当前树结构 + 描述 + 高亮节点
+  snapshot(desc, op, highlight) {
+    const snap = this.serialize(this.root);
+    this.steps.push({ tree: snap, desc, op, highlight: highlight || {} });
+  }
+  serialize(node, path) {
+    path = path || 'R';
+    if (this.isNil(node)) return { isNil: true, name: 'NIL', color: 'B', bh: 0, id: path };
+    return {
+      name: String(node.key),
+      key: node.key,
+      color: node.color,
+      bh: this.blackHeight(node),
+      id: path,
+      children: [this.serialize(node.left, path + 'L'), this.serialize(node.right, path + 'R')]
+    };
+  }
+  // 从快照重建活树（带 parent 指针、独立 NIL），用于删除前同步 tree.root 到当前步
+  deserialize(snap, parent) {
+    if (snap.isNil) {
+      const nil = this.makeNil();
+      nil.parent = parent || null;
+      return nil;
+    }
+    const node = this.makeNode(snap.key);
+    node.color = snap.color;
+    node.parent = parent || null;
+    node.left = this.deserialize(snap.children[0], node);
+    node.right = this.deserialize(snap.children[1], node);
+    return node;
+  }
+
+  /* ---- BST 插入 ---- */
+  bstInsert(key) {
+    const z = this.makeNode(key);
+    let y = this.makeNil();   // 哨兵父
+    let x = this.root;
+    while (!this.isNil(x)) {
+      y = x;
+      if (z.key < x.key) x = x.left;
+      else x = x.right;
+    }
+    z.parent = y;
+    if (this.isNil(y)) this.root = z;
+    else if (z.key < y.key) y.left = z;
+    else y.right = z;
+    return z;
+  }
+
+  /* ---- 旋转 ---- */
+  leftRotate(x) {
+    const y = x.right;
+    x.right = y.left;
+    if (!this.isNil(y.left)) y.left.parent = x;
+    y.parent = x.parent;
+    if (this.isNil(x.parent)) this.root = y;
+    else if (x === x.parent.left) x.parent.left = y;
+    else x.parent.right = y;
+    y.left = x;
+    x.parent = y;
+  }
+  rightRotate(x) {
+    const y = x.left;
+    x.left = y.right;
+    if (!this.isNil(y.right)) y.right.parent = x;
+    y.parent = x.parent;
+    if (this.isNil(x.parent)) this.root = y;
+    else if (x === x.parent.right) x.parent.right = y;
+    else x.parent.left = y;
+    y.right = x;
+    x.parent = y;
+  }
+
+  /* ---- 插入 + 调整 ---- */
+  insert(key) {
+    const z = this.bstInsert(key);
+    this.snapshot(`插入节点 <code>${key}</code>（红色），按 BST 规则挂到父 <code>${this.nk(z.parent)}</code> 下方`, 'insert', { keys: [key] });
+
+    let node = z;
+    while (node.parent.color === 'R') {
+      const parent = node.parent;
+      const gp = parent.parent;
+      if (parent === gp.left) {
+        const uncle = gp.right;
+        if (uncle.color === 'R') {
+          // Case 1：叔父为红，变色上溯
+          parent.color = 'B';
+          uncle.color = 'B';
+          gp.color = 'R';
+          this.snapshot(`Case 1 · 叔父 <code>${this.nk(uncle)}</code> 为红：父 <code>${parent.key}</code>、叔变黑，祖 <code>${gp.key}</code> 变红，问题上溯至祖父`, 'CASE1', { keys: [parent.key, gp.key], uncle: this.nk(uncle) });
+          node = gp;
+        } else {
+          let isDouble = false;
+          if (node === parent.right) {
+            // LR 第一步
+            node = parent;
+            this.leftRotate(node);
+            this.snapshot(`LR 型 · 第一步：对父节点 <code>${node.key}</code> 左旋（新节点原在父的右子树）`, 'LR', { keys: [node.key] });
+            isDouble = true;
+          }
+          // LL（或 LR 第二步）
+          const p2 = node.parent;
+          const gp2 = p2.parent;
+          p2.color = 'B';
+          gp2.color = 'R';
+          this.rightRotate(gp2);
+          this.snapshot(`${isDouble ? 'LR 型 · 第二步' : 'LL 型'}：祖 <code>${gp2.key}</code> 变红、父 <code>${p2.key}</code> 变黑，对祖父右旋`, isDouble ? 'LR' : 'LL', { keys: [p2.key, gp2.key] });
+        }
+      } else {
+        // 对称：父为右子
+        const uncle = gp.left;
+        if (uncle.color === 'R') {
+          parent.color = 'B';
+          uncle.color = 'B';
+          gp.color = 'R';
+          this.snapshot(`Case 1 · 叔父 <code>${this.nk(uncle)}</code> 为红：父 <code>${parent.key}</code>、叔变黑，祖 <code>${gp.key}</code> 变红，问题上溯至祖父`, 'CASE1', { keys: [parent.key, gp.key], uncle: this.nk(uncle) });
+          node = gp;
+        } else {
+          let isDouble = false;
+          if (node === parent.left) {
+            // RL 第一步
+            node = parent;
+            this.rightRotate(node);
+            this.snapshot(`RL 型 · 第一步：对父节点 <code>${node.key}</code> 右旋（新节点原在父的左子树）`, 'RL', { keys: [node.key] });
+            isDouble = true;
+          }
+          // RR（或 RL 第二步）
+          const p2 = node.parent;
+          const gp2 = p2.parent;
+          p2.color = 'B';
+          gp2.color = 'R';
+          this.leftRotate(gp2);
+          this.snapshot(`${isDouble ? 'RL 型 · 第二步' : 'RR 型'}：祖 <code>${gp2.key}</code> 变红、父 <code>${p2.key}</code> 变黑，对祖父左旋`, isDouble ? 'RL' : 'RR', { keys: [p2.key, gp2.key] });
+        }
+      }
+    }
+    if (this.root.color === 'R') {
+      this.root.color = 'B';
+      this.snapshot(`性质 2：根节点 <code>${this.root.key}</code> 强制染黑`, 'recolor-root', { keys: [this.root.key] });
+    }
+  }
+
+  /* ---- 移植 ---- */
+  transplant(u, v) {
+    if (this.isNil(u.parent)) this.root = v;
+    else if (u === u.parent.left) u.parent.left = v;
+    else u.parent.right = v;
+    v.parent = u.parent;
+  }
+
+  /* ---- 子树最小 ---- */
+  minimum(node) {
+    while (!this.isNil(node.left)) node = node.left;
+    return node;
+  }
+
+  /* ---- 查找 ---- */
+  find(key) {
+    let cur = this.root;
+    while (!this.isNil(cur) && cur.key !== key) {
+      cur = key < cur.key ? cur.left : cur.right;
+    }
+    return cur;
+  }
+
+  /* ---- 删除 + 调整 ---- */
+  delete(key) {
+    const z = this.find(key);
+    if (this.isNil(z)) {
+      this.snapshot(`未找到键值 <code>${key}</code>，删除失败`, 'notfound', { keys: [] });
+      return false;
+    }
+    this.snapshot(`定位待删节点 <code>${key}</code>（${z.color === 'R' ? '红' : '黑'}色）`, 'delete-found', { keys: [key] });
+
+    let y = z;
+    let yOrigColor = y.color;
+    let x;        // 替换 y 的节点
+    let xParent;  // x 的新父（用于修复，因 x 可能为 NIL）
+
+    if (this.isNil(z.left)) {
+      x = z.right;
+      xParent = z.parent;
+      this.transplant(z, z.right);
+    } else if (this.isNil(z.right)) {
+      x = z.left;
+      xParent = z.parent;
+      this.transplant(z, z.left);
+    } else {
+      y = this.minimum(z.right);
+      yOrigColor = y.color;
+      x = y.right;
+      if (y.parent === z) {
+        xParent = y;       // y 升格替代 z，x 仍挂在 y 下
+      } else {
+        xParent = y.parent;
+        this.transplant(y, y.right);
+        y.right = z.right;
+        y.right.parent = y;
+      }
+      this.transplant(z, y);
+      y.left = z.left;
+      y.left.parent = y;
+      y.color = z.color;
+    }
+    this.snapshot(`移除节点 <code>${y === z ? key : y.key}</code>${yOrigColor === 'R' ? '（红色，无需修复）' : '（黑色，引发双黑需修复）'}`, 'delete-splice', { keys: this.isNil(y) ? [] : [y.key] });
+
+    if (yOrigColor === 'B') {
+      this.deleteFixup(x, xParent);
+    }
+    if (!this.isNil(this.root) && this.root.color === 'R') {
+      this.root.color = 'B';
+      this.snapshot(`性质 2：根节点 <code>${this.root.key}</code> 强制染黑`, 'recolor-root', { keys: [this.root.key] });
+    }
+    return true;
+  }
+
+  /* ---- 删除修复（双黑）---- */
+  deleteFixup(x, xp) {
+    let parent = xp;
+    while (x !== this.root && x.color === 'B') {
+      let xIsLeft = (x === parent.left);
+      let w = xIsLeft ? parent.right : parent.left;
+
+      if (w.color === 'R') {
+        // Case 1：兄弟为红
+        w.color = 'B';
+        parent.color = 'R';
+        if (xIsLeft) { this.leftRotate(parent); this.snapshot(`删除修复 Case 1：兄弟 <code>${this.nk(w)}</code> 为红，父 <code>${parent.key}</code> 变红、兄变黑，<b>左旋父</b>`, 'del1', { keys: [parent.key] }); }
+        else { this.rightRotate(parent); this.snapshot(`删除修复 Case 1：兄弟 <code>${this.nk(w)}</code> 为红，父 <code>${parent.key}</code> 变红、兄变黑，<b>右旋父</b>`, 'del1', { keys: [parent.key] }); }
+        w = xIsLeft ? parent.right : parent.left;
+      }
+      // 兄弟 w 现为黑
+      const wL = w.left, wR = w.right;
+      if (wL.color === 'B' && wR.color === 'B') {
+        // Case 2：兄弟两子均黑
+        w.color = 'R';
+        this.snapshot(`删除修复 Case 2：兄弟 <code>${this.nk(w)}</code> 两子均黑，兄变红，问题上传至父 <code>${this.nk(parent)}</code>`, 'del2', { keys: this.isNil(parent) ? [] : [parent.key] });
+        x = parent;
+        parent = x.parent;
+      } else {
+        if (xIsLeft) {
+          if (wR.color === 'B') {
+            // Case 3：远端黑、近端红
+            wL.color = 'B';
+            w.color = 'R';
+            this.rightRotate(w);
+            this.snapshot(`删除修复 Case 3：兄弟右子（远端）黑、左子（近端）红，交换兄与左子颜色，<b>右旋兄</b>`, 'del3', {});
+            w = parent.right;
+          }
+          // Case 4：远端红
+          w.color = parent.color;
+          parent.color = 'B';
+          w.right.color = 'B';
+          this.leftRotate(parent);
+          this.snapshot(`删除修复 Case 4：兄弟右子（远端）红，兄继承父色，父与远端变黑，<b>左旋父</b>，修复完成`, 'del4', { keys: this.isNil(parent) ? [] : [parent.key] });
+          x = this.root;
+          parent = x.parent;
+        } else {
+          if (wL.color === 'B') {
+            // Case 3 镜像
+            wR.color = 'B';
+            w.color = 'R';
+            this.leftRotate(w);
+            this.snapshot(`删除修复 Case 3：兄弟左子（远端）黑、右子（近端）红，交换兄与右子颜色，<b>左旋兄</b>`, 'del3', {});
+            w = parent.left;
+          }
+          // Case 4 镜像
+          w.color = parent.color;
+          parent.color = 'B';
+          w.left.color = 'B';
+          this.rightRotate(parent);
+          this.snapshot(`删除修复 Case 4：兄弟左子（远端）红，兄继承父色，父与远端变黑，<b>右旋父</b>，修复完成`, 'del4', { keys: this.isNil(parent) ? [] : [parent.key] });
+          x = this.root;
+          parent = x.parent;
+        }
+      }
+    }
+    if (x.color === 'R') {
+      x.color = 'B';
+      this.snapshot(`将节点 <code>${this.nk(x)}</code> 染黑（消除多余红/双黑）`, 'del-recolor-x', { keys: this.isNil(x) ? [] : [x.key] });
+    }
+  }
+}
+
+/* ---------- 五大性质检测 ---------- */
+function checkProperties(root) {
+  // 返回 5 个布尔（是否满足）
+  const isNil = (n) => n === null || n.isNil === true;
+  // 1. 每节点红或黑 —— 构造保证，恒真
+  const p1 = true;
+  // 2. 根为黑
+  const p2 = isNil(root) ? true : root.color === 'B';
+  // 3. NIL 为黑 —— 构造保证，恒真
+  const p3 = true;
+  // 4. 红节点孩子必黑
+  let p4 = true;
+  (function chk(n) {
+    if (isNil(n)) return;
+    if (n.color === 'R') {
+      if (!isNil(n.left) && n.left.color !== 'B') p4 = false;
+      if (!isNil(n.right) && n.right.color !== 'B') p4 = false;
+    }
+    chk(n.left); chk(n.right);
+  })(root);
+  // 5. 任一节点到叶子路径黑节点数相同（递归算两路）
+  let p5 = true;
+  function bh(n) {
+    if (isNil(n)) return 1; // NIL 自身算 1 个黑
+    const l = bh(n.left);
+    const r = bh(n.right);
+    if (l !== r) p5 = false;
+    return l + (n.color === 'B' ? 1 : 0);
+  }
+  if (!isNil(root)) bh(root);
+  return [p1, p2, p3, p4, p5];
+}
+
+/* ---------- 渲染层 ---------- */
+const PROP_TEXTS = [
+  '每个节点是红色或黑色',
+  '根节点是黑色',
+  '每个叶子（NIL）是黑色',
+  '红节点的两个孩子必为黑色（无连续红）',
+  '任一节点到叶子路径的黑节点数相同（黑高一致）'
+];
+
+function renderProperties(root) {
+  const ok = checkProperties(root);
+  const ul = document.getElementById('properties');
+  ul.innerHTML = '';
+  PROP_TEXTS.forEach((t, i) => {
+    const li = document.createElement('li');
+    li.className = ok[i] ? 'ok' : 'bad';
+    li.innerHTML = `<span class="num">${i + 1}</span><span>${t} <b style="color:${ok[i] ? '#86efac' : '#fca5a5'}">${ok[i] ? '✓ 满足' : '✗ 当前违反（修复中）'}</b></span>`;
+    ul.appendChild(li);
+  });
+}
+
+// 计算叶子数（含 NIL）与最大深度，用于布局尺寸
+function countLeaves(node) {
+  if (!node) return 0;
+  if (node.isNil) return 1;
+  return countLeaves(node.children[0]) + countLeaves(node.children[1]);
+}
+function maxDepth(node, d) {
+  d = d || 0;
+  if (!node || node.isNil) return d;
+  return Math.max(maxDepth(node.children[0], d + 1), maxDepth(node.children[1], d + 1));
+}
+
+let currentStep = null; // 当前步骤数据
+
+function render(treeData, highlight) {
+  const svg = d3.select('#tree-svg');
+  const leaves = countLeaves(treeData);
+  const depth = maxDepth(treeData);
+  const width = Math.max(720, leaves * 54 + 60);
+  const height = Math.max(320, (depth + 1) * 64 + 40);
+  svg.attr('viewBox', `0 0 ${width} ${height}`);
+
+  const root = d3.hierarchy(treeData);
+  const treeLayout = d3.tree()
+    .size([width - 60, height - 60])
+    .separation((a, b) => (a.parent === b.parent ? 1 : 1.3));
+  treeLayout(root);
+
+  // 主组
+  let g = svg.select('g.main');
+  if (g.empty()) g = svg.append('g').attr('class', 'main').attr('transform', 'translate(30,20)');
+
+  const hlSet = new Set((highlight && highlight.keys) || []);
+
+  // ---- 连线 ----
+  const link = g.selectAll('path.edge')
+    .data(root.links(), d => d.target.data.id);
+  link.exit().transition().duration(300).attr('opacity', 0).remove();
+  const linkEnter = link.enter().append('path')
+    .attr('class', 'edge')
+    .attr('opacity', 0)
+    .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+  linkEnter.merge(link)
+    .attr('class', d => (hlSet.has(d.target.data.name) ? 'edge highlight' : 'edge'))
+    .transition().duration(400)
+    .attr('opacity', 1)
+    .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+
+  // ---- 节点 ----
+  const node = g.selectAll('g.node')
+    .data(root.descendants(), d => d.data.id);
+  node.exit().transition().duration(300).attr('opacity', 0).remove();
+  const nodeEnter = node.enter().append('g')
+    .attr('class', 'node')
+    .attr('opacity', 0)
+    .attr('transform', d => `translate(${d.x},${d.y})`);
+  // 圆形节点
+  nodeEnter.each(function (d) {
+    const sel = d3.select(this);
+    if (d.data.isNil) {
+      sel.append('rect')
+        .attr('class', 'nil-rect')
+        .attr('x', -6).attr('y', -6)
+        .attr('width', 12).attr('height', 12);
+      sel.append('text').attr('class', 'nil-text').text('NIL').attr('y', 16);
+    } else {
+      sel.append('circle')
+        .attr('class', 'node-circle ' + (d.data.color === 'R' ? 'red' : 'black'))
+        .attr('r', 16);
+      sel.append('text').attr('class', 'node-text').text(d.data.name);
+      sel.append('text').attr('class', 'bh-text').attr('y', 28).text('bh=' + d.data.bh);
+    }
+  });
+  // 更新位置与颜色（平滑过渡）
+  nodeEnter.merge(node)
+    .transition().duration(400)
+    .attr('opacity', 1)
+    .attr('transform', d => `translate(${d.x},${d.y})`)
+    .each(function (d) {
+      if (d.data.isNil) return;
+      const sel = d3.select(this);
+      const circle = sel.select('circle.node-circle');
+      const isHl = hlSet.has(d.data.name);
+      circle
+        .attr('class', 'node-circle ' + (d.data.color === 'R' ? 'red' : 'black') + (isHl ? ' glow' : ''))
+        .transition().duration(300)
+        .attr('class', 'node-circle ' + (d.data.color === 'R' ? 'red' : 'black') + (isHl ? ' glow' : ''));
+      sel.select('text.bh-text').text('bh=' + d.data.bh);
+    });
+}
+
+/* ---------- 控制器 ---------- */
+const tree = new RBTree();
+let stepIdx = 0;
+let allSteps = [];
+let autoTimer = null;
+let pendingSeq = []; // 待插入序列
+
+const elSeq = document.getElementById('seq-input');
+const elStepInfo = document.getElementById('step-info');
+const elStat = document.getElementById('stat-row');
+const elSeqDisplay = document.getElementById('input-seq-display');
+const elSpeed = document.getElementById('speed-range');
+const elSpeedLabel = document.getElementById('speed-label');
+const btnStep = document.getElementById('btn-step');
+const btnAuto = document.getElementById('btn-auto');
+const btnDel = document.getElementById('btn-delete');
+const elDelInput = document.getElementById('del-input');
+
+// 统计操作类型
+const OP_LABELS = {
+  'insert': ['插入', 'ok'],
+  'CASE1': ['变色', 'rec'],
+  'LL': ['LL 右旋', 'crit'], 'RR': ['RR 左旋', 'crit'],
+  'LR': ['LR 双旋', 'crit'], 'RL': ['RL 双旋', 'crit'],
+  'recolor-root': ['根染黑', 'ok'],
+  'delete-found': ['删除', 'crit'], 'delete-splice': ['移除', 'crit'],
+  'del1': ['删修1', 'crit'], 'del2': ['删修2', 'rec'], 'del3': ['删修3', 'crit'], 'del4': ['删修4', 'crit'],
+  'del-recolor-x': ['染黑', 'ok'], 'notfound': ['未找到', 'crit']
+};
+
+function updateStepInfo(step) {
+  if (!step) {
+    elStepInfo.innerHTML = '演示完成。可继续删除节点或重置后载入新序列。';
+    return;
+  }
+  const lbl = OP_LABELS[step.op] || ['操作', 'ok'];
+  elStepInfo.innerHTML = `<span class="badge ${lbl[1]}">${lbl[0]}</span>${step.desc}`;
+}
+
+function renderSeqDisplay(doneCount) {
+  elSeqDisplay.innerHTML = '';
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = '插入序列：';
+  elSeqDisplay.appendChild(label);
+  pendingSeq.forEach((v, i) => {
+    const item = document.createElement('span');
+    item.className = 'item';
+    if (i < doneCount) item.classList.add('done');
+    else if (i === doneCount) item.classList.add('current');
+    else item.classList.add('pending');
+    item.textContent = v;
+    elSeqDisplay.appendChild(item);
+  });
+  if (pendingSeq.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'label';
+    empty.textContent = '（无）';
+    elSeqDisplay.appendChild(empty);
+  }
+}
+
+function updateStats() {
+  let inserts = 0, rotations = 0, recolors = 0, deletes = 0;
+  allSteps.forEach(s => {
+    if (s.op === 'insert') inserts++;
+    if (['LL', 'RR', 'LR', 'RL', 'del1', 'del3', 'del4'].includes(s.op)) rotations++;
+    if (['CASE1', 'recolor-root', 'del2', 'del-recolor-x'].includes(s.op)) recolors++;
+    if (s.op === 'delete-splice') deletes++;
+  });
+  const nodeCount = countRealNodes(tree.root);
+  elStat.innerHTML = `
+    <span class="stat-box">步骤 <b>${stepIdx}</b>/${allSteps.length}</span>
+    <span class="stat-box">节点数 <b>${nodeCount}</b></span>
+    <span class="stat-box">插入操作 <b>${inserts}</b></span>
+    <span class="stat-box">旋转次数 <b>${rotations}</b></span>
+    <span class="stat-box">变色次数 <b>${recolors}</b></span>
+    <span class="stat-box">删除次数 <b>${deletes}</b></span>
+  `;
+}
+
+function countRealNodes(n) {
+  if (tree.isNil(n)) return 0;
+  return 1 + countRealNodes(n.left) + countRealNodes(n.right);
+}
+
+function highlightRotCard(op) {
+  const cards = document.querySelectorAll('#rot-types .rot-card');
+  cards.forEach(c => c.classList.remove('active'));
+  let type = op;
+  if (op === 'del1' || op === 'del2' || op === 'del3' || op === 'del4') type = null;
+  if (type) {
+    const card = document.querySelector(`#rot-types .rot-card[data-type="${type}"]`);
+    if (card) card.classList.add('active');
+  }
+}
+
+function showCurrentStep() {
+  if (stepIdx >= allSteps.length) {
+    render(tree.serialize(tree.root), {});
+    renderProperties(tree.root);
+    updateStepInfo(null);
+    updateStats();
+    highlightRotCard('');
+    btnStep.disabled = true;
+    return;
+  }
+  const step = allSteps[stepIdx];
+  render(step.tree, step.highlight);
+  renderProperties(step.tree);
+  updateStepInfo(step);
+  updateStats();
+  highlightRotCard(step.op);
+  // 序列进度
+  let doneCount = 0;
+  for (let i = 0; i <= stepIdx; i++) {
+    if (allSteps[i].op === 'insert') doneCount++;
+  }
+  renderSeqDisplay(doneCount);
+  btnStep.disabled = false;
+}
+
+/* ---- 载入序列：先生成全部步骤 ---- */
+function loadSequence(seq) {
+  tree.reset();          // 清空 root 与 tree.steps
+  allSteps = [];
+  pendingSeq = seq.slice();
+  stepIdx = 0;
+  // 初始空树快照
+  allSteps.push({ tree: tree.serialize(tree.root), desc: '初始为空红黑树，根为 NIL。点击单步开始插入。', op: 'init', highlight: {} });
+  seq.forEach(k => tree.insert(k));   // 各快照写入 tree.steps
+  // 将 tree.steps 中的插入/调整快照合并到 allSteps（init 与 final 之间）
+  tree.steps.forEach(s => allSteps.push(s));
+  allSteps.push({ tree: tree.serialize(tree.root), desc: '序列插入完成，最终红黑树满足五大性质。', op: 'final', highlight: {} });
+  showCurrentStep();
+}
+
+/* ---- 单步 ---- */
+function stepForward() {
+  if (stepIdx < allSteps.length - 1) {
+    stepIdx++;
+    showCurrentStep();
+  } else {
+    stopAuto();
+  }
+}
+
+/* ---- 自动播放 ---- */
+function startAuto() {
+  if (autoTimer) return;
+  btnAuto.textContent = '⏸ 暂停';
+  autoTimer = setInterval(() => {
+    if (stepIdx >= allSteps.length - 1) {
+      stopAuto();
+      return;
+    }
+    stepForward();
+  }, parseInt(elSpeed.value));
+}
+function stopAuto() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  btnAuto.textContent = '⏩ 自动播放';
+}
+
+/* ---- 删除：基于当前显示的树状态追加步骤 ---- */
+function deleteNode(key) {
+  stopAuto();
+  const num = Number(key);
+  if (!Number.isFinite(num)) { alert('请输入数字键值'); return; }
+  // 截断 allSteps 到当前 stepIdx（包含），后续步骤失效
+  allSteps = allSteps.slice(0, stepIdx + 1);
+  // 关键：从当前快照重建活树，使 tree.root 与显示状态一致，再执行删除
+  tree.root = tree.deserialize(allSteps[stepIdx].tree);
+  tree.steps = [];   // 清空历史快照，delete 会重新打快照
+  tree.delete(num);
+  tree.steps.forEach(s => allSteps.push(s));
+  stepIdx = allSteps.length - 1;
+  showCurrentStep();
+}
+
+/* ---- 重置 ---- */
+function resetAll() {
+  stopAuto();
+  tree.reset();
+  allSteps = [];
+  pendingSeq = [];
+  stepIdx = 0;
+  allSteps.push({ tree: tree.serialize(tree.root), desc: '已重置，红黑树为空。载入序列后开始演示。', op: 'init', highlight: {} });
+  showCurrentStep();
+}
+
+/* ---- 解析输入序列 ---- */
+function parseSeq(text) {
+  return text.split(/[,，\s]+/).map(s => s.trim()).filter(s => s.length).map(s => Number(s)).filter(n => Number.isFinite(n));
+}
+
+/* ---- 事件绑定 ---- */
+document.getElementById('btn-load').addEventListener('click', () => {
+  stopAuto();
+  const seq = parseSeq(elSeq.value);
+  if (seq.length === 0) { alert('请输入有效数字序列'); return; }
+  loadSequence(seq);
+});
+document.getElementById('btn-reset').addEventListener('click', resetAll);
+document.getElementById('btn-reset2').addEventListener('click', resetAll);
+btnStep.addEventListener('click', () => { stopAuto(); stepForward(); });
+btnAuto.addEventListener('click', () => { if (autoTimer) stopAuto(); else startAuto(); });
+btnDel.addEventListener('click', () => {
+  const v = elDelInput.value.trim();
+  if (!v) { alert('请输入要删除的键值'); return; }
+  deleteNode(v);
+  elDelInput.value = '';
+});
+elDelInput.addEventListener('keydown', e => { if (e.key === 'Enter') btnDel.click(); });
+elSpeed.addEventListener('input', () => { elSpeedLabel.textContent = elSpeed.value + 'ms'; if (autoTimer) { stopAuto(); startAuto(); } });
+document.querySelectorAll('.preset-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    elSeq.value = b.dataset.seq;
+    stopAuto();
+    loadSequence(parseSeq(b.dataset.seq));
+  });
+});
+
+/* ---- 初始化 ---- */
+resetAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>页面置换算法可视化</title>
+<style>
+  /* ====== 全局样式：深色背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 8px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .params {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+  }
+  .param-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input, .param-item select {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 4px 6px;
+    border-radius: 5px;
+    font-size: 0.85rem;
+  }
+  .param-item input[type="number"] { width: 70px; }
+  .param-item input[type="text"] { width: 320px; }
+  .param-item input:focus, .param-item select:focus {
+    outline: none;
+    border-color: #60a5fa;
+  }
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.orange { background: #f59e0b; }
+  .btn.orange:hover { background: #d97706; }
+  .btn.red { background: #ef4444; }
+  .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn.purple { background: #8b5cf6; }
+  .btn.purple:hover { background: #7c3aed; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .speed-control input[type="range"] { width: 120px; }
+  /* ====== 算法卡片切换 ====== */
+  .algo-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .algo-tab {
+    background: #1e293b;
+    border: 2px solid #334155;
+    color: #94a3b8;
+    padding: 8px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+    font-weight: bold;
+  }
+  .algo-tab:hover { border-color: #60a5fa; color: #e2e8f0; }
+  .algo-tab.active {
+    border-color: #60a5fa;
+    color: #fff;
+  }
+  .algo-tab.fifo.active { background: #1e40af; }
+  .algo-tab.lru.active { background: #065f46; }
+  .algo-tab.opt.active { background: #7c2d12; }
+  .algo-tab.clock.active { background: #581c87; }
+  /* ====== 算法原理说明 ====== */
+  .algo-desc {
+    background: rgba(15, 23, 42, 0.6);
+    border-left: 3px solid #60a5fa;
+    padding: 10px 14px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    margin-bottom: 12px;
+    min-height: 50px;
+  }
+  .algo-desc strong { color: #fbbf24; }
+  .algo-desc .formula {
+    display: inline-block;
+    background: #0f172a;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: "Courier New", monospace;
+    margin: 0 4px;
+    color: #60a5fa;
+  }
+  /* ====== 访问序列展示 ====== */
+  .seq-display {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+  }
+  .seq-items {
+    display: flex;
+    gap: 4px;
+    min-width: max-content;
+  }
+  .seq-item {
+    background: #1e293b;
+    border: 1px solid #475569;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-family: "Courier New", monospace;
+    font-size: 0.9rem;
+    min-width: 36px;
+    text-align: center;
+    transition: all 0.3s;
+  }
+  .seq-item.current {
+    background: #f59e0b;
+    color: #000;
+    font-weight: bold;
+    transform: scale(1.15);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+  }
+  .seq-item.past { opacity: 0.5; }
+  .seq-label {
+    color: #94a3b8;
+    font-size: 0.8rem;
+    margin-bottom: 6px;
+  }
+  /* ====== 状态表（核心） ====== */
+  .table-wrapper {
+    overflow-x: auto;
+    margin-bottom: 12px;
+  }
+  table.state-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.85rem;
+    min-width: 500px;
+  }
+  .state-table th, .state-table td {
+    border: 1px solid #334155;
+    padding: 6px 8px;
+    text-align: center;
+    min-width: 50px;
+  }
+  .state-table thead th {
+    background: #1e293b;
+    color: #fbbf24;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .state-table tbody td.step-col {
+    background: #1e293b;
+    color: #94a3b8;
+    font-family: "Courier New", monospace;
+  }
+  .state-table tbody td.page-col {
+    background: #1e293b;
+    color: #fbbf24;
+    font-weight: bold;
+    font-family: "Courier New", monospace;
+  }
+  /* 命中/缺失高亮 */
+  .state-table td.hit { background: rgba(16, 185, 129, 0.25); color: #34d399; font-weight: bold; }
+  .state-table td.miss { background: rgba(239, 68, 68, 0.25); color: #f87171; font-weight: bold; }
+  .state-table td.replace { background: rgba(245, 158, 11, 0.25); color: #fbbf24; font-weight: bold; }
+  .state-table td.current-col {
+    box-shadow: inset 0 0 0 2px #f59e0b;
+  }
+  .state-table td.empty-cell { color: #475569; }
+  /* Clock 算法访问位标记 */
+  .state-table td .access-bit {
+    display: inline-block;
+    margin-left: 2px;
+    font-size: 0.7rem;
+    color: #a78bfa;
+  }
+  /* ====== 统计区 ====== */
+  .stats {
+    display: flex;
+    gap: 10px;
+    justify-content: space-around;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-align: center;
+    min-width: 90px;
+  }
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #fbbf24;
+  }
+  .stat-label {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  /* ====== 算法对比表 ====== */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin-top: 8px;
+  }
+  .compare-table th, .compare-table td {
+    border: 1px solid #334155;
+    padding: 8px;
+    text-align: center;
+  }
+  .compare-table th {
+    background: #1e293b;
+    color: #fbbf24;
+  }
+  .compare-table td.algo-name {
+    font-weight: bold;
+    color: #60a5fa;
+  }
+  .compare-table td.best {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    font-weight: bold;
+  }
+  .compare-table td.worst {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+  }
+  /* ====== 日志区 ====== */
+  .log-area {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    max-height: 150px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    font-family: "Courier New", monospace;
+  }
+  .log-line { padding: 2px 0; border-bottom: 1px dashed #1e293b; }
+  .log-line.hit { color: #10b981; }
+  .log-line.miss { color: #ef4444; }
+  .log-line.replace { color: #f59e0b; }
+  .log-line.info { color: #60a5fa; }
+  /* ====== 队列/栈可视化 ====== */
+  .aux-display {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+  }
+  .aux-items {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .aux-item {
+    background: #334155;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: "Courier New", monospace;
+  }
+  .aux-item.pointer {
+    background: #ef4444;
+    color: #fff;
+  }
+  .aux-item.newest {
+    background: #10b981;
+    color: #000;
+  }
+  .aux-item.oldest {
+    background: #f59e0b;
+    color: #000;
+  }
+  /* ====== 移动端适配 ====== */
+  @media (max-width: 600px) {
+    h1 { font-size: 1.1rem; }
+    .param-item input[type="text"] { width: 100%; }
+    .state-table th, .state-table td { padding: 4px; font-size: 0.75rem; min-width: 36px; }
+  }
+
+  /* ====== 代码面板 ====== */
+  .code-section { margin-top: 12px; }
+  .lang-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .lang-tab {
+    padding: 4px 14px; border-radius: 6px; cursor:pointer;
+    background: #1e293b; color: #94a3b8; border: 1px solid #334155; font-size:0.85rem;
+  }
+  .lang-tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .code-panel {
+    background: #0f172a; border-radius: 8px; padding: 12px 16px;
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.82rem;
+    line-height: 1.6; overflow-x: auto; max-height: 320px; overflow-y: auto;
+    white-space: pre; tab-size: 4;
+  }
+  .tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+  .tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+  /* 三栏布局 */
+  .layout-main { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap:12px; align-items:start; }
+  .layout-left { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .layout-right { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  @media (max-width: 900px) { .layout-main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>页面置换算法可视化</h1>
+<div class="subtitle">FIFO · LRU · OPT · Clock —— 四大经典算法对比演示</div>
+
+<!-- 参数面板 -->
+<div class="panel">
+  <div class="params">
+    <div class="param-item">
+      <label>物理块数：</label>
+      <input type="number" id="frameCount" value="3" min="1" max="10">
+    </div>
+    <div class="param-item">
+      <label>页面访问序列：</label>
+      <input type="text" id="pageSeq" value="7,0,1,2,0,3,0,4,2,3,0,3,2,1,2,0,1,7,0,1">
+    </div>
+    <button class="btn green" onclick="applyConfig()">应用</button>
+    <button class="btn orange" onclick="randomSeq()">随机序列</button>
+  </div>
+  <div class="controls">
+    <button class="btn" onclick="stepBack()" id="backBtn">◀ 上一步</button>
+    <button class="btn green" onclick="stepForward()" id="forwardBtn">单步前进 ▶</button>
+    <button class="btn orange" onclick="toggleAutoPlay()" id="autoBtn">自动播放</button>
+    <button class="btn gray" onclick="resetAll()">重置</button>
+    <div class="speed-control">
+      <label>速度：</label>
+      <input type="range" id="speedRange" min="200" max="2000" value="800" step="100">
+      <span id="speedVal">0.8s</span>
+    </div>
+  </div>
+</div>
+
+<!-- 算法选择 -->
+<div class="algo-tabs">
+  <div class="algo-tab fifo active" data-algo="FIFO" onclick="switchAlgo('FIFO')">FIFO</div>
+  <div class="algo-tab lru" data-algo="LRU" onclick="switchAlgo('LRU')">LRU</div>
+  <div class="algo-tab opt" data-algo="OPT" onclick="switchAlgo('OPT')">OPT</div>
+  <div class="algo-tab clock" data-algo="Clock" onclick="switchAlgo('Clock')">Clock</div>
+</div>
+
+<!-- 算法原理 -->
+<div class="algo-desc" id="algoDesc"></div>
+
+<!-- 代码面板 -->
+<div class="panel code-section">
+  <div class="column-title" style="color:#60a5fa;margin-bottom:8px;">算法源码</div>
+  <div class="lang-tabs" id="langTabs">
+    <button class="lang-tab" data-lang="c">C</button>
+    <button class="lang-tab active" data-lang="cpp">C++</button>
+    <button class="lang-tab" data-lang="java">Java</button>
+    <button class="lang-tab" data-lang="py">Python</button>
+  </div>
+  <pre class="code-panel" id="codePanel"></pre>
+</div>
+
+<!-- 三栏布局开始：左=访问序列+状态表，右=代码+统计+对比 -->
+<div class="layout-main">
+<div class="layout-left">
+
+<!-- 访问序列展示 -->
+<div class="panel">
+  <div class="seq-label">页面访问序列（点击序号跳转）：</div>
+  <div class="seq-display">
+    <div class="seq-items" id="seqItems"></div>
+  </div>
+</div>
+
+<!-- 当前算法状态表 -->
+<div class="panel">
+  <div class="column-title" style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">当前算法：<span id="curAlgoName">FIFO</span> 执行过程表</div>
+  <div class="table-wrapper">
+    <table class="state-table" id="stateTable"></table>
+  </div>
+  <!-- 辅助数据结构展示 -->
+  <div class="aux-display" id="auxDisplay"></div>
+</div>
+
+</div><!-- /layout-left -->
+<div class="layout-right">
+
+<!-- 统计区 -->
+<div class="panel">
+  <div class="column-title" style="color:#fbbf24;font-weight:bold;margin-bottom:10px;">实时统计</div>
+  <div class="stats">
+    <div class="stat-box">
+      <div class="stat-value" id="statStep">0</div>
+      <div class="stat-label">当前步数</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statAccess">0</div>
+      <div class="stat-label">总访问</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statHit" style="color:#10b981;">0</div>
+      <div class="stat-label">命中次数</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statMiss" style="color:#ef4444;">0</div>
+      <div class="stat-label">缺页次数</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statMissRate" style="color:#f87171;">0%</div>
+      <div class="stat-label">缺页率</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statHitRate" style="color:#34d399;">0%</div>
+      <div class="stat-label">命中率</div>
+    </div>
+  </div>
+</div>
+
+<!-- 四算法对比表 -->
+<div class="panel">
+  <div class="column-title" style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">四算法命中率对比</div>
+  <table class="compare-table" id="compareTable"></table>
+</div>
+
+<!-- 操作日志 -->
+<div class="panel">
+  <div class="column-title" style="color:#60a5fa;margin-bottom:8px;">操作日志</div>
+  <div class="log-area" id="logArea">
+    <div class="log-line info">系统就绪，请点击"单步前进"开始演示。</div>
+  </div>
+</div>
+
+</div><!-- /layout-right -->
+</div><!-- /layout-main -->
+
+<script>
+/* ========================================================
+ * 页面置换算法可视化 - 核心逻辑
+ * 实现 FIFO、LRU、OPT、Clock 四种算法的对比演示
+ * ======================================================== */
+
+// 全局状态
+let state = {
+  frameCount: 3,           // 物理块数
+  pageSeq: [7,0,1,2,0,3,0,4,2,3,0,3,2,1,2,0,1,7,0,1], // 页面序列
+  currentAlgo: 'FIFO',     // 当前算法
+  currentStep: 0,         // 当前步数（已处理到第几步）
+  autoPlay: false,
+  autoTimer: null,
+  // 四种算法各自的执行结果（在 applyConfig 时预计算全部步骤）
+  results: {
+    FIFO: { frames: [], hit: [], replaced: [], aux: [] },
+    LRU:  { frames: [], hit: [], replaced: [], aux: [] },
+    OPT:  { frames: [], hit: [], replaced: [], aux: [] },
+    Clock:{ frames: [], hit: [], replaced: [], aux: [] }
+  }
+};
+
+// 各算法原理说明
+const algoDescriptions = {
+  FIFO: '<strong>FIFO（先进先出）</strong>：淘汰最早进入内存的页面。用<span class="formula">队列</span>维护装入顺序，命中时不更新队列。<br>优点：实现简单；缺点：可能淘汰常用页，导致 Belady 异常（块数增加反而缺页更多）。',
+  LRU: '<strong>LRU（最近最少使用）</strong>：淘汰最近最长时间未访问的页面。用<span class="formula">栈/计数器</span>记录访问时间，每次访问都更新栈顶。<br>优点：接近 OPT 性能；缺点：实现开销大，需维护访问时间戳。<br>💡 与 <a href="05-Cache三种映射方式.html" style="color:#60a5fa;">Cache映射</a> 中的替换策略密切相关。',
+  OPT: '<strong>OPT（最佳置换）</strong>：淘汰未来最长时间不会被使用的页面。需<span class="formula">预知未来访问序列</span>。<br>优点：理论上缺页率最低（ benchmark ）；缺点：无法实际实现，仅用于评估其他算法。',
+  Clock: '<strong>CLOCK（时钟算法）</strong>：FIFO 的改进版。每页有<span class="formula">访问位</span>，命中时置 1。循环指针扫描：访问位为 1 则置 0 跳过，为 0 则淘汰。<br>优点：性能接近 LRU 但开销更小；缺点：仍可能退化。'
+};
+
+/* ====== 应用配置：重新解析序列并预计算所有算法 ====== */
+function applyConfig() {
+  state.frameCount = Math.max(1, Math.min(10, parseInt(document.getElementById('frameCount').value) || 3));
+  const seqStr = document.getElementById('pageSeq').value;
+  state.pageSeq = seqStr.split(/[,，\s]+/).map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+
+  if (state.pageSeq.length === 0) {
+    addLog('页面序列为空，请重新输入', 'miss');
+    return;
+  }
+
+  // 预计算四种算法的全部执行步骤
+  state.results.FIFO = runFIFO(state.pageSeq, state.frameCount);
+  state.results.LRU  = runLRU(state.pageSeq, state.frameCount);
+  state.results.OPT  = runOPT(state.pageSeq, state.frameCount);
+  state.results.Clock = runClock(state.pageSeq, state.frameCount);
+
+  state.currentStep = 0;
+  if (state.autoPlay) toggleAutoPlay();
+  renderAll();
+  addLog('配置已应用：' + state.frameCount + ' 块，序列长度 ' + state.pageSeq.length, 'info');
+}
+
+/* ========================================================
+ * FIFO 算法实现
+ * frames[t] = 该时刻各块中的页面（null 表示空闲）
+ * hit[t] = 是否命中
+ * replaced[t] = 被淘汰的页面（无则 null）
+ * aux[t] = 该时刻 FIFO 队列内容
+ * ======================================================== */
+function runFIFO(seq, frameCount) {
+  const frames = [];      // 每步的块状态快照
+  const hit = [];
+  const replaced = [];
+  const aux = [];
+  const queue = [];       // FIFO 队列（页面装入顺序）
+  const blocks = new Array(frameCount).fill(null);
+
+  for (let t = 0; t < seq.length; t++) {
+    const page = seq[t];
+    const idx = blocks.indexOf(page);
+    if (idx >= 0) {
+      // 命中，队列不变
+      hit.push(true);
+      replaced.push(null);
+    } else {
+      hit.push(false);
+      // 找空闲块
+      let emptyIdx = blocks.indexOf(null);
+      if (emptyIdx >= 0) {
+        blocks[emptyIdx] = page;
+        queue.push(page);
+        replaced.push(null);
+      } else {
+        // 淘汰队首
+        const victim = queue.shift();
+        const vIdx = blocks.indexOf(victim);
+        blocks[vIdx] = page;
+        queue.push(page);
+        replaced.push(victim);
+      }
+    }
+    // 快照
+    frames.push(blocks.slice());
+    aux.push(queue.slice());
+  }
+  return { frames, hit, replaced, aux };
+}
+
+/* ========================================================
+ * LRU 算法实现
+ * 用栈/计数器记录最近访问时间，每次访问更新栈
+ * ======================================================== */
+function runLRU(seq, frameCount) {
+  const frames = [];
+  const hit = [];
+  const replaced = [];
+  const aux = [];
+  const blocks = new Array(frameCount).fill(null);
+  const lastUsed = new Array(frameCount).fill(-1); // 访问时间戳
+  let clock = 0;
+
+  for (let t = 0; t < seq.length; t++) {
+    const page = seq[t];
+    clock++;
+    const idx = blocks.indexOf(page);
+    if (idx >= 0) {
+      hit.push(true);
+      lastUsed[idx] = clock;
+      replaced.push(null);
+    } else {
+      hit.push(false);
+      let emptyIdx = blocks.indexOf(null);
+      if (emptyIdx >= 0) {
+        blocks[emptyIdx] = page;
+        lastUsed[emptyIdx] = clock;
+        replaced.push(null);
+      } else {
+        // 淘汰 lastUsed 最小的
+        let minTime = Infinity, vIdx = 0;
+        for (let i = 0; i < frameCount; i++) {
+          if (lastUsed[i] < minTime) { minTime = lastUsed[i]; vIdx = i; }
+        }
+        const victim = blocks[vIdx];
+        blocks[vIdx] = page;
+        lastUsed[vIdx] = clock;
+        replaced.push(victim);
+      }
+    }
+    // 栈：按 lastUsed 从大到小排序（栈顶是最近使用的）
+    const stack = blocks
+      .map((p, i) => ({ page: p, time: lastUsed[i] }))
+      .filter(x => x.page !== null)
+      .sort((a, b) => b.time - a.time)
+      .map(x => x.page);
+    frames.push(blocks.slice());
+    aux.push(stack);
+  }
+  return { frames, hit, replaced, aux };
+}
+
+/* ========================================================
+ * OPT 算法实现
+ * 淘汰未来最长时间不被使用的页面
+ * ======================================================== */
+function runOPT(seq, frameCount) {
+  const frames = [];
+  const hit = [];
+  const replaced = [];
+  const aux = [];
+  const blocks = new Array(frameCount).fill(null);
+
+  for (let t = 0; t < seq.length; t++) {
+    const page = seq[t];
+    const idx = blocks.indexOf(page);
+    if (idx >= 0) {
+      hit.push(true);
+      replaced.push(null);
+    } else {
+      hit.push(false);
+      let emptyIdx = blocks.indexOf(null);
+      if (emptyIdx >= 0) {
+        blocks[emptyIdx] = page;
+        replaced.push(null);
+      } else {
+        // 找未来最远不使用的页
+        let farthest = -1, vIdx = 0;
+        for (let i = 0; i < frameCount; i++) {
+          let nextUse = Infinity;
+          for (let j = t + 1; j < seq.length; j++) {
+            if (seq[j] === blocks[i]) { nextUse = j; break; }
+          }
+          if (nextUse === Infinity) {
+            // 永不使用，立即淘汰
+            vIdx = i; break;
+          }
+          if (nextUse > farthest) {
+            farthest = nextUse; vIdx = i;
+          }
+        }
+        const victim = blocks[vIdx];
+        blocks[vIdx] = page;
+        replaced.push(victim);
+      }
+    }
+    // 辅助显示：每个块的下次使用距离
+    const auxInfo = blocks.map((p, i) => {
+      if (p === null) return null;
+      let nextUse = Infinity;
+      for (let j = t + 1; j < seq.length; j++) {
+        if (seq[j] === p) { nextUse = j; break; }
+      }
+      return { page: p, nextUse };
+    });
+    frames.push(blocks.slice());
+    aux.push(auxInfo);
+  }
+  return { frames, hit, replaced, aux };
+}
+
+/* ========================================================
+ * Clock 算法实现
+ * 访问位 + 循环指针
+ * ======================================================== */
+function runClock(seq, frameCount) {
+  const frames = [];
+  const hit = [];
+  const replaced = [];
+  const aux = [];
+  const blocks = new Array(frameCount).fill(null);
+  const accessBit = new Array(frameCount).fill(0);  // 访问位
+  let pointer = 0;
+
+  for (let t = 0; t < seq.length; t++) {
+    const page = seq[t];
+    const idx = blocks.indexOf(page);
+    if (idx >= 0) {
+      hit.push(true);
+      accessBit[idx] = 1;  // 命中置访问位
+      replaced.push(null);
+    } else {
+      hit.push(false);
+      let emptyIdx = blocks.indexOf(null);
+      if (emptyIdx >= 0) {
+        // 空闲块直接装入
+        blocks[emptyIdx] = page;
+        accessBit[emptyIdx] = 1;
+        replaced.push(null);
+        // 指针指向下一个位置
+        pointer = (emptyIdx + 1) % frameCount;
+      } else {
+        // 时钟扫描
+        while (true) {
+          if (accessBit[pointer] === 0) {
+            // 淘汰
+            const victim = blocks[pointer];
+            blocks[pointer] = page;
+            accessBit[pointer] = 1;
+            replaced.push(victim);
+            pointer = (pointer + 1) % frameCount;
+            break;
+          } else {
+            accessBit[pointer] = 0;
+            pointer = (pointer + 1) % frameCount;
+          }
+        }
+      }
+    }
+    // 辅助信息：每个块的访问位 + 当前指针位置
+    const auxInfo = blocks.map((p, i) => ({
+      page: p,
+      bit: accessBit[i],
+      isPointer: (i === pointer)
+    }));
+    frames.push(blocks.slice());
+    aux.push(auxInfo);
+  }
+  return { frames, hit, replaced, aux };
+}
+
+/* ====== 渲染访问序列 ====== */
+function renderSeq() {
+  const container = document.getElementById('seqItems');
+  container.innerHTML = '';
+  // 序号标签
+  const idxLabel = document.createElement('div');
+  idxLabel.className = 'seq-label';
+  idxLabel.style.marginBottom = '4px';
+  idxLabel.textContent = '序号：';
+  container.appendChild(idxLabel);
+
+  for (let i = 0; i < state.pageSeq.length; i++) {
+    const div = document.createElement('div');
+    div.className = 'seq-item';
+    if (i === state.currentStep - 1) div.classList.add('current');
+    else if (i < state.currentStep) div.classList.add('past');
+    div.textContent = state.pageSeq[i];
+    div.title = '第 ' + i + ' 步';
+    div.style.cursor = 'pointer';
+    div.onclick = () => {
+      state.currentStep = i + 1;
+      renderAll();
+    };
+    container.appendChild(div);
+  }
+}
+
+/* ====== 渲染状态表 ====== */
+function renderStateTable() {
+  const table = document.getElementById('stateTable');
+  const algo = state.currentAlgo;
+  const result = state.results[algo];
+  if (!result || result.frames.length === 0) {
+    table.innerHTML = '<tr><td>请先应用配置</td></tr>';
+    return;
+  }
+
+  // 表头
+  let html = '<thead><tr>';
+  html += '<th>步骤</th><th>访问页</th>';
+  for (let f = 0; f < state.frameCount; f++) {
+    html += '<th>块' + f + '</th>';
+  }
+  html += '<th>状态</th>';
+  html += '</tr></thead><tbody>';
+
+  // 只显示到当前步数
+  const showSteps = Math.min(state.currentStep, result.frames.length);
+  for (let t = 0; t < showSteps; t++) {
+    const isCurrent = (t === state.currentStep - 1);
+    html += '<tr>';
+    html += '<td class="step-col">' + t + '</td>';
+    html += '<td class="page-col">' + state.pageSeq[t] + '</td>';
+    const frame = result.frames[t];
+    for (let f = 0; f < state.frameCount; f++) {
+      const page = frame[f];
+      if (page === null || page === undefined) {
+        html += '<td class="empty-cell' + (isCurrent ? ' current-col' : '') + '">—</td>';
+      } else {
+        // 判断是否本步新装入或被替换
+        let cls = '';
+        const prevFrame = t > 0 ? result.frames[t - 1] : new Array(state.frameCount).fill(null);
+        const isReplaced = (result.replaced[t] !== null && prevFrame[f] !== page && page === frame[f]);
+        const isNew = (t === 0 || prevFrame[f] === null) && page === frame[f];
+        if (isReplaced) cls = 'replace';
+        else if (isNew) cls = 'miss';
+
+        // Clock 算法显示访问位
+        let extra = '';
+        if (algo === 'Clock' && result.aux[t] && result.aux[t][f]) {
+          extra = '<span class="access-bit">[' + result.aux[t][f].bit + ']</span>';
+          if (result.aux[t][f].isPointer) extra += '<span class="access-bit" style="color:#ef4444;">←</span>';
+        }
+        html += '<td class="' + cls + (isCurrent ? ' current-col' : '') + '">' + page + extra + '</td>';
+      }
+    }
+    // 状态列
+    if (result.hit[t]) {
+      html += '<td class="hit">命中 ✓</td>';
+    } else if (result.replaced[t] !== null) {
+      html += '<td class="replace">替换 ' + result.replaced[t] + '</td>';
+    } else {
+      html += '<td class="miss">缺页 ✗</td>';
+    }
+    html += '</tr>';
+  }
+
+  // 如果还没开始，显示提示行
+  if (showSteps === 0) {
+    html += '<tr><td colspan="' + (state.frameCount + 3) + '" style="color:#64748b;">点击"单步前进"开始演示</td></tr>';
+  }
+
+  html += '</tbody>';
+  table.innerHTML = html;
+}
+
+/* ====== 渲染辅助数据结构（队列/栈/指针） ====== */
+function renderAux() {
+  const auxDiv = document.getElementById('auxDisplay');
+  const algo = state.currentAlgo;
+  const result = state.results[algo];
+  if (!result || state.currentStep === 0 || !result.aux[state.currentStep - 1]) {
+    auxDiv.innerHTML = '<div style="color:#64748b;">辅助数据结构将在此显示</div>';
+    return;
+  }
+  const stepIdx = state.currentStep - 1;
+  const aux = result.aux[stepIdx];
+
+  let title = '';
+  let itemsHtml = '';
+  if (algo === 'FIFO') {
+    title = 'FIFO 队列（队首→队尾，队首优先淘汰）：';
+    itemsHtml = aux.map((p, i) => {
+      let cls = 'aux-item';
+      if (i === 0) cls += ' oldest';
+      if (i === aux.length - 1) cls += ' newest';
+      return '<span class="' + cls + '">' + p + '</span>';
+    }).join('');
+  } else if (algo === 'LRU') {
+    title = 'LRU 栈（栈顶→栈底，栈顶=最近使用，栈底=最久未用优先淘汰）：';
+    itemsHtml = aux.map((p, i) => {
+      let cls = 'aux-item';
+      if (i === aux.length - 1) cls += ' oldest';
+      if (i === 0) cls += ' newest';
+      return '<span class="' + cls + '">' + p + '</span>';
+    }).join('');
+  } else if (algo === 'OPT') {
+    title = 'OPT：各块下次使用的步数（∞=永不使用，优先淘汰）：';
+    itemsHtml = aux.map(x => {
+      if (x === null) return '';
+      const next = x.nextUse === Infinity ? '∞' : x.nextUse;
+      let cls = 'aux-item';
+      if (x.nextUse === Infinity) cls += ' oldest';
+      return '<span class="' + cls + '">页' + x.page + '→' + next + '</span>';
+    }).join('');
+  } else if (algo === 'Clock') {
+    title = 'Clock：各块访问位与指针位置（[0]=可淘汰，[1]=跳过置0，←=指针）：';
+    itemsHtml = aux.map(x => {
+      if (x === null) return '';
+      let cls = 'aux-item';
+      if (x.isPointer) cls += ' pointer';
+      return '<span class="' + cls + '">页' + x.page + '[' + x.bit + ']' + (x.isPointer ? '←' : '') + '</span>';
+    }).join('');
+  }
+
+  auxDiv.innerHTML =
+    '<div style="color:#fbbf24;font-weight:bold;margin-bottom:4px;">' + title + '</div>' +
+    '<div class="aux-items">' + itemsHtml + '</div>';
+}
+
+/* ====== 渲染统计 ====== */
+function renderStats() {
+  const algo = state.currentAlgo;
+  const result = state.results[algo];
+  document.getElementById('statStep').textContent = state.currentStep;
+  if (!result || state.currentStep === 0) {
+    document.getElementById('statAccess').textContent = 0;
+    document.getElementById('statHit').textContent = 0;
+    document.getElementById('statMiss').textContent = 0;
+    document.getElementById('statMissRate').textContent = '0%';
+    document.getElementById('statHitRate').textContent = '0%';
+    return;
+  }
+  const steps = state.currentStep;
+  let hits = 0;
+  for (let i = 0; i < steps; i++) if (result.hit[i]) hits++;
+  const misses = steps - hits;
+  const missRate = steps > 0 ? ((misses / steps) * 100).toFixed(1) + '%' : '0%';
+  const hitRate = steps > 0 ? ((hits / steps) * 100).toFixed(1) + '%' : '0%';
+  document.getElementById('statAccess').textContent = steps;
+  document.getElementById('statHit').textContent = hits;
+  document.getElementById('statMiss').textContent = misses;
+  document.getElementById('statMissRate').textContent = missRate;
+  document.getElementById('statHitRate').textContent = hitRate;
+}
+
+/* ====== 渲染四算法对比表 ====== */
+function renderCompareTable() {
+  const table = document.getElementById('compareTable');
+  let html = '<thead><tr><th>算法</th><th>总访问</th><th>命中</th><th>缺页</th><th>命中率</th><th>缺页率</th></tr></thead><tbody>';
+  const algos = ['FIFO', 'LRU', 'OPT', 'Clock'];
+  const stats = algos.map(a => {
+    const r = state.results[a];
+    if (!r || r.frames.length === 0) return { algo: a, total: 0, hits: 0, misses: 0, hitRate: 0, missRate: 0 };
+    const total = r.frames.length;
+    let hits = 0;
+    for (let i = 0; i < total; i++) if (r.hit[i]) hits++;
+    const misses = total - hits;
+    return {
+      algo: a, total, hits, misses,
+      hitRate: (hits / total * 100).toFixed(1),
+      missRate: (misses / total * 100).toFixed(1)
+    };
+  });
+  // 找出命中率最高和最低
+  const validStats = stats.filter(s => s.total > 0);
+  let maxRate = -1, minRate = Infinity;
+  validStats.forEach(s => {
+    maxRate = Math.max(maxRate, parseFloat(s.hitRate));
+    minRate = Math.min(minRate, parseFloat(s.hitRate));
+  });
+
+  stats.forEach(s => {
+    const isBest = validStats.length > 0 && parseFloat(s.hitRate) === maxRate;
+    const isWorst = validStats.length > 1 && parseFloat(s.hitRate) === minRate;
+    html += '<tr>';
+    html += '<td class="algo-name">' + s.algo + '</td>';
+    html += '<td>' + s.total + '</td>';
+    html += '<td style="color:#10b981;">' + s.hits + '</td>';
+    html += '<td style="color:#ef4444;">' + s.misses + '</td>';
+    html += '<td class="' + (isBest ? 'best' : (isWorst ? 'worst' : '')) + '">' + s.hitRate + '%</td>';
+    html += '<td>' + s.missRate + '%</td>';
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  table.innerHTML = html;
+}
+
+/* ====== 渲染算法原理 ====== */
+function renderAlgoDesc() {
+  document.getElementById('algoDesc').innerHTML = algoDescriptions[state.currentAlgo];
+  document.getElementById('curAlgoName').textContent = state.currentAlgo;
+}
+
+/* ====== 添加日志 ====== */
+function addLog(msg, type) {
+  const logArea = document.getElementById('logArea');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + (type || 'info');
+  const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  line.textContent = '[' + time + '] ' + msg;
+  logArea.appendChild(line);
+  logArea.scrollTop = logArea.scrollHeight;
+}
+
+/* ====== 全部渲染 ====== */
+function renderAll() {
+  renderSeq();
+  renderStateTable();
+  renderAux();
+  renderStats();
+  renderCompareTable();
+  renderAlgoDesc();
+  updateButtons();
+}
+
+/* ====== 按钮状态 ====== */
+function updateButtons() {
+  document.getElementById('backBtn').disabled = (state.currentStep === 0);
+  document.getElementById('forwardBtn').disabled = (state.currentStep >= state.pageSeq.length);
+}
+
+/* ====== 单步前进 ====== */
+function stepForward() {
+  if (state.currentStep >= state.pageSeq.length) return;
+  state.currentStep++;
+  const result = state.results[state.currentAlgo];
+  const t = state.currentStep - 1;
+  const page = state.pageSeq[t];
+  let msg = '步骤 ' + t + '：访问页 ' + page + ' → ';
+  if (result.hit[t]) msg += '命中 ✓';
+  else if (result.replaced[t] !== null) msg += '缺页，淘汰页 ' + result.replaced[t];
+  else msg += '缺页，装入空闲块';
+  addLog(msg, result.hit[t] ? 'hit' : 'replace');
+  renderAll();
+}
+
+/* ====== 单步后退 ====== */
+function stepBack() {
+  if (state.currentStep === 0) return;
+  state.currentStep--;
+  addLog('回退到步骤 ' + state.currentStep, 'info');
+  renderAll();
+}
+
+/* ====== 自动播放 ====== */
+function toggleAutoPlay() {
+  state.autoPlay = !state.autoPlay;
+  const btn = document.getElementById('autoBtn');
+  if (state.autoPlay) {
+    btn.textContent = '停止';
+    btn.classList.remove('orange');
+    btn.classList.add('red');
+    autoStep();
+  } else {
+    btn.textContent = '自动播放';
+    btn.classList.remove('red');
+    btn.classList.add('orange');
+    if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
+  }
+}
+
+function autoStep() {
+  if (!state.autoPlay) return;
+  if (state.currentStep >= state.pageSeq.length) {
+    toggleAutoPlay();
+    return;
+  }
+  stepForward();
+  const speed = parseInt(document.getElementById('speedRange').value);
+  state.autoTimer = setTimeout(autoStep, speed);
+}
+
+/* ====== 速度显示 ====== */
+document.getElementById('speedRange').addEventListener('input', function() {
+  document.getElementById('speedVal').textContent = (this.value / 1000).toFixed(1) + 's';
+});
+
+/* ====== 切换算法 ====== */
+function switchAlgo(algo) {
+  state.currentAlgo = algo;
+  document.querySelectorAll('.algo-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.algo === algo);
+  });
+  renderAll();
+  renderCode();
+}
+
+/* ====== 随机序列 ====== */
+function randomSeq() {
+  const len = 15 + Math.floor(Math.random() * 10); // 15~24 个
+  const arr = [];
+  for (let i = 0; i < len; i++) {
+    arr.push(Math.floor(Math.random() * 8)); // 0~7 的页
+  }
+  document.getElementById('pageSeq').value = arr.join(',');
+  applyConfig();
+  addLog('已随机生成 ' + len + ' 个页面的访问序列', 'info');
+}
+
+
+/* ====== 多语言代码面板 ====== */
+let curLang = 'cpp';
+const ALGO_CODE = {
+  FIFO: {
+    c: `#include <stdio.h>
+#define MAX_FRAMES 10
+void fifo(int seq[], int n, int frameCount) {
+    int frames[MAX_FRAMES];
+    int front = 0, count = 0;
+    int faults = 0;
+    for (int i = 0; i < n; i++) {
+        int page = seq[i];
+        int found = 0;
+        for (int j = 0; j < count; j++)
+            if (frames[j] == page) { found = 1; break; }
+        if (!found) {
+            if (count < frameCount) frames[count++] = page;
+            else { frames[front] = page; front = (front+1)%frameCount; }
+            faults++;
+        }
+    }
+    printf("缺页次数: %d\n", faults);
+}`,
+    cpp: `#include <queue>
+#include <unordered_set>
+#include <vector>
+using namespace std;
+int fifo(vector<int>& seq, int frameCount) {
+    queue<int> frames;
+    unordered_set<int> inFrames;
+    int faults = 0;
+    for (int page : seq) {
+        if (inFrames.count(page)) continue;   // 命中
+        faults++;
+        if ((int)frames.size() == frameCount) {
+            inFrames.erase(frames.front());
+            frames.pop();
+        }
+        frames.push(page);
+        inFrames.insert(page);
+    }
+    return faults;
+}`,
+    java: `import java.util.*;
+class FIFO {
+    int simulate(int[] seq, int frameCount) {
+        Queue<Integer> frames = new LinkedList<>();
+        Set<Integer> inFrames = new HashSet<>();
+        int faults = 0;
+        for (int page : seq) {
+            if (inFrames.contains(page)) continue;
+            faults++;
+            if (frames.size() == frameCount)
+                inFrames.remove(frames.poll());
+            frames.offer(page);
+            inFrames.add(page);
+        }
+        return faults;
+    }
+}`,
+    py: `from collections import deque
+def fifo(seq, frame_count):
+    frames = deque()
+    in_frames = set()
+    faults = 0
+    for page in seq:
+        if page in in_frames:
+            continue
+        faults += 1
+        if len(frames) == frame_count:
+            in_frames.remove(frames.popleft())
+        frames.append(page)
+        in_frames.add(page)
+    return faults
+`
+  },
+  LRU: {
+    c: `void lru(int seq[], int n, int frameCount) {
+    int frames[100];
+    int lastUsed[100];  /* 时间戳 */
+    int faults = 0, time = 0;
+    for (int i = 0; i < n; i++) {
+        int page = seq[i]; time++;
+        int found = -1;
+        for (int j = 0; j < frameCount; j++)
+            if (frames[j] == page) found = j;
+        if (found >= 0) {
+            lastUsed[found] = time;   /* 更新访问时间 */
+        } else {
+            faults++;
+            int victim = 0;
+            for (int j = 1; j < frameCount; j++)
+                if (lastUsed[j] < lastUsed[victim]) victim = j;
+            frames[victim] = page;
+            lastUsed[victim] = time;
+        }
+    }
+}`,
+    cpp: `#include <list>
+#include <unordered_map>
+#include <vector>
+using namespace std;
+int lru(vector<int>& seq, int frameCount) {
+    list<int> cache;  // 前端=最近使用
+    unordered_map<int, list<int>::iterator> pos;
+    int faults = 0;
+    for (int page : seq) {
+        if (pos.count(page)) {       // 命中，移到前端
+            cache.erase(pos[page]);
+            cache.push_front(page);
+            pos[page] = cache.begin();
+        } else {                      // 缺页
+            faults++;
+            if ((int)cache.size() == frameCount) {
+                pos.erase(cache.back());
+                cache.pop_back();
+            }
+            cache.push_front(page);
+            pos[page] = cache.begin();
+        }
+    }
+    return faults;
+}`,
+    java: `import java.util.*;
+class LRU {
+    int simulate(int[] seq, int frameCount) {
+        Map<Integer,Integer> map = new LinkedHashMap<>(
+            16, 0.75f, true);  // accessOrder=true
+        int faults = 0;
+        for (int page : seq) {
+            if (map.containsKey(page)) {
+                map.get(page);   // 触发访问顺序更新
+            } else {
+                faults++;
+                if (map.size() == frameCount) {
+                    int eldest = map.keySet().iterator().next();
+                    map.remove(eldest);
+                }
+                map.put(page, 1);
+            }
+        }
+        return faults;
+    }
+}`,
+    py: `from collections import OrderedDict
+def lru(seq, frame_count):
+    cache = OrderedDict()
+    faults = 0
+    for page in seq:
+        if page in cache:
+            cache.move_to_end(page)   # 标记最近使用
+        else:
+            faults += 1
+            if len(cache) == frame_count:
+                cache.popitem(last=False)  # 淘汰最久未用
+            cache[page] = True
+    return faults
+`
+  },
+  OPT: {
+    c: `void opt(int seq[], int n, int frameCount) {
+    int frames[100];
+    int faults = 0;
+    for (int i = 0; i < n; i++) {
+        int page = seq[i];
+        int found = 0;
+        for (int j = 0; j < frameCount; j++)
+            if (frames[j] == page) { found = 1; break; }
+        if (found) continue;
+        faults++;
+        /* 找未来最远使用的页面淘汰 */
+        int victim = -1, farthest = -1;
+        for (int j = 0; j < frameCount; j++) {
+            int next = n;
+            for (int k = i+1; k < n; k++)
+                if (seq[k] == frames[j]) { next = k; break; }
+            if (next > farthest) { farthest = next; victim = j; }
+        }
+        frames[victim] = page;
+    }
+}`,
+    cpp: `#include <vector>
+using namespace std;
+int opt(vector<int>& seq, int frameCount) {
+    vector<int> frames;
+    int faults = 0;
+    for (int i = 0; i < (int)seq.size(); i++) {
+        int page = seq[i];
+        if (find(frames.begin(), frames.end(), page) != frames.end())
+            continue;
+        faults++;
+        if ((int)frames.size() < frameCount) {
+            frames.push_back(page);
+        } else {
+            int victim = 0, farthest = -1;
+            for (int j = 0; j < (int)frames.size(); j++) {
+                int next = seq.size();
+                for (int k = i+1; k < (int)seq.size(); k++)
+                    if (seq[k] == frames[j]) { next = k; break; }
+                if (next > farthest) { farthest = next; victim = j; }
+            }
+            frames[victim] = page;
+        }
+    }
+    return faults;
+}`,
+    java: `import java.util.*;
+class OPT {
+    int simulate(int[] seq, int frameCount) {
+        List<Integer> frames = new ArrayList<>();
+        int faults = 0;
+        for (int i = 0; i < seq.length; i++) {
+            int page = seq[i];
+            if (frames.contains(page)) continue;
+            faults++;
+            if (frames.size() < frameCount) {
+                frames.add(page);
+            } else {
+                int victim = 0, farthest = -1;
+                for (int j = 0; j < frames.size(); j++) {
+                    int next = seq.length;
+                    for (int k = i+1; k < seq.length; k++)
+                        if (seq[k] == frames.get(j)) { next = k; break; }
+                    if (next > farthest) { farthest = next; victim = j; }
+                }
+                frames.set(victim, page);
+            }
+        }
+        return faults;
+    }
+}`,
+    py: `def opt(seq, frame_count):
+    frames = []
+    faults = 0
+    for i, page in enumerate(seq):
+        if page in frames:
+            continue
+        faults += 1
+        if len(frames) < frame_count:
+            frames.append(page)
+        else:
+            victim, farthest = 0, -1
+            for j, f in enumerate(frames):
+                nxt = len(seq)
+                for k in range(i+1, len(seq)):
+                    if seq[k] == f:
+                        nxt = k
+                        break
+                if nxt > farthest:
+                    farthest = nxt
+                    victim = j
+            frames[victim] = page
+    return faults
+`
+  },
+  Clock: {
+    c: `void clock(int seq[], int n, int frameCount) {
+    int frames[100];
+    int useBit[100] = {0};   /* 访问位 */
+    int hand = 0;            /* 时钟指针 */
+    int faults = 0;
+    for (int i = 0; i < n; i++) {
+        int page = seq[i];
+        int found = 0;
+        for (int j = 0; j < frameCount; j++)
+            if (frames[j] == page) { useBit[j] = 1; found = 1; break; }
+        if (found) continue;
+        faults++;
+        while (useBit[hand] == 1) {
+            useBit[hand] = 0;      /* 跳过，清零 */
+            hand = (hand + 1) % frameCount;
+        }
+        frames[hand] = page;
+        useBit[hand] = 1;
+        hand = (hand + 1) % frameCount;
+    }
+}`,
+    cpp: `#include <vector>
+using namespace std;
+int clock(vector<int>& seq, int frameCount) {
+    vector<int> frames(frameCount, -1);
+    vector<int> useBit(frameCount, 0);
+    int hand = 0, faults = 0;
+    for (int page : seq) {
+        bool found = false;
+        for (int j = 0; j < frameCount; j++)
+            if (frames[j] == page) { useBit[j] = 1; found = true; break; }
+        if (found) continue;
+        faults++;
+        while (useBit[hand] == 1) {
+            useBit[hand] = 0;
+            hand = (hand + 1) % frameCount;
+        }
+        frames[hand] = page;
+        useBit[hand] = 1;
+        hand = (hand + 1) % frameCount;
+    }
+    return faults;
+}`,
+    java: `class Clock {
+    int simulate(int[] seq, int frameCount) {
+        int[] frames = new int[frameCount];
+        int[] useBit = new int[frameCount];
+        java.util.Arrays.fill(frames, -1);
+        int hand = 0, faults = 0;
+        for (int page : seq) {
+            boolean found = false;
+            for (int j = 0; j < frameCount; j++)
+                if (frames[j] == page) { useBit[j] = 1; found = true; break; }
+            if (found) continue;
+            faults++;
+            while (useBit[hand] == 1) {
+                useBit[hand] = 0;
+                hand = (hand + 1) % frameCount;
+            }
+            frames[hand] = page;
+            useBit[hand] = 1;
+            hand = (hand + 1) % frameCount;
+        }
+        return faults;
+    }
+}`,
+    py: `def clock(seq, frame_count):
+    frames = [-1] * frame_count
+    use_bit = [0] * frame_count
+    hand = 0
+    faults = 0
+    for page in seq:
+        found = False
+        for j in range(frame_count):
+            if frames[j] == page:
+                use_bit[j] = 1
+                found = True
+                break
+        if found:
+            continue
+        faults += 1
+        while use_bit[hand] == 1:
+            use_bit[hand] = 0
+            hand = (hand + 1) % frame_count
+        frames[hand] = page
+        use_bit[hand] = 1
+        hand = (hand + 1) % frame_count
+    return faults
+`
+  }
+};
+
+function highlightCode(src) {
+    // 转义HTML
+    src = src.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    // 注释（先块后行）
+    src = src.replace(/\/\[\*\*\/|\/\/[^\n]*/g, function(m){
+        return '<span class="tok-com">' + m + '</span>';
+    });
+    // 字符串
+    src = src.replace(/("[^"]*"|'[^']*'|`[^`]*`)/g, '<span class="tok-str">$1</span>');
+    // 关键字
+    var kw = ['int','char','void','return','if','else','for','while','do','break','continue','include','define','struct','typedef','class','public','private','static','new','delete','this','true','false','null','using','namespace','template','vector','queue','list','set','map','unordered_set','unordered_map','string','import','package','extends','void','int','float','double','boolean','public','private','protected','static','final','void','def','return','if','elif','else','for','while','break','continue','import','from','as','in','not','and','or','True','False','None','lambda','yield','global'];
+    var re = new RegExp('\\b(' + kw.join('|') + ')\\b', 'g');
+    src = src.replace(re, '<span class="tok-kw">$1</span>');
+    // 数字
+    src = src.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+    return src;
+}
+
+function renderCode() {
+    var algo = state.currentAlgo;
+    var code = ALGO_CODE[algo][curLang];
+    document.getElementById('codePanel').innerHTML = highlightCode(code);
+}
+
+document.getElementById('langTabs').addEventListener('click', function(e) {
+    var btn = e.target.closest('.lang-tab');
+    if (!btn) return;
+    curLang = btn.dataset.lang;
+    document.querySelectorAll('#langTabs .lang-tab').forEach(function(t) {
+        t.classList.toggle('active', t === btn);
+    });
+    renderCode();
+});
+
+/* ====== 重置 ====== */
+function resetAll() {
+  if (state.autoPlay) toggleAutoPlay();
+  state.currentStep = 0;
+  document.getElementById('logArea').innerHTML =
+    '<div class="log-line info">已重置，请点击"单步前进"重新开始。</div>';
+  renderAll();
+}
+
+/* ====== 键盘快捷键：左右方向键 ====== */
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'ArrowRight') stepForward();
+  else if (e.key === 'ArrowLeft') stepBack();
+  else if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
+});
+
+/* ====== 初始化 ====== */
+window.onload = function() {
+  applyConfig();
+  renderCode();
+};
+</script>
+<!-- 相关演示导航 -->
+<div class="panel" style="margin-top:12px;">
+  <div class="panel-title">🔗 相关演示</div>
+  <div style="display:flex; gap:16px; flex-wrap:wrap; padding:8px 0;">
+    <a href="05-Cache三种映射方式.html" style="color:#60a5fa; text-decoration:none;">05 Cache三种映射方式</a><a href="18-磁盘调度算法.html" style="color:#60a5fa; text-decoration:none;">18 磁盘调度算法</a><a href="11-处理机调度算法.html" style="color:#60a5fa; text-decoration:none;">11 处理机调度算法</a>
+  </div>
+</div>
+
+</body>
+</html>

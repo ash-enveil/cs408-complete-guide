@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>银行家算法（死锁避免）可视化</title>
+<!-- Vue 3 CDN：响应式矩阵交互 -->
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<style>
+  /* ====== 全局样式：深色渐变背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 4px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle { text-align: center; color: #94a3b8; font-size: 0.85rem; margin-bottom: 14px; }
+
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #fbbf24;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #334155;
+  }
+
+  /* ====== 配置参数 ====== */
+  .params { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  .param-item { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input, .param-item select {
+    background: #0f172a; border: 1px solid #475569; color: #e2e8f0;
+    padding: 4px 6px; border-radius: 5px; font-size: 0.85rem; width: 60px;
+  }
+  .param-item input:focus, .param-item select:focus { outline: none; border-color: #60a5fa; }
+
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6; color: #fff; border: none;
+    padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    font-size: 0.85rem; transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; } .btn.green:hover { background: #059669; }
+  .btn.orange { background: #f59e0b; } .btn.orange:hover { background: #d97706; }
+  .btn.red { background: #ef4444; } .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; } .btn.gray:hover { background: #475569; }
+  .btn.purple { background: #8b5cf6; } .btn.purple:hover { background: #7c3aed; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px; align-items: center; }
+
+  /* ====== 矩阵表格 ====== */
+  .matrix-wrap { overflow-x: auto; }
+  .matrix-table { border-collapse: collapse; font-size: 0.85rem; margin: 0 auto; min-width: 360px; }
+  .matrix-table th, .matrix-table td { border: 1px solid #475569; padding: 6px 10px; text-align: center; }
+  .matrix-table th { background: #1e293b; color: #94a3b8; font-weight: 600; }
+  .matrix-table td.proc-name { font-weight: bold; color: #fbbf24; background: #1e293b; }
+  .matrix-table input {
+    width: 42px; background: transparent; border: none; color: #e2e8f0;
+    text-align: center; font-size: 0.85rem; font-family: "Courier New", monospace;
+  }
+  .matrix-table input:focus { background: #1e293b; outline: 1px solid #60a5fa; border-radius: 3px; }
+  .matrix-table span.need-val { font-family: "Courier New", monospace; font-weight: bold; color: #cbd5e1; }
+  .group-header { background: #0f172a; color: #94a3b8; font-size: 0.78rem; }
+
+  /* ====== 单元格状态颜色 ====== */
+  .cell-ok { background: rgba(16, 185, 129, 0.25); color: #34d399; }
+  .cell-fail { background: rgba(239, 68, 68, 0.25); color: #f87171; }
+  .cell-current { background: rgba(250, 204, 21, 0.3); color: #fbbf24; }
+  .cell-finished { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+
+  /* ====== 向量显示 ====== */
+  .vector-label { color: #94a3b8; font-size: 0.85rem; margin-top: 10px; text-align: center; }
+  .vector-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 6px 0; }
+  .vector-cell {
+    background: #0f172a; border: 1px solid #475569; border-radius: 5px;
+    padding: 6px 10px; font-family: "Courier New", monospace; font-weight: bold;
+    min-width: 50px; text-align: center;
+  }
+
+  /* ====== 安全序列动画 ====== */
+  .safe-seq {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    min-height: 56px; align-items: center; padding: 10px;
+    background: #0f172a; border-radius: 8px; margin-top: 8px;
+  }
+  .seq-card {
+    background: #1e293b; border: 2px solid #475569; border-radius: 8px;
+    padding: 10px 16px; font-weight: bold; font-family: "Courier New", monospace;
+    transition: all 0.4s; opacity: 0.5; transform: scale(0.9);
+  }
+  .seq-card.active {
+    background: rgba(250, 204, 21, 0.2); border-color: #fbbf24; color: #fbbf24;
+    opacity: 1; transform: scale(1.08); box-shadow: 0 0 15px rgba(250, 204, 21, 0.5);
+  }
+  .seq-card.done {
+    background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #34d399;
+    opacity: 1; transform: scale(1);
+  }
+  .seq-card.fail {
+    background: rgba(239, 68, 68, 0.25); border-color: #ef4444; color: #f87171;
+    opacity: 1;
+  }
+  .seq-arrow { color: #94a3b8; font-size: 1.2rem; }
+  .seq-empty { color: #64748b; font-size: 0.85rem; }
+
+  /* ====== 日志 ====== */
+  .log-area {
+    background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+    padding: 8px; height: 180px; overflow-y: auto;
+    font-family: "Courier New", monospace; font-size: 0.8rem; line-height: 1.6;
+  }
+  .log-line { padding: 2px 0; word-break: break-all; }
+  .log-line.info { color: #cbd5e1; }
+  .log-line.ok { color: #34d399; }
+  .log-line.fail { color: #f87171; }
+  .log-line.warn { color: #fbbf24; }
+
+  /* ====== 说明区 ====== */
+  .info-list { color: #cbd5e1; font-size: 0.85rem; padding-left: 20px; }
+  .info-list li { margin: 4px 0; }
+  .info-list strong { color: #60a5fa; }
+  .info-list ol { margin-left: 20px; }
+
+  /* ====== 资源请求 ====== */
+  .req-input-row { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .req-input-row select {
+    background: #0f172a; border: 1px solid #475569; color: #e2e8f0;
+    padding: 4px; border-radius: 5px; width: 70px;
+  }
+  .req-input-row input {
+    width: 50px; background: #0f172a; border: 1px solid #475569; color: #e2e8f0;
+    padding: 4px; border-radius: 5px; text-align: center;
+  }
+  .req-cell { display: flex; align-items: center; gap: 4px; }
+
+  /* ====== 结果横幅 ====== */
+  .result-banner {
+    text-align: center; margin-top: 10px; font-size: 1rem; font-weight: bold;
+    padding: 8px; border-radius: 6px;
+  }
+  .result-banner.ok { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+  .result-banner.fail { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+
+  /* ====== 移动端适配 ====== */
+  @media (max-width: 720px) {
+    h1 { font-size: 1.15rem; }
+    .matrix-table th, .matrix-table td { padding: 4px 6px; font-size: 0.75rem; }
+    .matrix-table input { width: 32px; }
+    .log-area { height: 140px; font-size: 0.7rem; }
+    .panel { padding: 10px; }
+    .seq-card { padding: 8px 12px; }
+    .vector-cell { min-width: 42px; padding: 4px 8px; font-size: 0.78rem; }
+    .btn { padding: 5px 10px; font-size: 0.78rem; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>银行家算法（死锁避免）可视化</h1>
+  <p class="subtitle">Banker's Algorithm · 安全性算法 + 资源请求模拟</p>
+
+  <!-- 配置面板 -->
+  <div class="panel">
+    <div class="panel-title">⚙️ 系统配置</div>
+    <div class="params">
+      <div class="param-item">
+        <label>进程数 n：</label>
+        <input type="number" min="3" max="5" v-model.number="n" @change="onSizeChange">
+      </div>
+      <div class="param-item">
+        <label>资源数 m：</label>
+        <input type="number" min="3" max="4" v-model.number="m" @change="onSizeChange">
+      </div>
+      <div class="param-item" v-for="j in resIndices" :key="'t'+j">
+        <label>{{ resNames[j] }} 总数：</label>
+        <input type="number" min="1" v-model.number="total[j]" @change="recomputeAvailable">
+      </div>
+      <button class="btn purple" @click="loadClassic">📚 王道经典例题</button>
+      <button class="btn orange" @click="randomInit">🎲 随机生成</button>
+    </div>
+  </div>
+
+  <!-- 矩阵展示 -->
+  <div class="panel">
+    <div class="panel-title">📊 资源分配状态（可编辑 Max / Allocation）</div>
+
+    <!-- Available 向量 -->
+    <div class="vector-label">Available 可用资源向量</div>
+    <div class="vector-row">
+      <div class="vector-cell" v-for="j in resIndices" :key="'av'+j">
+        {{ resNames[j] }}={{ available[j] }}
+      </div>
+    </div>
+
+    <div class="matrix-wrap">
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th rowspan="2">进程</th>
+            <th :colspan="m" class="group-header">Max 最大需求</th>
+            <th :colspan="m" class="group-header">Allocation 已分配</th>
+            <th :colspan="m" class="group-header">Need 还需 (Max - Alloc)</th>
+          </tr>
+          <tr>
+            <th v-for="j in resIndices" :key="'mh'+j">{{ resNames[j] }}</th>
+            <th v-for="j in resIndices" :key="'ah'+j">{{ resNames[j] }}</th>
+            <th v-for="j in resIndices" :key="'nh'+j">{{ resNames[j] }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="i in procIndices" :key="'p'+i">
+            <td class="proc-name">P{{ i }}</td>
+            <td v-for="j in resIndices" :key="'mx'+i+j" :class="cellClass(i)">
+              <input type="number" min="0" v-model.number="max[i][j]" @change="onMatrixChange">
+            </td>
+            <td v-for="j in resIndices" :key="'al'+i+j" :class="cellClass(i)">
+              <input type="number" min="0" v-model.number="allocation[i][j]" @change="onMatrixChange">
+            </td>
+            <td v-for="j in resIndices" :key="'nd'+i+j" :class="cellClass(i)">
+              <span class="need-val">{{ need[i][j] }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="text-align:center; color:#94a3b8; font-size:0.78rem; margin-top:8px;">
+      💡 Need = Max - Allocation（自动计算） | Available = 总数 - ΣAllocation（编辑后自动同步）
+    </p>
+  </div>
+
+  <!-- 安全性算法 -->
+  <div class="panel">
+    <div class="panel-title">🔍 安全性算法演示</div>
+    <div class="controls">
+      <button class="btn green" @click="startSafeAnim" :disabled="animating">▶ 开始检查</button>
+      <button class="btn orange" @click="stepSafe" :disabled="!canStep">⏭ 单步</button>
+      <button class="btn" @click="togglePlay" :disabled="!canStep">{{ playing ? '⏸ 暂停' : '⏵ 自动' }}</button>
+      <button class="btn gray" @click="resetSafe">↺ 重置</button>
+      <div class="param-item">
+        <label>速度：</label>
+        <select v-model.number="speed">
+          <option :value="1500">慢</option>
+          <option :value="900">中</option>
+          <option :value="500">快</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Work 工作向量 -->
+    <div class="vector-label">Work 工作向量（动态变化）</div>
+    <div class="vector-row">
+      <div class="vector-cell" v-for="j in resIndices" :key="'wk'+j">{{ resNames[j] }}={{ workState[j] !== undefined ? workState[j] : '—' }}</div>
+      <div class="vector-cell" v-if="workState.length === 0" style="color:#64748b;">（点击开始检查）</div>
+    </div>
+
+    <!-- Finish 数组 -->
+    <div class="vector-label">Finish 数组（true=进程可完成）</div>
+    <div class="vector-row">
+      <div class="vector-cell" v-for="i in procIndices" :key="'fi'+i"
+           :class="{ 'cell-ok': finishState[i], 'cell-fail': !finishState[i] && finishState.length }">
+        P{{ i }}={{ finishState[i] === undefined ? '—' : (finishState[i] ? 'T' : 'F') }}
+      </div>
+      <div class="vector-cell" v-if="finishState.length === 0" style="color:#64748b;">（点击开始检查）</div>
+    </div>
+
+    <!-- 安全序列卡片 -->
+    <div class="vector-label">安全序列（动画推进）</div>
+    <div class="safe-seq">
+      <span v-if="safeSeqDisplay.length === 0" class="seq-empty">（尚未运行安全性算法）</span>
+      <template v-for="(p, idx) in safeSeqDisplay" :key="'s'+idx">
+        <div class="seq-card" :class="seqCardClass(idx)">{{ p }}</div>
+        <span v-if="idx < safeSeqDisplay.length - 1" class="seq-arrow">→</span>
+      </template>
+    </div>
+
+    <!-- 结果横幅 -->
+    <div v-if="safeResult !== null" class="result-banner" :class="safeResult ? 'ok' : 'fail'">
+      {{ safeResult ? '✅ 系统安全！存在安全序列' : '❌ 系统不安全！可能进入死锁' }}
+    </div>
+  </div>
+
+  <!-- 资源请求模拟 -->
+  <div class="panel">
+    <div class="panel-title">📝 资源请求模拟</div>
+    <div class="req-input-row">
+      <label style="color:#cbd5e1;">进程 i：</label>
+      <select v-model.number="reqProcess">
+        <option v-for="i in procIndices" :key="'rp'+i" :value="i">P{{ i }}</option>
+      </select>
+      <label style="color:#cbd5e1;">Request：</label>
+      <div class="req-cell" v-for="j in resIndices" :key="'rq'+j">
+        <span style="color:#94a3b8;">{{ resNames[j] }}=</span>
+        <input type="number" min="0" v-model.number="reqVector[j]">
+      </div>
+      <button class="btn green" @click="submitRequest" :disabled="animating">提交请求</button>
+    </div>
+    <p style="text-align:center; color:#94a3b8; font-size:0.78rem; margin-top:6px;">
+      三步验证：① Request ≤ Need ② Request ≤ Available ③ 试分配后跑安全性算法
+    </p>
+  </div>
+
+  <!-- 执行日志 -->
+  <div class="panel">
+    <div class="panel-title">📜 执行日志</div>
+    <div class="log-area" ref="logArea">
+      <div v-for="(line, i) in logs" :key="'l'+i" :class="['log-line', line.type]">{{ line.text }}</div>
+    </div>
+  </div>
+
+  <!-- 算法说明 -->
+  <div class="panel">
+    <div class="panel-title">📖 算法说明</div>
+    <ul class="info-list">
+      <li><strong>死锁四条件：</strong>互斥、占有并等待、不可抢占、循环等待（四者同时满足才发生死锁）</li>
+      <li><strong>银行家算法思想：</strong>分配资源前先检查能否满足所有进程的最大需求，确保系统始终处于安全状态</li>
+      <li><strong>安全性算法：</strong>初始化 Work=Available、Finish[i]=false；循环找 Need[i] ≤ Work 的进程，标记 Finish[i]=true 并 Work += Allocation[i]；全部 Finish=true 即得安全序列</li>
+      <li><strong>资源请求三步验证：</strong>
+        <ol>
+          <li>Request ≤ Need（请求不能超过声明的最大需求）</li>
+          <li>Request ≤ Available（系统必须有足够资源）</li>
+          <li>试分配后执行安全性算法，安全则真分配，否则拒绝请求</li>
+        </ol>
+      </li>
+      <li><strong>限制：</strong>资源总数固定、进程数固定、最大需求预先声明、分配后必须串行使用</li>
+      <li><strong>与死锁检测区别：</strong>银行家算法是<strong>死锁避免</strong>（事前预防，每次分配前检查）；死锁检测是<strong>事后检测</strong>（运行时检查并解除）</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  /* ============================================================
+   * 银行家算法可视化（Vue 3 实现）
+   * - 响应式数据：Available / Max / Allocation / Need
+   * - 三大功能：安全性检查动画 / 资源请求模拟 / 王道经典例题
+   * ============================================================ */
+  const { createApp, ref, computed, watch, onMounted, nextTick } = Vue;
+
+  createApp({
+    setup() {
+      // ============ 响应式核心数据结构 ============
+      const n = ref(5);                       // 进程数
+      const m = ref(3);                       // 资源数
+      const total = ref([10, 5, 7]);          // 各资源总数（王道例题）
+      const available = ref([3, 3, 2]);       // 可用资源向量
+      const max = ref([                       // 最大需求矩阵 n×m
+        [7, 5, 3],
+        [3, 2, 2],
+        [9, 0, 2],
+        [2, 2, 2],
+        [4, 3, 3]
+      ]);
+      const allocation = ref([                // 已分配矩阵 n×m
+        [0, 1, 0],
+        [2, 0, 0],
+        [3, 0, 2],
+        [2, 1, 1],
+        [0, 0, 2]
+      ]);
+
+      // ============ 算法运行时状态 ============
+      const workState = ref([]);              // Work 工作向量
+      const finishState = ref([]);            // Finish 数组
+      const safeSeqDisplay = ref([]);         // 安全序列展示（'P0' 形式）
+      const currentProc = ref(-1);            // 当前正在处理的进程索引（矩阵高亮）
+      const safeResult = ref(null);           // 是否安全
+
+      // ============ 动画控制 ============
+      const animating = ref(false);
+      const playing = ref(false);
+      const speed = ref(900);
+      const safeSteps = ref([]);              // 预计算步骤
+      const stepIdx = ref(0);
+      let playTimer = null;
+
+      const canStep = computed(() =>
+        safeSteps.value.length > 0 && stepIdx.value < safeSteps.value.length && !animating.value
+      );
+
+      // ============ 资源请求 ============
+      const reqProcess = ref(0);
+      const reqVector = ref([0, 0, 0]);
+
+      // ============ 日志 ============
+      const logs = ref([]);
+      const logArea = ref(null);
+
+      // ============ 计算属性 ============
+      const RES_FULL = ['A', 'B', 'C', 'D'];
+      const resNames = computed(() => RES_FULL.slice(0, m.value));
+      const procIndices = computed(() => Array.from({ length: n.value }, (_, i) => i));
+      const resIndices = computed(() => Array.from({ length: m.value }, (_, i) => i));
+
+      // Need = Max - Allocation（自动计算）
+      const need = computed(() =>
+        max.value.map((row, i) =>
+          row.map((v, j) => v - (allocation.value[i][j] || 0))
+        )
+      );
+
+      // ============ 工具函数 ============
+      function log(text, type = 'info') {
+        logs.value.push({ text, type });
+        nextTick(() => {
+          if (logArea.value) logArea.value.scrollTop = logArea.value.scrollHeight;
+        });
+      }
+
+      // 矩阵单元格颜色：当前处理黄色 / 已完成绿色 / 默认空
+      function cellClass(i) {
+        if (currentProc.value === i && animating.value) return 'cell-current';
+        if (safeResult.value === true && finishState.value[i]) return 'cell-finished';
+        if (safeResult.value === false && !finishState.value[i] && finishState.value.length) return 'cell-fail';
+        return '';
+      }
+
+      // 安全序列卡片颜色：最后一个 active，其余 done
+      function seqCardClass(idx) {
+        const len = safeSeqDisplay.value.length;
+        if (len === 0) return '';
+        if (safeResult.value === true) return 'done';
+        if (safeResult.value === false) return 'fail';
+        // 进行中
+        if (idx === len - 1) return 'active';
+        return 'done';
+      }
+
+      // 重新计算 Available = 总数 - ΣAllocation
+      function recomputeAvailable() {
+        const av = total.value.map((t, j) => {
+          let used = 0;
+          for (let i = 0; i < n.value; i++) used += (allocation.value[i][j] || 0);
+          return Math.max(0, t - used);
+        });
+        available.value = av;
+      }
+
+      // 矩阵手动编辑后：重算 Available 并清空算法状态
+      function onMatrixChange() {
+        recomputeAvailable();
+        resetSafe();
+      }
+
+      // 进程数/资源数变化时调整矩阵
+      function onSizeChange() {
+        if (n.value < 3) n.value = 3;
+        if (n.value > 5) n.value = 5;
+        if (m.value < 3) m.value = 3;
+        if (m.value > 4) m.value = 4;
+
+        const newMax = [];
+        const newAlloc = [];
+        for (let i = 0; i < n.value; i++) {
+          const oldMax = max.value[i] || [];
+          const oldAlloc = allocation.value[i] || [];
+          const mr = [];
+          const ar = [];
+          for (let j = 0; j < m.value; j++) {
+            mr.push(oldMax[j] !== undefined ? oldMax[j] : Math.floor(Math.random() * 8) + 2);
+            ar.push(oldAlloc[j] !== undefined ? oldAlloc[j] : Math.floor(Math.random() * 3));
+          }
+          newMax.push(mr);
+          newAlloc.push(ar);
+        }
+        max.value = newMax;
+        allocation.value = newAlloc;
+
+        // 调整 total
+        const newTotal = [];
+        for (let j = 0; j < m.value; j++) {
+          newTotal.push(total.value[j] !== undefined ? total.value[j] : 10);
+        }
+        total.value = newTotal;
+
+        // 调整请求向量
+        const newReq = [];
+        for (let j = 0; j < m.value; j++) {
+          newReq.push(reqVector.value[j] !== undefined ? reqVector.value[j] : 0);
+        }
+        reqVector.value = newReq;
+
+        if (reqProcess.value >= n.value) reqProcess.value = 0;
+
+        recomputeAvailable();
+        resetSafe();
+      }
+
+      // ============ 安全性算法：预计算所有步骤 ============
+      // 参数可用于"试分配"场景（传入 newAvail / newAlloc / newMax）
+      function computeSafeSteps(useAvail, useMax, useAlloc) {
+        const av = useAvail || available.value;
+        const mx = useMax || max.value;
+        const al = useAlloc || allocation.value;
+        const nd = mx.map((row, i) => row.map((v, j) => v - (al[i][j] || 0)));
+
+        const steps = [];
+        const work0 = [...av];
+        const finish0 = Array(n.value).fill(false);
+        const seq = [];
+
+        // 步骤 0：初始化
+        steps.push({
+          type: 'init',
+          work: [...work0],
+          finish: [...finish0],
+          seq: [],
+          currentProc: -1,
+          desc: '初始化：Work = Available = [' + work0.join(',') + '], Finish[i] = false'
+        });
+
+        let found = true;
+        while (found && seq.length < n.value) {
+          found = false;
+          for (let i = 0; i < n.value; i++) {
+            if (finish0[i]) continue;
+            const need_i = nd[i];
+            const ok = need_i.every((v, j) => v <= work0[j]);
+            if (ok) {
+              // 找到可满足的进程
+              steps.push({
+                type: 'check-ok',
+                index: i,
+                work: [...work0],
+                finish: [...finish0],
+                seq: [...seq],
+                currentProc: i,
+                desc: '检查 P' + i + ': Need=[' + need_i.join(',') + '] ≤ Work=[' + work0.join(',') + '] ✓'
+              });
+              // 释放其资源
+              for (let j = 0; j < m.value; j++) work0[j] += al[i][j];
+              finish0[i] = true;
+              seq.push(i);
+              steps.push({
+                type: 'allocate',
+                index: i,
+                work: [...work0],
+                finish: [...finish0],
+                seq: [...seq],
+                currentProc: i,
+                desc: 'P' + i + ' 完成：Work += Allocation[P' + i + '] → Work=[' + work0.join(',') + ']'
+              });
+              found = true;
+              break; // 找到一个就跳出本轮
+            }
+          }
+        }
+
+        const isSafe = finish0.every(v => v);
+        steps.push({
+          type: 'end',
+          work: [...work0],
+          finish: [...finish0],
+          seq: [...seq],
+          currentProc: -1,
+          isSafe,
+          desc: isSafe
+            ? '✅ 安全序列：' + seq.map(i => 'P' + i).join(' → ')
+            : '❌ 不安全！存在进程无法满足，可能死锁'
+        });
+
+        return steps;
+      }
+
+      // 应用单个步骤
+      function applyStep(step) {
+        workState.value = [...step.work];
+        finishState.value = [...step.finish];
+        safeSeqDisplay.value = step.seq.map(i => 'P' + i);
+        currentProc.value = step.currentProc;
+
+        if (step.type === 'init') log(step.desc, 'info');
+        else if (step.type === 'check-ok') log(step.desc, 'ok');
+        else if (step.type === 'allocate') log(step.desc, 'ok');
+        else if (step.type === 'end') {
+          safeResult.value = step.isSafe;
+          log(step.desc, step.isSafe ? 'ok' : 'fail');
+        }
+      }
+
+      // 单步执行
+      function stepSafe() {
+        if (stepIdx.value >= safeSteps.value.length) return;
+        const step = safeSteps.value[stepIdx.value];
+        applyStep(step);
+        stepIdx.value++;
+        // 结束动画
+        if (step.type === 'end') {
+          animating.value = false;
+          if (playing.value) {
+            playing.value = false;
+            if (playTimer) { clearInterval(playTimer); playTimer = null; }
+          }
+        }
+      }
+
+      // 开始安全性检查
+      function startSafeAnim() {
+        resetSafe();
+        safeSteps.value = computeSafeSteps();
+        animating.value = true;
+        stepIdx.value = 0;
+        log('=== 开始执行安全性算法 ===', 'info');
+        setTimeout(stepSafe, 100);
+      }
+
+      // 自动播放
+      function togglePlay() {
+        if (playing.value) {
+          playing.value = false;
+          if (playTimer) { clearInterval(playTimer); playTimer = null; }
+          return;
+        }
+        playing.value = true;
+        playTimer = setInterval(() => {
+          if (stepIdx.value >= safeSteps.value.length) {
+            playing.value = false;
+            if (playTimer) { clearInterval(playTimer); playTimer = null; }
+            return;
+          }
+          stepSafe();
+        }, speed.value);
+      }
+
+      // 重置算法状态
+      function resetSafe() {
+        if (playTimer) { clearInterval(playTimer); playTimer = null; }
+        playing.value = false;
+        animating.value = false;
+        workState.value = [];
+        finishState.value = [];
+        safeSeqDisplay.value = [];
+        currentProc.value = -1;
+        safeResult.value = null;
+        safeSteps.value = [];
+        stepIdx.value = 0;
+        logs.value = [];
+      }
+
+      // ============ 资源请求模拟 ============
+      function submitRequest() {
+        resetSafe();
+        const i = reqProcess.value;
+        const req = reqVector.value.map(v => v || 0);
+        const nd = need.value[i];
+        const av = available.value;
+
+        log('=== 资源请求 ===', 'info');
+        log('P' + i + ' 申请 Request=[' + req.join(',') + ']', 'info');
+
+        // 步骤 1: Request ≤ Need
+        const step1 = req.every((v, j) => v <= nd[j]);
+        if (!step1) {
+          log('❌ 验证 1 失败：Request=[' + req.join(',') + '] > Need=[' + nd.join(',') + ']，请求超过声明最大需求', 'fail');
+          safeResult.value = false;
+          return;
+        }
+        log('✓ 验证 1 通过：Request ≤ Need=[' + nd.join(',') + ']', 'ok');
+
+        // 步骤 2: Request ≤ Available
+        const step2 = req.every((v, j) => v <= av[j]);
+        if (!step2) {
+          log('❌ 验证 2 失败：Request=[' + req.join(',') + '] > Available=[' + av.join(',') + ']，系统资源不足，P' + i + ' 等待', 'fail');
+          safeResult.value = false;
+          return;
+        }
+        log('✓ 验证 2 通过：Request ≤ Available=[' + av.join(',') + ']', 'ok');
+
+        // 步骤 3: 试分配
+        const newAv = av.map((v, j) => v - req[j]);
+        const newAlloc = allocation.value.map((row, k) => {
+          if (k === i) return row.map((v, j) => v + req[j]);
+          return [...row];
+        });
+        const newMax = max.value.map(row => [...row]);
+
+        log('进行试分配：Available=[' + newAv.join(',') + '], Allocation[P' + i + ']=[' + newAlloc[i].join(',') + ']', 'warn');
+        log('执行安全性算法检查试分配后状态...', 'info');
+
+        // 预计算步骤
+        const steps = computeSafeSteps(newAv, newMax, newAlloc);
+        safeSteps.value = steps;
+        animating.value = true;
+        stepIdx.value = 0;
+
+        // 判断结果
+        const endStep = steps[steps.length - 1];
+        if (endStep.isSafe) {
+          log('✓ 试分配后系统安全，执行真分配', 'ok');
+          available.value = newAv;
+          allocation.value = newAlloc;
+          log('已真分配：Available=[' + available.value.join(',') + '], Allocation[P' + i + ']=[' + allocation.value[i].join(',') + ']', 'ok');
+        } else {
+          log('❌ 试分配后系统不安全，拒绝请求，恢复原状态，P' + i + ' 等待', 'fail');
+        }
+        // 播放动画
+        setTimeout(stepSafe, 200);
+      }
+
+      // ============ 预设场景 ============
+      function loadClassic() {
+        n.value = 5;
+        m.value = 3;
+        total.value = [10, 5, 7];
+        max.value = [[7, 5, 3], [3, 2, 2], [9, 0, 2], [2, 2, 2], [4, 3, 3]];
+        allocation.value = [[0, 1, 0], [2, 0, 0], [3, 0, 2], [2, 1, 1], [0, 0, 2]];
+        reqVector.value = [0, 0, 0];
+        reqProcess.value = 0;
+        recomputeAvailable();
+        resetSafe();
+        log('已加载王道教材经典例题：5 进程 3 资源（A=10, B=5, C=7）', 'info');
+      }
+
+      // 随机生成场景
+      function randomInit() {
+        const nn = n.value;
+        const mm = m.value;
+        const newMax = [];
+        const newAlloc = [];
+        const newTotal = [];
+        for (let j = 0; j < mm; j++) newTotal.push(Math.floor(Math.random() * 8) + 6);
+        for (let i = 0; i < nn; i++) {
+          const mr = [];
+          const ar = [];
+          for (let j = 0; j < mm; j++) {
+            const t = newTotal[j];
+            const a = Math.floor(Math.random() * Math.max(1, Math.floor(t / 2)));
+            const mx = a + Math.floor(Math.random() * Math.max(1, t - a)) + 1;
+            mr.push(Math.min(mx, t));
+            ar.push(a);
+          }
+          newMax.push(mr);
+          newAlloc.push(ar);
+        }
+        max.value = newMax;
+        allocation.value = newAlloc;
+        total.value = newTotal;
+        reqVector.value = new Array(mm).fill(0);
+        recomputeAvailable();
+        resetSafe();
+        log('随机生成场景（n=' + nn + ', m=' + mm + '）', 'info');
+      }
+
+      // ============ 速度变化时重启定时器 ============
+      watch(speed, () => {
+        if (playing.value) {
+          if (playTimer) clearInterval(playTimer);
+          playTimer = setInterval(() => {
+            if (stepIdx.value >= safeSteps.value.length) {
+              playing.value = false;
+              if (playTimer) { clearInterval(playTimer); playTimer = null; }
+              return;
+            }
+            stepSafe();
+          }, speed.value);
+        }
+      });
+
+      // ============ 挂载初始化 ============
+      onMounted(() => {
+        recomputeAvailable();
+        log('银行家算法可视化已就绪', 'info');
+        log('点击「开始检查」运行安全性算法，或加载王道经典例题', 'info');
+      });
+
+      return {
+        // 响应式数据
+        n, m, total, available, max, allocation, need,
+        // 算法状态
+        workState, finishState, safeSeqDisplay, currentProc, safeResult,
+        // 动画控制
+        animating, playing, speed, safeSteps, stepIdx, canStep,
+        // 资源请求
+        reqProcess, reqVector,
+        // 日志
+        logs, logArea,
+        // 计算属性
+        resNames, procIndices, resIndices,
+        // 方法
+        cellClass, seqCardClass, onMatrixChange, recomputeAvailable,
+        onSizeChange, stepSafe, startSafeAnim, togglePlay, resetSafe,
+        submitRequest, loadClassic, randomInit
+      };
+    }
+  }).mount('#app');
+</script>
+</body>
+</html>

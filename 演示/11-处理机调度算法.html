@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>处理机调度算法可视化</title>
+<style>
+  /* ====== 全局样式：深色背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #7dd3fc;
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+    border-left: 3px solid #38bdf8;
+    padding-left: 8px;
+  }
+  /* ====== 进程输入表格 ====== */
+  .proc-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 8px;
+  }
+  table.proc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    min-width: 420px;
+  }
+  .proc-table th, .proc-table td {
+    border: 1px solid #475569;
+    padding: 5px 6px;
+    text-align: center;
+  }
+  .proc-table th {
+    background: #1e293b;
+    color: #93c5fd;
+  }
+  .proc-table td input {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    padding: 3px 5px;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+  .proc-table td input:focus {
+    outline: none;
+    border-color: #60a5fa;
+  }
+  .proc-table tr.row-del-btn td button {
+    background: #ef4444;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 2px 8px;
+    cursor: pointer;
+    font-size: 0.75rem;
+  }
+  .proc-table tr.row-del-btn td button:hover { background: #dc2626; }
+  .proc-color-swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.red { background: #ef4444; }
+  .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+  }
+  /* ====== 算法选择 ====== */
+  .algo-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .algo-tab {
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #cbd5e1;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .algo-tab:hover { border-color: #60a5fa; color: #93c5fd; }
+  .algo-tab.active {
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
+  }
+  .control-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .control-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+  }
+  .control-item input[type="range"] {
+    width: 120px;
+    accent-color: #60a5fa;
+  }
+  .control-item input[type="number"] {
+    width: 60px;
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 3px 5px;
+    border-radius: 4px;
+    text-align: center;
+  }
+  .control-item .val {
+    color: #fbbf24;
+    font-weight: bold;
+  }
+  /* ====== 甘特图 ====== */
+  .gantt-wrap {
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+  .gantt-svg {
+    display: block;
+    min-width: 100%;
+  }
+  .gantt-bar {
+    transition: opacity 0.3s;
+  }
+  .gantt-bar.hidden {
+    opacity: 0;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  /* ====== 统计表 ====== */
+  .stats-table-wrap {
+    overflow-x: auto;
+    margin-top: 8px;
+  }
+  table.stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+    min-width: 640px;
+  }
+  .stats-table th, .stats-table td {
+    border: 1px solid #475569;
+    padding: 6px 7px;
+    text-align: center;
+  }
+  .stats-table th {
+    background: #1e293b;
+    color: #93c5fd;
+  }
+  .stats-table tr.highlight {
+    background: rgba(59, 130, 246, 0.15);
+  }
+  .stats-table tr.summary {
+    background: rgba(16, 185, 129, 0.15);
+    font-weight: bold;
+    color: #6ee7b7;
+  }
+  .stats-table .num { color: #fbbf24; }
+  /* ====== 说明区 ====== */
+  .desc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+  }
+  .desc-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .desc-card h3 {
+    color: #fbbf24;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+  }
+  .desc-card ul {
+    list-style: none;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+  }
+  .desc-card li {
+    padding: 2px 0;
+  }
+  .desc-card li::before {
+    content: "▸ ";
+    color: #60a5fa;
+  }
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    margin-left: 4px;
+  }
+  .tag.yes { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+  .tag.no { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+  .tag.warn { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
+  /* ====== 移动端 ====== */
+  @media (max-width: 600px) {
+    h1 { font-size: 1.15rem; }
+    .panel { padding: 10px; }
+    .algo-tab { padding: 6px 10px; font-size: 0.8rem; }
+    .btn { padding: 5px 10px; font-size: 0.8rem; }
+  }
+
+  /* ====== 多语言代码面板 ====== */
+  .code-section { margin-top: 12px; }
+  .lang-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .lang-tab { padding: 4px 14px; border-radius: 6px; cursor:pointer;
+    background: #1e293b; color: #94a3b8; border: 1px solid #334155; font-size:0.85rem; }
+  .lang-tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .code-panel { background: #0f172a; border-radius: 8px; padding: 12px 16px;
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.82rem;
+    line-height: 1.6; overflow-x: auto; max-height: 340px; overflow-y: auto;
+    white-space: pre; tab-size: 4; }
+  .tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+  .tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+  /* ====== 知识点排版优化 ====== */
+  .tip-box { border-left: 4px solid #60a5fa; background: rgba(96,165,250,0.08);
+    padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size:0.85rem; color:#cbd5e1; }
+  .tip-box.warn { border-left-color:#fbbf24; background:rgba(251,191,36,0.08); }
+  .tip-box.good { border-left-color:#34d399; background:rgba(52,211,153,0.08); }
+  .badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:0.75rem;
+    background:#1e293b; color:#fbbf24; border:1px solid #334155; margin-right:4px; }
+  .code-inline { background:#1e293b; padding:1px 6px; border-radius:4px;
+    font-family:"SF Mono",Menlo,Consolas,monospace; font-size:0.85em; color:#86efac; }
+  .algo-card { background:#0f172a; border:1px solid #334155; border-left:4px solid #60a5fa;
+    border-radius:0 8px 8px 0; padding:10px 14px; margin-bottom:10px; }
+  .algo-card.c-fcfs     { border-left-color:#60a5fa; }
+  .algo-card.c-sjf      { border-left-color:#34d399; }
+  .algo-card.c-rr       { border-left-color:#fbbf24; }
+  .algo-card.c-priority { border-left-color:#f472b6; }
+  .algo-card h3 { color:#e2e8f0; font-size:0.92rem; margin-bottom:6px; }
+  .algo-card p, .algo-card li { font-size:0.83rem; color:#cbd5e1; }
+  .algo-card ul { list-style:none; padding-left:2px; margin-top:4px; }
+  .algo-card li { padding:2px 0; }
+  .algo-card li::before { content:"▸ "; color:#60a5fa; }
+  a.related-link { color:#60a5fa; text-decoration:none; }
+  a.related-link:hover { text-decoration:underline; }
+  .rel-nav a { color:#60a5fa; text-decoration:none; }
+  .rel-nav a:hover { text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<h1>处理机调度算法可视化</h1>
+<div class="subtitle">FCFS · SJF · 时间片轮转 RR · 优先级调度 — 甘特图 / 周转时间 / 等待时间 对比演示</div>
+
+<!-- ====== 进程输入面板 ====== -->
+<div class="panel">
+  <div class="panel-title">① 进程输入（可编辑进程名、到达时间、服务时间、优先级；数字越小优先级越高）</div>
+  <div class="proc-table-wrap">
+    <table class="proc-table" id="procTable">
+      <thead>
+        <tr>
+          <th style="width:34px">色</th>
+          <th>进程名</th>
+          <th>到达时间</th>
+          <th>服务时间</th>
+          <th>优先级</th>
+          <th style="width:50px">删除</th>
+        </tr>
+      </thead>
+      <tbody id="procTbody"></tbody>
+    </table>
+  </div>
+  <div class="btn-row" style="margin-top:8px;">
+    <button class="btn green" onclick="loadDefault()">加载默认示例</button>
+    <button class="btn gray" onclick="addProc()">+ 添加进程</button>
+    <button class="btn red" onclick="clearProcs()">清空</button>
+  </div>
+</div>
+
+<!-- ====== 算法选择与控制面板 ====== -->
+<div class="panel">
+  <div class="panel-title">② 算法选择与播放控制</div>
+  <div class="algo-tabs" id="algoTabs">
+    <div class="algo-tab active" data-algo="fcfs" onclick="selectAlgo('fcfs')">FCFS 先来先服务</div>
+    <div class="algo-tab" data-algo="sjf" onclick="selectAlgo('sjf')">SJF 短作业优先</div>
+    <div class="algo-tab" data-algo="rr" onclick="selectAlgo('rr')">RR 时间片轮转</div>
+    <div class="algo-tab" data-algo="priority" onclick="selectAlgo('priority')">优先级调度</div>
+  </div>
+  <div class="control-row">
+    <div class="control-item" id="quantumCtrl" style="display:none;">
+      <label>RR 时间片大小：</label>
+      <input type="number" id="quantumInput" min="1" max="5" value="2" onchange="onQuantumChange()">
+      <input type="range" id="quantumRange" min="1" max="5" value="2" oninput="onQuantumRange()">
+    </div>
+    <div class="control-item">
+      <label>播放速度：</label>
+      <input type="range" id="speedRange" min="1" max="10" value="5" oninput="onSpeedChange()">
+      <span class="val" id="speedVal">5</span>
+    </div>
+  </div>
+  <div class="btn-row" style="margin-top:10px;">
+    <button class="btn green" onclick="runSchedule()">▶ 开始调度</button>
+    <button class="btn" onclick="stepForward()" id="stepBtn">⏭ 单步前进</button>
+    <button class="btn gray" onclick="autoPlay()" id="playBtn">⏯ 自动播放</button>
+    <button class="btn red" onclick="resetView()">↺ 重置</button>
+  </div>
+</div>
+
+<!-- ====== 甘特图面板 ====== -->
+<div class="panel">
+  <div class="panel-title">③ 调度甘特图（横轴为时间，不同颜色代表不同进程，灰色为 CPU 空闲）</div>
+  <div class="gantt-wrap">
+    <svg class="gantt-svg" id="ganttSvg" height="90" width="100%"></svg>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div style="text-align:center; color:#64748b; font-size:0.8rem; margin-top:6px;" id="ganttHint">点击"开始调度"后将在此显示甘特图，可单步前进或自动播放</div>
+</div>
+
+<!-- ====== 统计表面板 ====== -->
+<div class="panel">
+  <div class="panel-title">④ 进程统计与汇总（开始 / 完成 / 周转 / 等待 / 带权周转）</div>
+  <div class="stats-table-wrap">
+    <table class="stats-table" id="statsTable">
+      <thead>
+        <tr>
+          <th>进程</th>
+          <th>到达</th>
+          <th>服务</th>
+          <th>开始时间</th>
+          <th>完成时间</th>
+          <th>周转时间</th>
+          <th>等待时间</th>
+          <th>带权周转时间</th>
+        </tr>
+      </thead>
+      <tbody id="statsTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ====== 算法源码面板 ====== -->
+<div class="panel code-section">
+  <div class="panel-title">⑤ 算法源码（C / C++ / Java / Python）</div>
+  <div class="lang-tabs" id="langTabs">
+    <button class="lang-tab" data-lang="c">C</button>
+    <button class="lang-tab active" data-lang="cpp">C++</button>
+    <button class="lang-tab" data-lang="java">Java</button>
+    <button class="lang-tab" data-lang="py">Python</button>
+  </div>
+  <pre class="code-panel" id="codePanel"></pre>
+</div>
+
+<!-- ====== 算法说明面板 ====== -->
+<div class="panel">
+  <div class="panel-title">⑥ 算法原理对比（抢占性 / 公平性 / 饥饿 / 复杂度）</div>
+
+  <div class="tip-box">
+    💡 <b>核心概念：</b>调度发生在 CPU 空闲时，从<a class="related-link" href="10-进程状态转换.html">就绪队列</a>中挑选一个<a class="related-link" href="10-进程状态转换.html">进程</a>投入运行。
+    衡量指标有：<code class="code-inline">周转时间 = 完成时间 − 到达时间</code>、<code class="code-inline">等待时间 = 周转时间 − 服务时间</code>。
+  </div>
+
+  <div class="algo-card c-fcfs">
+    <h3>FCFS 先来先服务 <span class="tag no">非抢占</span> <span class="tag no">不公平</span> <span class="badge">📊 时间 O(n log n)</span></h3>
+    <p>按到达时间排序，先到的<a class="related-link" href="10-进程状态转换.html">进程</a>先运行，实现最简单。</p>
+    <ul>
+      <li>逻辑：<code class="code-inline">sort by arrival</code>，依次执行到底，中途不切换。</li>
+      <li>优点：公平排队、无饥饿，实现零开销。</li>
+    </ul>
+    <div class="tip-box warn">⚠️ <b>护航效应（Convoy Effect）：</b>长作业排在前面时，后面所有短作业都要干等，平均等待时间往往偏高。</div>
+  </div>
+
+  <div class="algo-card c-sjf">
+    <h3>SJF 短作业优先 <span class="tag no">非抢占</span> <span class="tag warn">不公平</span> <span class="badge">📊 时间 O(n²)</span></h3>
+    <p>每次在就绪<a class="related-link" href="10-进程状态转换.html">进程</a>中选<b>服务时间最短</b>的运行。</p>
+    <ul>
+      <li>逻辑：<code class="code-inline">min(ready, key=service)</code>。</li>
+      <li>优点：<b>平均等待时间最短</b>，理论上是最优的非抢占算法。</li>
+    </ul>
+    <div class="tip-box warn">⚠️ <b>长作业饥饿：</b>源源不断的短作业会无限推迟长作业；且必须<b>预知服务时间</b>，实际难以准确估计。</div>
+  </div>
+
+  <div class="algo-card c-rr">
+    <h3>RR 时间片轮转 <span class="tag yes">抢占</span> <span class="tag yes">公平</span> <span class="badge">📊 时间 O(n)</span></h3>
+    <p>就绪队列中的<a class="related-link" href="10-进程状态转换.html">进程</a>轮流执行一个时间片 <code class="code-inline">quantum</code>，时间片到就强制切换并排到队尾。</p>
+    <ul>
+      <li>逻辑：<code class="code-inline">队列 FIFO</code>，<code class="code-inline">run = min(quantum, remaining)</code>，未完成则重新入队。</li>
+      <li>优点：响应快、绝对公平，适合交互式 / 分时系统，不会饥饿。</li>
+    </ul>
+    <div class="tip-box">💡 <b>时间片大小权衡：</b>太大 → 退化为 FCFS；太小 → 上下文切换开销剧增。通常取几十毫秒。</div>
+  </div>
+
+  <div class="algo-card c-priority">
+    <h3>优先级调度 <span class="tag no">非抢占</span> <span class="tag warn">可能饥饿</span> <span class="badge">📊 时间 O(n²)</span></h3>
+    <p>按优先级挑选就绪<a class="related-link" href="10-进程状态转换.html">进程</a>，本演示约定<b>数字越小优先级越高</b>。</p>
+    <ul>
+      <li>逻辑：<code class="code-inline">min(ready, key=priority)</code>。</li>
+      <li>优点：可分轻重缓急，关键任务优先得到 CPU。</li>
+    </ul>
+    <div class="tip-box warn">⚠️ <b>低优先级饥饿 / 优先级反转：</b>高优先级进程源源不断时，低优先级可能永远得不到运行。改进办法是<b>老化（Aging）</b>——等待越久优先级越高。</div>
+  </div>
+
+  <div class="tip-box good">✅ <b>小结：</b>追求最短平均等待 → SJF；追求公平响应 → RR；追求实现简单 → FCFS；追求区分轻重缓急 → 优先级调度。</div>
+</div>
+
+<script>
+/* ============================================================
+ * 处理机调度算法可视化  主脚本
+ * 实现 FCFS / SJF / RR / 优先级 四种调度算法
+ * ============================================================ */
+
+// ====== 进程渐变色板（深色背景适配，最多 8 种）======
+const PALETTE = [
+  {from: '#a78bfa', to: '#7c3aed'}, // P1 紫
+  {from: '#60a5fa', to: '#2563eb'}, // P2 蓝
+  {from: '#34d399', to: '#059669'}, // P3 绿
+  {from: '#fbbf24', to: '#d97706'}, // P4 橙
+  {from: '#f472b6', to: '#db2777'}, // P5 粉
+  {from: '#22d3ee', to: '#0891b2'}, // P6 青
+  {from: '#f87171', to: '#dc2626'}, // P7 红
+  {from: '#a3e635', to: '#65a30d'}  // P8 黄绿
+];
+const IDLE_COLOR = '#475569'; // CPU 空闲灰色
+
+// ====== 全局状态 ======
+let currentAlgo = 'fcfs';
+let scheduleResult = null;   // {events, stats, procs, totalTime}
+let stepIndex = 0;          // 当前已显示到第几个事件
+let playing = false;
+let playTimer = null;
+let playSpeed = 5;           // 1-10，越大越快
+
+// ====== 进程输入管理 ======
+const defaultProcs = [
+  {name: 'P1', arrival: 0, service: 5, priority: 2},
+  {name: 'P2', arrival: 1, service: 3, priority: 1},
+  {name: 'P3', arrival: 2, service: 8, priority: 4},
+  {name: 'P4', arrival: 3, service: 6, priority: 3},
+  {name: 'P5', arrival: 4, service: 4, priority: 2}
+];
+
+// 渲染进程输入表格
+function renderProcTable(procs) {
+  const tbody = document.getElementById('procTbody');
+  tbody.innerHTML = '';
+  procs.forEach((p, i) => {
+    const color = PALETTE[i % PALETTE.length];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="proc-color-swatch" style="background:linear-gradient(135deg,${color.from},${color.to})"></span></td>
+      <td><input type="text" value="${p.name}" data-field="name"></td>
+      <td><input type="number" value="${p.arrival}" data-field="arrival" min="0"></td>
+      <td><input type="number" value="${p.service}" data-field="service" min="1"></td>
+      <td><input type="number" value="${p.priority}" data-field="priority" min="0"></td>
+      <td><button onclick="delProc(${i})">删</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// 从表格读取进程数据
+function readProcs() {
+  const rows = document.querySelectorAll('#procTbody tr');
+  const procs = [];
+  rows.forEach((tr, i) => {
+    const inputs = tr.querySelectorAll('input');
+    const name = inputs[0].value.trim() || `P${i+1}`;
+    const arrival = parseInt(inputs[1].value) || 0;
+    const service = parseInt(inputs[2].value) || 1;
+    const priority = parseInt(inputs[3].value) || 0;
+    procs.push({id: i, name, arrival, service, priority});
+  });
+  return procs;
+}
+
+// 加载默认示例
+function loadDefault() {
+  renderProcTable(defaultProcs);
+  resetView();
+}
+// 添加空行
+function addProc() {
+  const procs = readProcs();
+  procs.push({name: `P${procs.length+1}`, arrival: 0, service: 1, priority: 0});
+  renderProcTable(procs);
+}
+// 删除某一行
+function delProc(i) {
+  const procs = readProcs();
+  procs.splice(i, 1);
+  renderProcTable(procs);
+}
+// 清空
+function clearProcs() {
+  renderProcTable([]);
+  resetView();
+}
+
+// ====== 算法选择 ======
+function selectAlgo(algo) {
+  currentAlgo = algo;
+  document.querySelectorAll('.algo-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.algo === algo);
+  });
+  // RR 显示时间片控制
+  document.getElementById('quantumCtrl').style.display = (algo === 'rr') ? 'flex' : 'none';
+  resetView();
+  renderCode();
+}
+function onQuantumChange() {
+  let q = parseInt(document.getElementById('quantumInput').value);
+  q = Math.max(1, Math.min(5, q || 1));
+  document.getElementById('quantumInput').value = q;
+  document.getElementById('quantumRange').value = q;
+  resetView();
+}
+function onQuantumRange() {
+  const q = document.getElementById('quantumRange').value;
+  document.getElementById('quantumInput').value = q;
+  resetView();
+}
+function onSpeedChange() {
+  playSpeed = parseInt(document.getElementById('speedRange').value);
+  document.getElementById('speedVal').textContent = playSpeed;
+  // 如果正在播放，重启定时器以应用新速度
+  if (playing) {
+    clearInterval(playTimer);
+    playTimer = setInterval(stepForward, intervalMs());
+  }
+}
+// 速度 1-10 → 间隔 1500ms-150ms
+function intervalMs() {
+  return 1600 - playSpeed * 140;
+}
+
+/* ============================================================
+ * 调度算法实现
+ * 通用返回格式：{events:[{time, pid, duration}], stats:{pid:{...}}}
+ * events 中的 pid 为 null 表示 CPU 空闲
+ * ============================================================ */
+
+// FCFS：按到达时间排序依次执行
+function scheduleFCFS(procs) {
+  const sorted = [...procs].sort((a, b) => a.arrival - b.arrival || a.id - b.id);
+  let time = 0;
+  const events = [];
+  const stats = {};
+  for (const p of sorted) {
+    if (time < p.arrival) {
+      events.push({time, pid: null, duration: p.arrival - time});
+      time = p.arrival;
+    }
+    const start = time;
+    time += p.service;
+    events.push({time: start, pid: p.id, duration: p.service});
+    stats[p.id] = makeStats(p, start, time);
+  }
+  return {events, stats};
+}
+
+// SJF 非抢占：CPU 空闲时从就绪队列选服务时间最短的
+function scheduleSJF(procs) {
+  const remaining = [...procs];
+  let time = 0;
+  const events = [];
+  const stats = {};
+  while (remaining.length) {
+    const ready = remaining.filter(p => p.arrival <= time);
+    if (ready.length === 0) {
+      // 没有就绪，跳到下一个最早到达
+      const next = remaining.reduce((a, b) => a.arrival < b.arrival ? a : b);
+      events.push({time, pid: null, duration: next.arrival - time});
+      time = next.arrival;
+      continue;
+    }
+    // 服务时间短的优先，相同则按到达时间
+    ready.sort((a, b) => a.service - b.service || a.arrival - b.arrival);
+    const p = ready[0];
+    remaining.splice(remaining.indexOf(p), 1);
+    const start = time;
+    time += p.service;
+    events.push({time: start, pid: p.id, duration: p.service});
+    stats[p.id] = makeStats(p, start, time);
+  }
+  return {events, stats};
+}
+
+// RR 时间片轮转：每个进程执行 quantum 后切换
+function scheduleRR(procs, quantum) {
+  const remaining = procs.map(p => ({...p, rem: p.service})).sort((a, b) => a.arrival - b.arrival || a.id - b.id);
+  let time = 0;
+  const events = [];
+  const stats = {};
+  const queue = [];
+  let idx = 0;
+  let safety = 10000; // 防御死循环
+  while ((remaining.length && idx < remaining.length) || queue.length) {
+    if (queue.length === 0) {
+      const next = remaining[idx];
+      if (time < next.arrival) {
+        events.push({time, pid: null, duration: next.arrival - time});
+        time = next.arrival;
+      }
+    }
+    // 入队所有已到达进程
+    while (idx < remaining.length && remaining[idx].arrival <= time) {
+      queue.push(remaining[idx]);
+      idx++;
+    }
+    if (queue.length === 0) {
+      // 可能没有就绪，继续循环
+      if (--safety <= 0) break;
+      continue;
+    }
+    const p = queue.shift();
+    const run = Math.min(quantum, p.rem);
+    const start = time;
+    events.push({time: start, pid: p.id, duration: run});
+    time += run;
+    p.rem -= run;
+    // 执行期间新到达的进程先入队
+    while (idx < remaining.length && remaining[idx].arrival <= time) {
+      queue.push(remaining[idx]);
+      idx++;
+    }
+    if (p.rem > 0) {
+      queue.push(p);
+    } else {
+      stats[p.id] = makeStats(p, start - (p.service - run), time);
+      // 注意：上面 start 是最后一次开始；但 RR 应记录第一次开始
+      // 这里简化：用第一次开始时间
+    }
+    if (--safety <= 0) break;
+  }
+  // 修正：RR 用第一次开始时间。重新计算 stats
+  const firstStart = {};
+  for (const ev of events) {
+    if (ev.pid !== null && firstStart[ev.pid] === undefined) {
+      firstStart[ev.pid] = ev.time;
+    }
+  }
+  const stats2 = {};
+  for (const p of procs) {
+    if (firstStart[p.id] !== undefined) {
+      const finish = firstStart[p.id] + 0; // 临时
+      // 实际 finish = 最后一次执行结束时间
+      let realFinish = 0;
+      let cursor = 0;
+      for (const ev of events) {
+        if (ev.pid === p.id) {
+          realFinish = ev.time + ev.duration;
+        }
+      }
+      const turnaround = realFinish - p.arrival;
+      stats2[p.id] = {
+        start: firstStart[p.id],
+        finish: realFinish,
+        turnaround,
+        waiting: turnaround - p.service,
+        weighted: p.service > 0 ? (turnaround / p.service) : 0
+      };
+    }
+  }
+  return {events, stats: stats2};
+}
+
+// 优先级调度 非抢占：数字小优先
+function schedulePriority(procs) {
+  const remaining = [...procs];
+  let time = 0;
+  const events = [];
+  const stats = {};
+  while (remaining.length) {
+    const ready = remaining.filter(p => p.arrival <= time);
+    if (ready.length === 0) {
+      const next = remaining.reduce((a, b) => a.arrival < b.arrival ? a : b);
+      events.push({time, pid: null, duration: next.arrival - time});
+      time = next.arrival;
+      continue;
+    }
+    ready.sort((a, b) => a.priority - b.priority || a.arrival - b.arrival);
+    const p = ready[0];
+    remaining.splice(remaining.indexOf(p), 1);
+    const start = time;
+    time += p.service;
+    events.push({time: start, pid: p.id, duration: p.service});
+    stats[p.id] = makeStats(p, start, time);
+  }
+  return {events, stats};
+}
+
+// 辅助：构造单进程统计
+function makeStats(p, start, finish) {
+  const turnaround = finish - p.arrival;
+  return {
+    start,
+    finish,
+    turnaround,
+    waiting: turnaround - p.service,
+    weighted: p.service > 0 ? (turnaround / p.service) : 0
+  };
+}
+
+// ====== 调度入口 ======
+function runSchedule() {
+  const procs = readProcs();
+  if (procs.length === 0) {
+    alert('请先添加进程！');
+    return;
+  }
+  // 校验：服务时间必须 > 0
+  for (const p of procs) {
+    if (p.service <= 0) {
+      alert(`${p.name} 的服务时间必须大于 0`);
+      return;
+    }
+  }
+  let result;
+  if (currentAlgo === 'fcfs') {
+    result = scheduleFCFS(procs);
+  } else if (currentAlgo === 'sjf') {
+    result = scheduleSJF(procs);
+  } else if (currentAlgo === 'rr') {
+    const q = parseInt(document.getElementById('quantumInput').value) || 2;
+    result = scheduleRR(procs, q);
+  } else {
+    result = schedulePriority(procs);
+  }
+  scheduleResult = {
+    events: result.events,
+    stats: result.stats,
+    procs: procs,
+    totalTime: result.events.length ? result.events[result.events.length-1].time + result.events[result.events.length-1].duration : 0
+  };
+  stepIndex = 0;
+  drawGantt();
+  drawStats();
+  document.getElementById('ganttHint').textContent = `调度完成，共 ${result.events.length} 个事件块，总时长 ${scheduleResult.totalTime}。可单步前进或自动播放。`;
+}
+
+// ====== 甘特图绘制 ======
+function drawGantt() {
+  const svg = document.getElementById('ganttSvg');
+  svg.innerHTML = '';
+  if (!scheduleResult) return;
+
+  const events = scheduleResult.events;
+  const totalTime = scheduleResult.totalTime;
+  const procs = scheduleResult.procs;
+
+  // 计算宽度：每个时间单位 px
+  const containerWidth = Math.max(svg.parentElement.clientWidth - 20, 400);
+  const pxPerUnit = Math.max(20, Math.min(60, containerWidth / Math.max(totalTime, 1)));
+  const barHeight = 38;
+  const labelHeight = 22;
+  const leftPad = 10;
+  const totalWidth = leftPad * 2 + totalTime * pxPerUnit;
+  svg.setAttribute('width', totalWidth);
+  svg.setAttribute('height', barHeight + labelHeight + 10);
+
+  // 渐变定义
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  procs.forEach((p, i) => {
+    const color = PALETTE[i % PALETTE.length];
+    const grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+    grad.setAttribute('id', `grad${p.id}`);
+    grad.setAttribute('x1', '0%'); grad.setAttribute('y1', '0%');
+    grad.setAttribute('x2', '0%'); grad.setAttribute('y2', '100%');
+    const s1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    s1.setAttribute('offset', '0%'); s1.setAttribute('stop-color', color.from);
+    const s2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    s2.setAttribute('offset', '100%'); s2.setAttribute('stop-color', color.to);
+    grad.appendChild(s1); grad.appendChild(s2);
+    defs.appendChild(grad);
+  });
+  svg.appendChild(defs);
+
+  // 绘制时间刻度（每整数时间）
+  for (let t = 0; t <= totalTime; t++) {
+    const x = leftPad + t * pxPerUnit;
+    const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    tick.setAttribute('x1', x); tick.setAttribute('y1', barHeight);
+    tick.setAttribute('x2', x); tick.setAttribute('y2', barHeight + 5);
+    tick.setAttribute('stroke', '#475569');
+    tick.setAttribute('stroke-width', '1');
+    svg.appendChild(tick);
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    txt.setAttribute('x', x); txt.setAttribute('y', barHeight + 16);
+    txt.setAttribute('fill', '#94a3b8');
+    txt.setAttribute('font-size', '10');
+    txt.setAttribute('text-anchor', 'middle');
+    txt.textContent = t;
+    svg.appendChild(txt);
+  }
+
+  // 绘制事件块
+  events.forEach((ev, i) => {
+    const x = leftPad + ev.time * pxPerUnit;
+    const w = ev.duration * pxPerUnit;
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', 2);
+    rect.setAttribute('width', Math.max(w - 1, 1));
+    rect.setAttribute('height', barHeight - 4);
+    rect.setAttribute('rx', '4');
+    rect.classList.add('gantt-bar');
+    if (i >= stepIndex) rect.classList.add('hidden');
+    if (ev.pid === null) {
+      rect.setAttribute('fill', IDLE_COLOR);
+      rect.setAttribute('opacity', '0.4');
+    } else {
+      const p = procs.find(pp => pp.id === ev.pid);
+      const idx = procs.indexOf(p);
+      rect.setAttribute('fill', `url(#grad${ev.pid})`);
+    }
+    rect.setAttribute('stroke', '#1e293b');
+    rect.setAttribute('stroke-width', '1');
+    svg.appendChild(rect);
+
+    // 进程名标签（仅当块够宽）
+    if (w >= 18 && ev.pid !== null) {
+      const p = procs.find(pp => pp.id === ev.pid);
+      const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      txt.setAttribute('x', x + w / 2);
+      txt.setAttribute('y', barHeight / 2 + 4);
+      txt.setAttribute('fill', '#fff');
+      txt.setAttribute('font-size', '12');
+      txt.setAttribute('font-weight', 'bold');
+      txt.setAttribute('text-anchor', 'middle');
+      txt.textContent = p.name;
+      svg.appendChild(txt);
+    } else if (w >= 18 && ev.pid === null) {
+      const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      txt.setAttribute('x', x + w / 2);
+      txt.setAttribute('y', barHeight / 2 + 4);
+      txt.setAttribute('fill', '#cbd5e1');
+      txt.setAttribute('font-size', '11');
+      txt.setAttribute('text-anchor', 'middle');
+      txt.textContent = '空闲';
+      svg.appendChild(txt);
+    }
+  });
+
+  // 图例
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '';
+  procs.forEach((p, i) => {
+    const color = PALETTE[i % PALETTE.length];
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<span class="proc-color-swatch" style="background:linear-gradient(135deg,${color.from},${color.to})"></span>${p.name}`;
+    legend.appendChild(item);
+  });
+  const idle = document.createElement('div');
+  idle.className = 'legend-item';
+  idle.innerHTML = `<span class="proc-color-swatch" style="background:${IDLE_COLOR};opacity:0.6"></span>CPU 空闲`;
+  legend.appendChild(idle);
+}
+
+// ====== 统计表绘制 ======
+function drawStats() {
+  const tbody = document.getElementById('statsTbody');
+  tbody.innerHTML = '';
+  if (!scheduleResult) return;
+  const procs = scheduleResult.procs;
+  const stats = scheduleResult.stats;
+  let sumTurn = 0, sumWait = 0, sumWeight = 0;
+  let n = 0;
+  procs.forEach((p, i) => {
+    const s = stats[p.id];
+    if (!s) return;
+    n++;
+    sumTurn += s.turnaround;
+    sumWait += s.waiting;
+    sumWeight += s.weighted;
+    const tr = document.createElement('tr');
+    const color = PALETTE[i % PALETTE.length];
+    tr.innerHTML = `
+      <td><span class="proc-color-swatch" style="background:linear-gradient(135deg,${color.from},${color.to})"></span>${p.name}</td>
+      <td>${p.arrival}</td>
+      <td>${p.service}</td>
+      <td class="num">${s.start}</td>
+      <td class="num">${s.finish}</td>
+      <td class="num">${s.turnaround}</td>
+      <td class="num">${s.waiting}</td>
+      <td class="num">${s.weighted.toFixed(2)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  if (n > 0) {
+    const tr = document.createElement('tr');
+    tr.className = 'summary';
+    tr.innerHTML = `
+      <td colspan="5">平均（${n} 个进程）</td>
+      <td class="num">${(sumTurn / n).toFixed(2)}</td>
+      <td class="num">${(sumWait / n).toFixed(2)}</td>
+      <td class="num">${(sumWeight / n).toFixed(2)}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// ====== 单步前进 ======
+function stepForward() {
+  if (!scheduleResult) {
+    runSchedule();
+    if (!scheduleResult) return;
+  }
+  if (stepIndex < scheduleResult.events.length) {
+    stepIndex++;
+    drawGantt();
+    // 单步时高亮当前完成的统计行
+    if (stepIndex >= scheduleResult.events.length) {
+      stopPlay();
+      document.getElementById('ganttHint').textContent = `调度完成，共 ${scheduleResult.events.length} 个事件块，总时长 ${scheduleResult.totalTime}。`;
+    }
+  } else {
+    stopPlay();
+  }
+}
+
+// ====== 自动播放 ======
+function autoPlay() {
+  if (playing) {
+    stopPlay();
+    return;
+  }
+  if (!scheduleResult) {
+    runSchedule();
+    if (!scheduleResult) return;
+  }
+  if (stepIndex >= scheduleResult.events.length) {
+    stepIndex = 0;
+    drawGantt();
+  }
+  playing = true;
+  document.getElementById('playBtn').textContent = '⏸ 暂停';
+  playTimer = setInterval(stepForward, intervalMs());
+}
+function stopPlay() {
+  playing = false;
+  document.getElementById('playBtn').textContent = '⏯ 自动播放';
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+}
+
+// ====== 重置视图 ======
+function resetView() {
+  stopPlay();
+  scheduleResult = null;
+  stepIndex = 0;
+  document.getElementById('ganttSvg').innerHTML = '';
+  document.getElementById('legend').innerHTML = '';
+  document.getElementById('statsTbody').innerHTML = '';
+  const algoName = {fcfs:'FCFS', sjf:'SJF', rr:'RR', priority:'优先级'}[currentAlgo];
+  document.getElementById('ganttHint').textContent = `已切换到 ${algoName} 算法，点击"开始调度"重新演示`;
+}
+
+// ====== 初始化 ======
+window.addEventListener('load', () => {
+  renderProcTable(defaultProcs);
+  onSpeedChange();
+  renderCode();
+});
+// 窗口尺寸变化时重绘甘特图
+window.addEventListener('resize', () => {
+  if (scheduleResult) drawGantt();
+});
+
+/* ============================================================
+ * 多语言代码面板
+ * ============================================================ */
+let curLang = 'cpp';
+const ALGO_CODE = {
+  fcfs: {
+c: `// FCFS 先来先服务：按到达时间排序，依次执行
+#include <stdio.h>
+typedef struct { char name; int arrival; int service; } Proc;
+int main() {
+    Proc p[] = { {'P1',0,5}, {'P2',1,3}, {'P3',2,8} };
+    int n = 3, time = 0;
+    // 按到达时间 arrival 升序排序（此处已有序）
+    for (int i = 0; i < n; i++) {
+        if (time < p[i].arrival) time = p[i].arrival; // CPU 空闲
+        int start = time;
+        time += p[i].service;
+        int turn = time - p[i].arrival;          // 周转时间
+        int wait = turn - p[i].service;         // 等待时间
+        printf("%c: start=%d finish=%d turn=%d wait=%d\\n",
+               p[i].name, start, time, turn, wait);
+    }
+    return 0;
+}`,
+cpp: `// FCFS 先来先服务：按到达时间排序，依次执行
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+struct Proc { string name; int arrival, service; };
+int main() {
+    vector<Proc> p = {{"P1",0,5},{"P2",1,3},{"P3",2,8}};
+    sort(p.begin(), p.end(),
+         [](const Proc&a, const Proc&b){ return a.arrival < b.arrival; });
+    int time = 0;
+    for (auto& x : p) {
+        if (time < x.arrival) time = x.arrival;   // CPU 空闲
+        int start = time;
+        time += x.service;
+        int turn = time - x.arrival;              // 周转时间
+        int wait = turn - x.service;              // 等待时间
+        cout << x.name << " start=" << start
+             << " finish=" << time
+             << " turn=" << turn << " wait=" << wait << "\\n";
+    }
+    return 0;
+}`,
+java: `// FCFS 先来先服务：按到达时间排序，依次执行
+import java.util.*;
+class Proc {
+    String name; int arrival, service;
+    Proc(String n, int a, int s){ name=n; arrival=a; service=s; }
+}
+public class FCFS {
+    public static void main(String[] args) {
+        List<Proc> list = Arrays.asList(
+            new Proc("P1",0,5), new Proc("P2",1,3), new Proc("P3",2,8));
+        list.sort((a,b) -> Integer.compare(a.arrival, b.arrival));
+        int time = 0;
+        for (Proc p : list) {
+            if (time < p.arrival) time = p.arrival;  // CPU 空闲
+            int start = time;
+            time += p.service;
+            int turn = time - p.arrival;            // 周转时间
+            int wait = turn - p.service;             // 等待时间
+            System.out.printf("%s start=%d finish=%d turn=%d wait=%d%n",
+                              p.name, start, time, turn, wait);
+        }
+    }
+}`,
+py: `# FCFS 先来先服务：按到达时间排序，依次执行
+procs = [('P1',0,5), ('P2',1,3), ('P3',2,8)]
+procs.sort(key=lambda x: x[1])        # 按到达时间 arrival 升序
+time = 0
+for name, arrival, service in procs:
+    if time < arrival:
+        time = arrival                # CPU 空闲，跳到到达时刻
+    start = time
+    time += service
+    turnaround = time - arrival       # 周转时间
+    waiting = turnaround - service    # 等待时间
+    print(f"{name}: start={start} finish={time} "
+          f"turn={turnaround} wait={waiting}")`
+  },
+  sjf: {
+c: `// SJF 短作业优先（非抢占）：就绪进程中选 service 最短
+typedef struct { char name; int arrival; int service; int done; } Proc;
+void sjf(Proc p[], int n) {
+    int time = 0, finished = 0;
+    while (finished < n) {
+        int sel = -1;
+        // 在已到达(arrival<=time)且未完成者里选 service 最短
+        for (int i = 0; i < n; i++) {
+            if (!p[i].done && p[i].arrival <= time &&
+                (sel < 0 || p[i].service < p[sel].service)) sel = i;
+        }
+        if (sel < 0) { time++; continue; }  // 无就绪，时间前进
+        int start = time;
+        time += p[sel].service;
+        p[sel].done = 1;
+        finished++;
+        printf("%c: start=%d finish=%d\\n", p[sel].name, start, time);
+    }
+}`,
+cpp: `// SJF 短作业优先（非抢占）
+#include <vector>
+struct Proc { string name; int arrival, service; bool done = false; };
+void sjf(vector<Proc>& p) {
+    int time = 0, finished = 0, n = p.size();
+    while (finished < n) {
+        int sel = -1;
+        for (int i = 0; i < n; i++) {
+            if (!p[i].done && p[i].arrival <= time &&
+                (sel < 0 || p[i].service < p[sel].service)) sel = i;
+        }
+        if (sel < 0) { time++; continue; }  // 无就绪进程
+        int start = time;
+        time += p[sel].service;
+        p[sel].done = true;
+        finished++;
+        cout << p[sel].name << " start=" << start
+             << " finish=" << time << "\\n";
+    }
+}`,
+java: `// SJF 短作业优先（非抢占）
+import java.util.*;
+class Proc {
+    String name; int arrival, service; boolean done;
+    Proc(String n,int a,int s){ name=n; arrival=a; service=s; }
+}
+static void sjf(List<Proc> list) {
+    int time = 0, finished = 0, n = list.size();
+    while (finished < n) {
+        int sel = -1;
+        for (int i = 0; i < n; i++) {
+            Proc p = list.get(i);
+            if (!p.done && p.arrival <= time &&
+                (sel < 0 || p.service < list.get(sel).service)) sel = i;
+        }
+        if (sel < 0) { time++; continue; }   // 无就绪进程
+        Proc p = list.get(sel);
+        int start = time;
+        time += p.service;
+        p.done = true;
+        finished++;
+        System.out.printf("%s start=%d finish=%d%n", p.name, start, time);
+    }
+}`,
+py: `# SJF 短作业优先（非抢占）
+procs = [{'name':'P1','arr':0,'svc':5},
+         {'name':'P2','arr':1,'svc':3},
+         {'name':'P3','arr':2,'svc':8}]
+time = 0
+remaining = procs[:]
+while remaining:
+    ready = [p for p in remaining if p['arr'] <= time]
+    if not ready:
+        time += 1                      # CPU 空闲
+        continue
+    p = min(ready, key=lambda x: x['svc'])  # 服务时间最短
+    start = time
+    time += p['svc']
+    remaining.remove(p)
+    print(f"{p['name']}: start={start} finish={time}")`
+  },
+  rr: {
+c: `// RR 时间片轮转：就绪队列 + 时间片 quantum
+typedef struct { char name; int arrival; int rem; } Proc;
+void rr(Proc q[], int n, int quantum) {
+    int time = 0, head = 0, tail = n;   // 数组模拟队列
+    while (head < tail) {
+        Proc p = q[head++];             // 队首出队
+        if (time < p.arrival) time = p.arrival;
+        int run = p.rem < quantum ? p.rem : quantum;
+        time += run;
+        p.rem -= run;
+        if (p.rem > 0) q[tail++] = p;   // 时间片到，未完成重新入队尾
+        else printf("%c finish=%d\\n", p.name, time);
+    }
+}`,
+cpp: `// RR 时间片轮转：用 std::queue
+#include <queue>
+struct Proc { string name; int arrival, rem; };
+void rr(queue<Proc>& q, int quantum) {
+    int time = 0;
+    while (!q.empty()) {
+        Proc p = q.front(); q.pop();
+        if (time < p.arrival) time = p.arrival;
+        int run = min(quantum, p.rem);
+        time += run;
+        p.rem -= run;
+        if (p.rem > 0) q.push(p);       // 时间片到，重新排到队尾
+        else cout << p.name << " finish=" << time << "\\n";
+    }
+}`,
+java: `// RR 时间片轮转：用 LinkedList 作队列
+import java.util.*;
+class Proc {
+    String name; int arrival, rem;
+    Proc(String n,int a,int s){ name=n; arrival=a; rem=s; }
+}
+static void rr(Queue<Proc> q, int quantum) {
+    int time = 0;
+    while (!q.isEmpty()) {
+        Proc p = q.poll();              // 队首出队
+        if (time < p.arrival) time = p.arrival;
+        int run = Math.min(quantum, p.rem);
+        time += run;
+        p.rem -= run;
+        if (p.rem > 0) q.offer(p);      // 时间片到，重新入队尾
+        else System.out.printf("%s finish=%d%n", p.name, time);
+    }
+}`,
+py: `# RR 时间片轮转：用 collections.deque
+from collections import deque
+procs = deque([('P1',0,5), ('P2',1,3), ('P3',2,8)])
+quantum = 2
+time = 0
+rem = {name: svc for name, arr, svc in procs}
+while procs:
+    name, arrival, svc = procs.popleft()   # 队首出队
+    if time < arrival:
+        time = arrival
+    run = min(quantum, rem[name])
+    time += run
+    rem[name] -= run
+    if rem[name] > 0:
+        procs.append((name, arrival, svc))  # 时间片到，重新入队尾
+    else:
+        print(f"{name}: finish={time}")`
+  },
+  priority: {
+c: `// 优先级调度（非抢占）：数字越小优先级越高
+typedef struct { char name; int arrival, service, prio, done; } Proc;
+void prio_sched(Proc p[], int n) {
+    int time = 0, finished = 0;
+    while (finished < n) {
+        int sel = -1;
+        for (int i = 0; i < n; i++) {
+            if (!p[i].done && p[i].arrival <= time &&
+                (sel < 0 || p[i].prio < p[sel].prio)) sel = i;
+        }
+        if (sel < 0) { time++; continue; }
+        int start = time;
+        time += p[sel].service;
+        p[sel].done = 1;
+        finished++;
+        printf("%c: start=%d finish=%d prio=%d\\n",
+               p[sel].name, start, time, p[sel].prio);
+    }
+}`,
+cpp: `// 优先级调度（非抢占）：prio 数字越小优先级越高
+#include <vector>
+struct Proc { string name; int arrival, service, prio; bool done=false; };
+void prio_sched(vector<Proc>& p) {
+    int time = 0, finished = 0, n = p.size();
+    while (finished < n) {
+        int sel = -1;
+        for (int i = 0; i < n; i++) {
+            if (!p[i].done && p[i].arrival <= time &&
+                (sel < 0 || p[i].prio < p[sel].prio)) sel = i;
+        }
+        if (sel < 0) { time++; continue; }
+        int start = time;
+        time += p[sel].service;
+        p[sel].done = true;
+        finished++;
+        cout << p[sel].name << " start=" << start
+             << " finish=" << time << "\\n";
+    }
+}`,
+java: `// 优先级调度（非抢占）：prio 数字越小优先级越高
+import java.util.*;
+class Proc {
+    String name; int arrival, service, prio; boolean done;
+    Proc(String n,int a,int s,int pr){ name=n; arrival=a; service=s; prio=pr; }
+}
+static void prioSched(List<Proc> list) {
+    int time = 0, finished = 0, n = list.size();
+    while (finished < n) {
+        int sel = -1;
+        for (int i = 0; i < n; i++) {
+            Proc p = list.get(i);
+            if (!p.done && p.arrival <= time &&
+                (sel < 0 || p.prio < list.get(sel).prio)) sel = i;
+        }
+        if (sel < 0) { time++; continue; }
+        Proc p = list.get(sel);
+        int start = time;
+        time += p.service;
+        p.done = true;
+        finished++;
+        System.out.printf("%s start=%d finish=%d%n", p.name, start, time);
+    }
+}`,
+py: `# 优先级调度（非抢占）：prio 数字越小优先级越高
+procs = [{'name':'P1','arr':0,'svc':5,'prio':2},
+         {'name':'P2','arr':1,'svc':3,'prio':1},
+         {'name':'P3','arr':2,'svc':8,'prio':4}]
+time = 0
+remaining = procs[:]
+while remaining:
+    ready = [p for p in remaining if p['arr'] <= time]
+    if not ready:
+        time += 1
+        continue
+    p = min(ready, key=lambda x: x['prio'])  # 优先级数字小者先
+    start = time
+    time += p['svc']
+    remaining.remove(p)
+    print(f"{p['name']}: start={start} finish={time}")`
+  }
+};
+
+function highlightCode(src) {
+    // 转义 HTML
+    src = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // 注释：块注释 /* */ 与行注释 // 或 #
+    src = src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*/g, function(m){
+        return '<span class="tok-com">' + m + '</span>';
+    });
+    // 字符串
+    src = src.replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="tok-str">$1</span>');
+    // 关键字
+    var kw = ['int','char','void','return','if','else','for','while','do','break',
+        'continue','include','define','struct','typedef','class','public','private',
+        'static','new','delete','this','true','false','null','using','namespace',
+        'template','vector','queue','string','import','package','extends',
+        'float','double','boolean','final','protected','def','elif','from','as',
+        'in','not','and','or','None','lambda','yield','printf','cout','cin'];
+    var re = new RegExp('\\b(' + kw.join('|') + ')\\b', 'g');
+    src = src.replace(re, '<span class="tok-kw">$1</span>');
+    // 数字
+    src = src.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+    return src;
+}
+
+function renderCode() {
+    var code = ALGO_CODE[currentAlgo][curLang];
+    document.getElementById('codePanel').innerHTML = highlightCode(code);
+}
+
+document.getElementById('langTabs').addEventListener('click', function(e){
+    var btn = e.target.closest('.lang-tab');
+    if (!btn) return;
+    curLang = btn.dataset.lang;
+    document.querySelectorAll('#langTabs .lang-tab').forEach(function(t){
+        t.classList.toggle('active', t === btn);
+    });
+    renderCode();
+});
+
+</script>
+<!-- ====== 相关演示导航 ====== -->
+<div class="panel rel-nav" style="margin-top:12px;">
+  <div class="panel-title">🔗 相关演示</div>
+  <div style="display:flex; gap:16px; flex-wrap:wrap; padding:8px 0;">
+    <a href="10-进程状态转换.html">进程状态转换</a>
+    <a href="09-PV操作与同步问题.html">PV操作与同步</a>
+    <a href="19-银行家算法.html">银行家算法（死锁避免）</a>
+  </div>
+</div>
+</body>
+</html>

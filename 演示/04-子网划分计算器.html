@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IP 子网划分与 CIDR 计算器</title>
+<style>
+  /* 全局样式：深色背景 */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+    color: #e8e8e8;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    color: #f0f0f0;
+    margin-bottom: 20px;
+    font-size: 1.8em;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* 输入面板 */
+  .input-panel {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .input-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+    margin-bottom: 14px;
+  }
+  .input-group {
+    flex: 1;
+    min-width: 200px;
+  }
+  label {
+    display: block;
+    margin-bottom: 6px;
+    color: #ffd700;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  input[type=text] {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+  }
+  input[type=text]:focus {
+    outline: none;
+    border-color: #4dabf7;
+    box-shadow: 0 0 0 2px rgba(77,171,247,0.2);
+  }
+  button {
+    background: #4dabf7;
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+    font-weight: bold;
+  }
+  button:hover { background: #3b8fd9; transform: translateY(-1px); }
+  button.calc { background: #51cf66; }
+  button.calc:hover { background: #43b04a; }
+
+  /* 预设按钮组 */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    align-items: center;
+  }
+  .presets .label-tag {
+    color: #aaa;
+    font-size: 12px;
+    margin-right: 4px;
+  }
+  .presets button {
+    background: rgba(255, 146, 43, 0.2);
+    color: #ff922b;
+    border: 1px solid rgba(255, 146, 43, 0.4);
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: normal;
+  }
+  .presets button:hover { background: rgba(255, 146, 43, 0.35); }
+
+  /* 结果展示 */
+  .result-panel {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .result-card {
+    background: rgba(0,0,0,0.25);
+    padding: 12px 14px;
+    border-radius: 8px;
+    border-left: 3px solid #4dabf7;
+  }
+  .result-card .title {
+    color: #ffd700;
+    font-size: 12px;
+    margin-bottom: 4px;
+    font-weight: bold;
+  }
+  .result-card .value {
+    color: #fff;
+    font-size: 15px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    word-break: break-all;
+  }
+  .result-card.green { border-left-color: #51cf66; }
+  .result-card.orange { border-left-color: #ff922b; }
+  .result-card.purple { border-left-color: #cc5de8; }
+
+  /* 二进制与运算可视化 */
+  .binary-section {
+    margin-top: 14px;
+    background: rgba(0,0,0,0.3);
+    padding: 14px;
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  .binary-section h3 {
+    color: #ffd700;
+    font-size: 13px;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+  table.binary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 12px;
+    min-width: 500px;
+  }
+  table.binary-table td, table.binary-table th {
+    padding: 5px 4px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  table.binary-table .row-label {
+    text-align: right;
+    color: #aaa;
+    width: 80px;
+    padding-right: 10px;
+    font-weight: bold;
+  }
+  table.binary-table .bit-1 {
+    color: #51cf66;
+    font-weight: bold;
+    background: rgba(81, 207, 102, 0.15);
+  }
+  table.binary-table .bit-0 {
+    color: #868e96;
+    background: rgba(134, 142, 150, 0.1);
+  }
+  table.binary-table .octet-sep {
+    border-left: 2px solid rgba(255,215,0,0.4);
+  }
+  table.binary-table .dot-sep {
+    color: #ffd700;
+    width: 12px;
+  }
+
+  /* CIDR 聚合 */
+  .cidr-panel {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .cidr-panel h2 {
+    color: #ffd700;
+    margin-bottom: 10px;
+    font-size: 1.1em;
+  }
+  textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    resize: vertical;
+    min-height: 80px;
+  }
+  textarea:focus {
+    outline: none;
+    border-color: #cc5de8;
+    box-shadow: 0 0 0 2px rgba(204,93,232,0.2);
+  }
+  .cidr-result {
+    margin-top: 12px;
+    background: rgba(0,0,0,0.3);
+    padding: 12px 14px;
+    border-radius: 8px;
+    border-left: 3px solid #cc5de8;
+    min-height: 50px;
+  }
+  .cidr-result .title {
+    color: #ffd700;
+    font-size: 12px;
+    margin-bottom: 4px;
+    font-weight: bold;
+  }
+  .cidr-result .value {
+    color: #fff;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 15px;
+  }
+
+  /* 错误提示 */
+  .error-msg {
+    color: #ff6b6b;
+    background: rgba(255, 107, 107, 0.1);
+    padding: 10px 14px;
+    border-radius: 6px;
+    border-left: 3px solid #ff6b6b;
+    font-size: 13px;
+    margin-top: 10px;
+    display: none;
+  }
+  .error-msg.show { display: block; }
+
+  /* 移动端适配 */
+  @media (max-width: 768px) {
+    body { padding: 10px; }
+    h1 { font-size: 1.4em; }
+    .input-panel, .result-panel, .cidr-panel { padding: 14px; }
+    table.binary-table { font-size: 10px; }
+    table.binary-table .row-label { width: 60px; padding-right: 6px; }
+  }
+</style>
+</head>
+<body>
+  <h1>IP 子网划分与 CIDR 计算器</h1>
+  <div class="container">
+
+    <!-- ========== 输入面板 ========== -->
+    <div class="input-panel">
+      <div class="input-row">
+        <div class="input-group">
+          <label for="ip-input">IP 地址</label>
+          <input type="text" id="ip-input" value="192.168.1.100" placeholder="如 192.168.1.100" />
+        </div>
+        <div class="input-group">
+          <label for="mask-input">子网掩码 / CIDR 前缀</label>
+          <input type="text" id="mask-input" value="/24" placeholder="如 /24 或 255.255.255.0" />
+        </div>
+        <button class="calc" id="calc-btn">计算</button>
+      </div>
+
+      <div class="presets">
+        <span class="label-tag">示例预设：</span>
+        <button data-ip="192.168.1.100" data-mask="/24">/24 (标准 C 类)</button>
+        <button data-ip="192.168.1.100" data-mask="/25">/25 (2 子网)</button>
+        <button data-ip="192.168.1.100" data-mask="/26">/26 (4 子网)</button>
+        <button data-ip="192.168.1.100" data-mask="/27">/27 (8 子网)</button>
+        <button data-ip="10.0.5.20" data-mask="/8">/8 (A 类)</button>
+        <button data-ip="172.16.5.10" data-mask="/16">/16 (B 类)</button>
+        <button data-ip="192.168.1.1" data-mask="/30">/30 (点对点链路)</button>
+        <button data-ip="192.168.1.1" data-mask="/31">/31 (RFC 3021)</button>
+      </div>
+
+      <div class="error-msg" id="error-msg"></div>
+    </div>
+
+    <!-- ========== 结果展示 ========== -->
+    <div class="result-panel">
+      <h2 style="color:#ffd700;margin-bottom:14px;font-size:1.1em;text-align:center;">子网计算结果</h2>
+      <div class="result-grid">
+        <div class="result-card">
+          <div class="title">网络地址</div>
+          <div class="value" id="net-addr">—</div>
+        </div>
+        <div class="result-card orange">
+          <div class="title">广播地址</div>
+          <div class="value" id="bcast-addr">—</div>
+        </div>
+        <div class="result-card green">
+          <div class="title">可用主机 IP 范围</div>
+          <div class="value" id="host-range">—</div>
+        </div>
+        <div class="result-card green">
+          <div class="title">可用主机数</div>
+          <div class="value" id="host-count">—</div>
+        </div>
+        <div class="result-card purple">
+          <div class="title">IP 地址类别</div>
+          <div class="value" id="ip-class">—</div>
+        </div>
+        <div class="result-card purple">
+          <div class="title">是否私有地址</div>
+          <div class="value" id="is-private">—</div>
+        </div>
+        <div class="result-card">
+          <div class="title">CIDR 表示</div>
+          <div class="value" id="cidr-notation">—</div>
+        </div>
+        <div class="result-card orange">
+          <div class="title">掩码（点分十进制）</div>
+          <div class="value" id="mask-decimal">—</div>
+        </div>
+      </div>
+
+      <!-- 二进制与运算可视化 -->
+      <div class="binary-section">
+        <h3>逐位「与」运算过程（IP &amp; 掩码 = 网络地址）</h3>
+        <table class="binary-table" id="binary-table"></table>
+      </div>
+    </div>
+
+    <!-- ========== CIDR 聚合面板 ========== -->
+    <div class="cidr-panel">
+      <h2>CIDR 聚合（构造超网 / Route Summarization）</h2>
+      <p style="color:#aaa;font-size:12px;margin-bottom:10px;">
+        输入多个 CIDR 前缀（每行一个），自动求最小公共超网，用于路由聚合。
+      </p>
+      <textarea id="cidr-input" placeholder="如：
+192.168.0.0/24
+192.168.1.0/24
+192.168.2.0/24
+192.168.3.0/24">192.168.0.0/24
+192.168.1.0/24
+192.168.2.0/24
+192.168.3.0/24</textarea>
+      <div style="margin-top:10px;">
+        <button class="calc" id="aggregate-btn">求最小超网</button>
+      </div>
+      <div class="cidr-result" id="cidr-result">
+        <div class="title">最小超网</div>
+        <div class="value">点击「求最小超网」按钮计算</div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+/* =================================================================
+ * IP 子网划分与 CIDR 计算器 逻辑脚本
+ * 纯原生 JS 实现，无外部依赖
+ * ================================================================= */
+
+/** 工具函数：显示错误信息 */
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+/** 隐藏错误信息 */
+function clearError() {
+  const el = document.getElementById('error-msg');
+  el.textContent = '';
+  el.classList.remove('show');
+}
+
+/**
+ * 将 IP 地址字符串转为 4 字节数组
+ * @param {string} str - IP 地址字符串
+ * @returns {number[]} 长度 4 的字节数组，失败返回 null
+ */
+function parseIP(str) {
+  if (!str) return null;
+  const parts = str.trim().split('.');
+  if (parts.length !== 4) return null;
+  const bytes = [];
+  for (const p of parts) {
+    const n = parseInt(p, 10);
+    if (isNaN(n) || n < 0 || n > 255 || String(n) !== p.trim()) return null;
+    bytes.push(n);
+  }
+  return bytes;
+}
+
+/**
+ * 将子网掩码输入解析为 CIDR 前缀长度
+ * 支持三种格式：/24、24、255.255.255.0
+ * @param {string} str
+ * @returns {number} CIDR 前缀长度（0-32），失败返回 null
+ */
+function parseMask(str) {
+  if (!str) return null;
+  str = str.trim();
+  // 形如 /24 或 24
+  if (/^\/?\d+$/.test(str)) {
+    const n = parseInt(str.replace('/', ''), 10);
+    if (n >= 0 && n <= 32) return n;
+    return null;
+  }
+  // 形如 255.255.255.0
+  const bytes = parseIP(str);
+  if (!bytes) return null;
+  // 验证掩码连续 1 后跟连续 0
+  let bits = 0;
+  let metZero = false;
+  for (const b of bytes) {
+    for (let i = 7; i >= 0; i--) {
+      const bit = (b >> i) & 1;
+      if (bit === 1) {
+        if (metZero) return null; // 1 不能出现在 0 之后
+        bits++;
+      } else {
+        metZero = true;
+      }
+    }
+  }
+  return bits;
+}
+
+/** 将字节数组转为二进制字符串，每位用空格分隔，每个字节之间加分隔 */
+function bytesToBinary(bytes) {
+  return bytes.map(b => b.toString(2).padStart(8, '0')).join(' ');
+}
+
+/** 将字节数组转为点分十进制字符串 */
+function bytesToDecimal(bytes) {
+  return bytes.join('.');
+}
+
+/**
+ * 根据 CIDR 前缀生成 4 字节掩码数组
+ * @param {number} prefix
+ * @returns {number[]}
+ */
+function prefixToMaskBytes(prefix) {
+  const mask = [0, 0, 0, 0];
+  for (let i = 0; i < 32; i++) {
+    if (i < prefix) {
+      mask[Math.floor(i / 8)] |= (1 << (7 - (i % 8)));
+    }
+  }
+  return mask;
+}
+
+/**
+ * 判断 IP 类别（A/B/C/D/E）
+ * @param {number[]} bytes
+ * @returns {string}
+ */
+function getIPClass(bytes) {
+  const first = bytes[0];
+  if (first >= 1 && first <= 126) return 'A 类';
+  if (first === 127) return '环回地址 (Loopback)';
+  if (first >= 128 && first <= 191) return 'B 类';
+  if (first >= 192 && first <= 223) return 'C 类';
+  if (first >= 224 && first <= 239) return 'D 类（组播）';
+  if (first >= 240 && first <= 255) return 'E 类（保留）';
+  return '未知';
+}
+
+/**
+ * 判断是否私有地址
+ * @param {number[]} bytes
+ * @returns {boolean}
+ */
+function isPrivate(bytes) {
+  const [a, b] = bytes;
+  // 10.0.0.0/8
+  if (a === 10) return true;
+  // 172.16.0.0/12
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  // 192.168.0.0/16
+  if (a === 192 && b === 168) return true;
+  return false;
+}
+
+/** 渲染二进制与运算表格 */
+function renderBinaryTable(ipBytes, maskBytes, netBytes) {
+  const table = document.getElementById('binary-table');
+
+  // 构建表头：8 位 × 4 字节，中间有分隔列
+  let head = '<tr><th class="row-label"></th>';
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) head += '<th class="dot-sep">.</th>';
+    for (let j = 0; j < 8; j++) {
+      head += `<th>${j}</th>`;
+    }
+  }
+  head += '<th class="row-label" style="text-align:left;padding-left:10px;">点分十进制</th>';
+  head += '</tr>';
+
+  // 构建数据行
+  function buildRow(label, bytes) {
+    let row = `<tr><td class="row-label">${label}</td>`;
+    for (let i = 0; i < 4; i++) {
+      if (i > 0) row += '<td class="dot-sep">.</td>';
+      const binStr = bytes[i].toString(2).padStart(8, '0');
+      for (let j = 0; j < 8; j++) {
+        const bit = binStr[j];
+        const cls = bit === '1' ? 'bit-1' : 'bit-0';
+        row += `<td class="${cls}">${bit}</td>`;
+      }
+    }
+    row += `<td class="row-label" style="text-align:left;padding-left:10px;color:#fff;">${bytesToDecimal(bytes)}</td>`;
+    row += '</tr>';
+    return row;
+  }
+
+  // 运算符行
+  let opRow = '<tr><td class="row-label" style="color:#ffd700;font-weight:bold;">&nbsp;</td>';
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) opRow += '<td class="dot-sep">&nbsp;</td>';
+    opRow += '<td colspan="8" style="text-align:center;color:#ff922b;font-weight:bold;">AND (与)</td>';
+  }
+  opRow += '<td>&nbsp;</td></tr>';
+
+  let equalsRow = '<tr><td class="row-label" style="color:#ffd700;font-weight:bold;">&nbsp;</td>';
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) equalsRow += '<td class="dot-sep">&nbsp;</td>';
+    equalsRow += '<td colspan="8" style="text-align:center;color:#51cf66;font-weight:bold;">=</td>';
+  }
+  equalsRow += '<td>&nbsp;</td></tr>';
+
+  table.innerHTML = head +
+    buildRow('IP 地址', ipBytes) +
+    opRow +
+    buildRow('子网掩码', maskBytes) +
+    equalsRow +
+    buildRow('网络地址', netBytes);
+}
+
+/** 主计算函数 */
+function calculate() {
+  clearError();
+  const ipStr = document.getElementById('ip-input').value;
+  const maskStr = document.getElementById('mask-input').value;
+
+  const ipBytes = parseIP(ipStr);
+  if (!ipBytes) {
+    showError('IP 地址格式错误，请输入合法的 IPv4 地址（如 192.168.1.100）。');
+    return;
+  }
+  const prefix = parseMask(maskStr);
+  if (prefix === null) {
+    showError('子网掩码格式错误，支持 /24、24 或 255.255.255.0 三种格式。');
+    return;
+  }
+
+  // 计算掩码字节数组
+  const maskBytes = prefixToMaskBytes(prefix);
+
+  // 计算网络地址：IP & MASK
+  const netBytes = ipBytes.map((b, i) => b & maskBytes[i]);
+
+  // 计算广播地址：网络地址 | 反掩码
+  const invMask = maskBytes.map(b => (~b) & 0xFF);
+  const bcastBytes = netBytes.map((b, i) => b | invMask[i]);
+
+  // 可用主机范围：网络地址 + 1 ~ 广播地址 - 1
+  // 特殊情况：/31（点对点）、/32（单机）
+  let hostRange, hostCount;
+  if (prefix === 32) {
+    hostRange = '无可用主机（仅本机）';
+    hostCount = '1（仅本机）';
+  } else if (prefix === 31) {
+    hostRange = `${bytesToDecimal(netBytes)} ~ ${bytesToDecimal(bcastBytes)}`;
+    hostCount = '2（RFC 3021 点对点）';
+  } else {
+    const firstHost = [...netBytes];
+    const lastHost = [...bcastBytes];
+    firstHost[3] += 1;
+    lastHost[3] -= 1;
+    hostRange = `${bytesToDecimal(firstHost)} ~ ${bytesToDecimal(lastHost)}`;
+    hostCount = String(Math.pow(2, 32 - prefix) - 2);
+  }
+
+  // 填充结果
+  document.getElementById('net-addr').textContent = bytesToDecimal(netBytes);
+  document.getElementById('bcast-addr').textContent = bytesToDecimal(bcastBytes);
+  document.getElementById('host-range').textContent = hostRange;
+  document.getElementById('host-count').textContent = `${hostCount} = 2^${32 - prefix} - 2`;
+  document.getElementById('ip-class').textContent = getIPClass(ipBytes);
+  document.getElementById('is-private').textContent = isPrivate(ipBytes) ? '是（私有地址）' : '否（公网地址）';
+  document.getElementById('cidr-notation').textContent = `${bytesToDecimal(netBytes)}/${prefix}`;
+  document.getElementById('mask-decimal').textContent = bytesToDecimal(maskBytes);
+
+  // 渲染二进制与运算表格
+  renderBinaryTable(ipBytes, maskBytes, netBytes);
+}
+
+/* =================================================================
+ * CIDR 聚合（构造超网）算法
+ * 思路：找出所有前缀中最短公共前缀，作为超网前缀长度
+ * ================================================================= */
+
+/**
+ * 将 CIDR 字符串转为 { ip: bytes[], prefix: number }
+ */
+function parseCIDR(str) {
+  str = str.trim();
+  if (!str) return null;
+  const idx = str.indexOf('/');
+  if (idx === -1) return null;
+  const ipBytes = parseIP(str.substring(0, idx));
+  const prefix = parseInt(str.substring(idx + 1), 10);
+  if (!ipBytes || isNaN(prefix) || prefix < 0 || prefix > 32) return null;
+  return { ip: ipBytes, prefix };
+}
+
+/** 将 IP 字节数组转为 32 位整数 */
+function ipToInt(bytes) {
+  return ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+}
+
+/** 将 32 位整数转回 IP 字节数组 */
+function intToIP(int) {
+  return [
+    (int >>> 24) & 0xFF,
+    (int >>> 16) & 0xFF,
+    (int >>> 8) & 0xFF,
+    int & 0xFF
+  ];
+}
+
+/**
+ * CIDR 聚合：输入多个 CIDR 前缀，求最小公共超网
+ * 算法：计算所有网络地址的最长公共前缀
+ */
+function aggregateCIDR() {
+  const input = document.getElementById('cidr-input').value;
+  const lines = input.split('\n').map(s => s.trim()).filter(s => s);
+  if (lines.length === 0) {
+    document.getElementById('cidr-result').innerHTML =
+      '<div class="title">最小超网</div><div class="value" style="color:#ff6b6b;">请输入至少一个 CIDR 前缀</div>';
+    return;
+  }
+
+  const cidrs = [];
+  for (const line of lines) {
+    const c = parseCIDR(line);
+    if (!c) {
+      document.getElementById('cidr-result').innerHTML =
+        `<div class="title">最小超网</div><div class="value" style="color:#ff6b6b;">格式错误：${line}</div>`;
+      return;
+    }
+    cidrs.push(c);
+  }
+
+  // 1) 对每个 CIDR，计算其网络地址（取掩码部分）
+  const nets = cidrs.map(c => {
+    const maskBytes = prefixToMaskBytes(c.prefix);
+    const netBytes = c.ip.map((b, i) => b & maskBytes[i]);
+    return { int: ipToInt(netBytes), prefix: c.prefix };
+  });
+
+  // 2) 找最长公共前缀
+  // 找到所有 CIDR 中最小的前缀长度作为起点
+  let minPrefix = 32;
+  for (const n of nets) if (n.prefix < minPrefix) minPrefix = n.prefix;
+
+  // 找出这些网络在最小前缀上是否相同
+  // 超网前缀长度从 minPrefix 往下找，使得所有网络位于同一超网内
+  let supernetPrefix = minPrefix;
+  while (supernetPrefix >= 0) {
+    const shift = 32 - supernetPrefix;
+    const mask = shift === 32 ? 0 : (0xFFFFFFFF << shift) >>> 0;
+    const first = nets[0].int & mask;
+    let allSame = true;
+    for (let i = 1; i < nets.length; i++) {
+      if ((nets[i].int & mask) !== first) {
+        allSame = false;
+        break;
+      }
+    }
+    if (allSame) break;
+    supernetPrefix--;
+  }
+
+  if (supernetPrefix < 0) {
+    document.getElementById('cidr-result').innerHTML =
+      '<div class="title">最小超网</div><div class="value" style="color:#ff6b6b;">无法聚合（地址跨度过大）</div>';
+    return;
+  }
+
+  // 3) 计算超网的网络地址
+  const shift = 32 - supernetPrefix;
+  const mask = shift === 32 ? 0 : (0xFFFFFFFF << shift) >>> 0;
+  const supernetInt = nets[0].int & mask;
+  const supernetIP = intToIP(supernetInt);
+
+  // 4) 计算聚合后能覆盖多少原始 CIDR（用 2^(supernetPrefix-prefix) 累加估算）
+  let totalIPs = 0;
+  for (const n of nets) {
+    totalIPs += Math.pow(2, 32 - n.prefix);
+  }
+  const supernetIPs = Math.pow(2, 32 - supernetPrefix);
+
+  document.getElementById('cidr-result').innerHTML =
+    `<div class="title">最小超网（覆盖 ${lines.length} 个前缀）</div>` +
+    `<div class="value">${bytesToDecimal(supernetIP)}/${supernetPrefix}</div>` +
+    `<div style="color:#aaa;font-size:12px;margin-top:6px;">超网容量：${supernetIPs} 个地址 | 输入前缀总地址数：${totalIPs} 个</div>`;
+}
+
+// ====== 事件绑定 ======
+document.getElementById('calc-btn').addEventListener('click', calculate);
+document.getElementById('ip-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') calculate(); });
+document.getElementById('mask-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') calculate(); });
+
+document.getElementById('aggregate-btn').addEventListener('click', aggregateCIDR);
+
+// 预设按钮
+document.querySelectorAll('.presets button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('ip-input').value = btn.dataset.ip;
+    document.getElementById('mask-input').value = btn.dataset.mask;
+    calculate();
+  });
+});
+
+// 初始计算一次
+calculate();
+aggregateCIDR();
+</script>
+</body>
+</html>

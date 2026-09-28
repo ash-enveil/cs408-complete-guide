@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AVL 平衡二叉树四种旋转可视化</title>
+<style>
+/* ============ 全局变量与深色主题 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0b1220;
+  --panel: #1e293b;
+  --panel-2: #1c2a44;
+  --border: #334155;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-2: #a78bfa;
+  --yellow: #facc15;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --cyan: #22d3ee;
+}
+body {
+  background: radial-gradient(circle at top, #1e293b 0%, #0b1220 60%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  min-height: 100vh;
+  padding: 14px;
+  line-height: 1.6;
+}
+.container { max-width: 1100px; margin: 0 auto; }
+
+/* ============ 标题区 ============ */
+.hero { text-align: center; padding: 10px 0 4px; }
+.hero h1 {
+  font-size: 1.7rem; font-weight: 700;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 4px;
+}
+.hero .subtitle { color: var(--muted); font-size: 0.9rem; }
+
+/* ============ 卡片 ============ */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+}
+.card h2 {
+  font-size: 1rem; color: #93c5fd;
+  margin-bottom: 8px; font-weight: 600;
+  border-left: 3px solid var(--accent); padding-left: 8px;
+}
+.card h3 { font-size: 0.9rem; color: var(--accent); margin: 8px 0; font-weight: 600; }
+
+/* ============ 输入区 ============ */
+.input-row {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  align-items: center; justify-content: center;
+}
+.input-row label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.88rem; color: var(--muted);
+}
+.input-row input[type="text"] {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-size: 0.86rem;
+  width: 220px; font-family: 'SF Mono', Consolas, Menlo, monospace;
+}
+.input-row input[type="text"]:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(56,189,248,0.2);
+}
+button {
+  background: var(--accent); color: #0b1220; border: none;
+  padding: 7px 14px; border-radius: 6px;
+  font-size: 0.86rem; font-weight: 600;
+  cursor: pointer; transition: background 0.15s, transform 0.08s;
+}
+button:hover:not(:disabled) { background: #0ea5e9; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.secondary {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border);
+}
+button.secondary:hover:not(:disabled) { background: #2a3b5a; }
+button.success { background: #166534; border: 1px solid #22c55e; color: #dcfce7; }
+button.success:hover:not(:disabled) { background: #14532d; }
+button.danger  { background: #7f1d1d; border: 1px solid #ef4444; color: #fee2e2; }
+button.danger:hover:not(:disabled)  { background: #5b1717; }
+button.primary { background: #1e40af; border: 1px solid #3b82f6; color: #dbeafe; }
+button.primary:hover:not(:disabled) { background: #1d4ed8; }
+
+.hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+.hint code {
+  background: var(--bg); padding: 2px 5px;
+  border-radius: 4px; color: var(--yellow);
+}
+
+/* ============ 预设案例按钮 ============ */
+.preset-row {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  justify-content: center; margin-top: 10px;
+}
+.preset-btn {
+  padding: 5px 10px; font-size: 0.82rem;
+  border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text);
+  transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--accent); background: #2a3b5a; }
+.preset-btn .tag {
+  display: inline-block; padding: 1px 5px;
+  background: var(--accent); color: #0b1220;
+  border-radius: 3px; font-size: 0.72rem;
+  font-weight: 700; margin-right: 4px;
+}
+
+/* ============ 控制区 ============ */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; justify-content: center; margin: 6px 0;
+}
+.controls label { font-size: 0.86rem; color: var(--muted); }
+.speed-wrap {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 0.84rem;
+}
+input[type="range"] { accent-color: var(--accent); }
+
+/* ============ SVG 画布 ============ */
+.svg-wrap {
+  width: 100%; overflow-x: auto;
+  background: #0b1220;
+  border-radius: 10px;
+  border: 1px solid var(--panel-2);
+  padding: 8px;
+}
+svg.tree-svg {
+  width: 100%; min-width: 540px;
+  height: auto; display: block;
+}
+.edge {
+  stroke: #475569; stroke-width: 2;
+  transition: stroke 0.25s, stroke-width 0.25s;
+}
+.edge.highlight { stroke: var(--orange); stroke-width: 3; }
+
+/* ============ 步骤说明 ============ */
+.step-info {
+  background: #0b1220;
+  border-left: 4px solid var(--orange);
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin: 10px 0;
+  font-size: 0.92rem;
+  min-height: 60px;
+  color: #fde68a;
+  line-height: 1.7;
+}
+.step-info .badge {
+  display: inline-block; padding: 1px 7px;
+  background: var(--orange); color: #0b1220;
+  border-radius: 4px; font-size: 0.78rem;
+  font-weight: 700; margin-right: 6px;
+}
+.step-info .badge.crit { background: var(--red); color: #fff; }
+.step-info .badge.ok   { background: var(--green); color: #0b1220; }
+.step-info code {
+  background: var(--panel-2); padding: 1px 6px;
+  border-radius: 3px; color: #fbbf24; font-size: 0.86rem;
+}
+
+/* ============ 树状态指标 ============ */
+.stat-row {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  margin-top: 10px; font-size: 0.88rem; color: var(--muted);
+  justify-content: center;
+}
+.stat-row b { color: var(--accent-2); }
+.stat-row .stat-box {
+  background: var(--panel-2); border: 1px solid var(--border);
+  padding: 4px 10px; border-radius: 6px;
+}
+
+/* ============ 旋转类型指示卡 ============ */
+.rotation-types {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px; margin-top: 10px;
+}
+.rot-card {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 10px;
+  font-size: 0.82rem; color: #cbd5e1;
+}
+.rot-card strong { color: var(--accent); display: block; margin-bottom: 2px; }
+.rot-card.active {
+  border-color: var(--orange);
+  box-shadow: 0 0 8px rgba(245,158,11,0.4);
+  background: #422006;
+}
+.rot-card.active strong { color: var(--orange); }
+
+/* ============ 图例 ============ */
+.legend {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  justify-content: center; margin-top: 8px;
+  font-size: 0.82rem; color: #cbd5e1;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-color { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+/* ============ 输入序列可视化 ============ */
+.input-seq {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px;
+  margin-top: 8px; min-height: 44px;
+  display: flex; flex-wrap: wrap;
+  align-items: center; gap: 6px;
+  font-size: 0.9rem;
+}
+.input-seq .label { color: var(--muted); margin-right: 6px; }
+.input-seq .item {
+  display: inline-block; min-width: 30px; text-align: center;
+  padding: 4px 8px; border-radius: 5px;
+  background: var(--panel); border: 1px solid var(--border);
+  color: var(--text); font-weight: 600;
+}
+.input-seq .item.pending { opacity: 0.45; }
+.input-seq .item.current {
+  background: var(--orange); color: #0b1220;
+  border-color: var(--orange);
+  box-shadow: 0 0 6px rgba(245,158,11,0.6);
+}
+.input-seq .item.done { background: #14532d; border-color: var(--green); color: #dcfce7; }
+
+/* ============ 原理说明 ============ */
+.principle { font-size: 0.88rem; color: #cbd5e1; }
+.principle strong { color: #93c5fd; }
+.principle code {
+  background: #0b1220; padding: 2px 6px;
+  border-radius: 4px; color: #fbbf24;
+}
+.principle ul { padding-left: 20px; margin-top: 6px; }
+.principle li { margin: 4px 0; }
+.principle .tip {
+  background: var(--panel-2); border-left: 3px solid var(--accent-2);
+  padding: 6px 10px; margin-top: 8px;
+  border-radius: 4px; color: #e9d5ff;
+}
+footer { text-align: center; padding: 14px; color: var(--muted); font-size: 0.8rem; }
+
+/* ============ 移动端适配 ============ */
+@media (max-width: 640px) {
+  .hero h1 { font-size: 1.3rem; }
+  .card { padding: 10px; }
+  button, .preset-btn { font-size: 0.78rem; padding: 5px 10px; }
+  .input-row input[type="text"] { width: 160px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <h1>AVL 平衡二叉树四种旋转可视化</h1>
+    <p class="subtitle">LL 右单旋 / RR 左单旋 / LR 先左后右双旋 / RL 先右后左双旋</p>
+  </div>
+
+  <!-- 输入与预设 -->
+  <div class="card">
+    <h2>输入插入序列</h2>
+    <div class="input-row">
+      <label>序列：
+        <input type="text" id="seq-input" value="3,2,1,4,5,6,7" placeholder="如 3,2,1,4,5,6,7">
+      </label>
+      <button id="btn-load" class="primary">载入序列</button>
+      <button id="btn-reset" class="danger">↺ 重置</button>
+    </div>
+    <div class="preset-row">
+      <button class="preset-btn" data-seq="3,2,1"><span class="tag">LL</span>3,2,1</button>
+      <button class="preset-btn" data-seq="1,2,3"><span class="tag">RR</span>1,2,3</button>
+      <button class="preset-btn" data-seq="3,1,2"><span class="tag">LR</span>3,1,2</button>
+      <button class="preset-btn" data-seq="1,3,2"><span class="tag">RL</span>1,3,2</button>
+      <button class="preset-btn" data-seq="3,2,1,4,5,6,7"><span class="tag">综合</span>3,2,1,4,5,6,7</button>
+    </div>
+    <div class="hint">提示：节点上方显示 <code>BF</code>（左子树高-右子树高），<code>|BF|≥2</code> 触发旋转。</div>
+    <div class="input-seq" id="input-seq-display"></div>
+  </div>
+
+  <!-- 控制区 -->
+  <div class="card">
+    <div class="controls">
+      <button id="btn-step" class="success">▶ 单步</button>
+      <button id="btn-auto" class="primary">⏩ 自动播放</button>
+      <button id="btn-reset2" class="secondary">↺ 重置</button>
+      <div class="speed-wrap">
+        速度：
+        <input type="range" id="speed-range" min="300" max="2500" step="100" value="1100">
+        <span id="speed-label">1100ms</span>
+      </div>
+    </div>
+    <div class="step-info" id="step-info">载入序列后点击"单步"开始演示。</div>
+    <div class="stat-row" id="stat-row"></div>
+  </div>
+
+  <!-- 树可视化 -->
+  <div class="card">
+    <h2>AVL 树可视化（节点上方数字为 BF）</h2>
+    <div class="svg-wrap">
+      <svg id="tree-svg" class="tree-svg" viewBox="0 0 720 420" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-color" style="background:linear-gradient(180deg,#3b82f6,#1e3a8a)"></span>正常节点</span>
+      <span class="legend-item"><span class="legend-color" style="background:linear-gradient(180deg,#ef4444,#7f1d1d)"></span>不平衡节点(BF=±2)</span>
+      <span class="legend-item"><span class="legend-color" style="background:linear-gradient(180deg,#f59e0b,#78350f)"></span>当前插入节点</span>
+      <span class="legend-item"><span class="legend-color" style="background:linear-gradient(180deg,#a78bfa,#4c1d95)"></span>旋转后新子树根</span>
+    </div>
+  </div>
+
+  <!-- 四种旋转说明卡 -->
+  <div class="card">
+    <h2>四种旋转类型</h2>
+    <div class="rotation-types" id="rot-types">
+      <div class="rot-card" data-type="LL">
+        <strong>LL 型 → 右单旋</strong>
+        新节点插入到左子树的左子树。绕最小不平衡节点右旋一次。
+      </div>
+      <div class="rot-card" data-type="RR">
+        <strong>RR 型 → 左单旋</strong>
+        新节点插入到右子树的右子树。绕最小不平衡节点左旋一次。
+      </div>
+      <div class="rot-card" data-type="LR">
+        <strong>LR 型 → 先左后右双旋</strong>
+        新节点插入到左子树的右子树。先对左子树左旋，再对根右旋。
+      </div>
+      <div class="rot-card" data-type="RL">
+        <strong>RL 型 → 先右后左双旋</strong>
+        新节点插入到右子树的左子树。先对右子树右旋，再对根左旋。
+      </div>
+    </div>
+  </div>
+
+  <!-- 原理说明 -->
+  <div class="card">
+    <h2>原理说明</h2>
+    <div class="principle">
+      <ul>
+        <li><strong>AVL 性质</strong>：任意节点的左右子树高度差的绝对值 ≤ 1，即 <code>|BF| ≤ 1</code>，其中 <code>BF = 左子树高 - 右子树高</code>。</li>
+        <li><strong>最小不平衡子树</strong>：在插入路径上离插入点最近的 <code>BF = ±2</code> 的节点为根的子树。调整只需在该子树上进行。</li>
+        <li><strong>四种旋转判断</strong>（设 A 为最小不平衡节点，新节点插入位置）：
+          <ul>
+            <li>插入在 A 的左子的左子树 → <strong>LL</strong> → 右单旋</li>
+            <li>插入在 A 的左子的右子树 → <strong>LR</strong> → 先左后右双旋</li>
+            <li>插入在 A 的右子的左子树 → <strong>RL</strong> → 先右后左双旋</li>
+            <li>插入在 A 的右子的右子树 → <strong>RR</strong> → 左单旋</li>
+          </ul>
+        </li>
+        <li><strong>旋转后效果</strong>：子树高度恢复到插入前，整棵树重新平衡。</li>
+        <li><strong>时间复杂度</strong>：查找 O(log n)，调整 O(1)，插入总共 O(log n)。</li>
+        <li><strong>与普通 BST 区别</strong>：BST 退化时高 O(n)，AVL 始终保持高 O(log n)，最坏 1.44 log(n+2)。</li>
+      </ul>
+      <div class="tip">提示：每次插入后从插入点向上回溯，找到第一个 |BF|=2 的节点即最小不平衡节点，再根据插入路径方向确定旋转类型。</div>
+    </div>
+  </div>
+
+  <footer>CS408 计算机考研复习 · AVL 平衡二叉树四种旋转可视化</footer>
+</div>
+
+<script>
+/* ===================================================================
+ * AVL 平衡二叉树四种旋转可视化
+ * 自包含单文件，所有逻辑在浏览器本地运行
+ * ================================================================== */
+
+(function () {
+  'use strict';
+
+  /* ---------- AVL 节点定义 ----------
+   * value: 关键字
+   * left / right: 子节点
+   * height: 子树高度（空树为 0，叶子为 1）
+   * ----------------------------------------------------------------- */
+  function makeNode(v) {
+    return { value: v, left: null, right: null, height: 1 };
+  }
+
+  /* ---------- 工具：高度与平衡因子 ---------- */
+  function height(n) { return n ? n.height : 0; }
+  function updateHeight(n) {
+    if (!n) return;
+    n.height = 1 + Math.max(height(n.left), height(n.right));
+  }
+  function bf(n) {
+    if (!n) return 0;
+    return height(n.left) - height(n.right);
+  }
+
+  /* ---------- 基本旋转 ----------
+   * 左旋（用于 RR / RL 第二步）：以节点 a 为根，返回新子树根
+   *   a                  b
+   *  / \                / \
+   * T1  b      -->     a   T3
+   *    / \            / \
+   *   T2  T3        T1  T2
+   * 右旋（用于 LL / LR 第二步）：以节点 a 为根，返回新子树根
+   *     a              b
+   *    / \            / \
+   *   b   T3  -->   T1  a
+   *  / \                / \
+   * T1  T2            T2  T3
+   * ----------------------------------------------------------------- */
+  function rotateLeft(a) {
+    const b = a.right;
+    const T2 = b.left;
+    b.left = a;
+    a.right = T2;
+    updateHeight(a);
+    updateHeight(b);
+    return b;
+  }
+  function rotateRight(a) {
+    const b = a.left;
+    const T2 = b.right;
+    b.right = a;
+    a.left = T2;
+    updateHeight(a);
+    updateHeight(b);
+    return b;
+  }
+
+  /* ---------- 深拷贝树（用于步骤快照）---------- */
+  function cloneTree(n) {
+    if (!n) return null;
+    const c = makeNode(n.value);
+    c.height = n.height;
+    c.left = cloneTree(n.left);
+    c.right = cloneTree(n.right);
+    return c;
+  }
+
+  /* ---------- 生成插入步骤（每步含树快照）----------
+   * 思路：在 root 的工作副本上递归执行 AVL 插入，
+   * 在每个关键节点（遍历、插入、检测不平衡、旋转）记录步骤
+   * 并保存当前树状态的快照（深拷贝），供动画逐步回放。
+   * ----------------------------------------------------------------- */
+  function generateInsertSteps(root, value) {
+    const steps = [];
+    let work = cloneTree(root); // 工作副本，避免污染原树
+
+    function _insert(node, parent, side) {
+      if (!node) {
+        const n = makeNode(value);
+        if (parent) parent[side] = n; else work = n;
+        steps.push({
+          type: 'bst-insert',
+          desc: 'BST 插入：新建节点 ' + value + (parent ? ' 作为节点 ' + parent.value + ' 的' + (side === 'left' ? '左' : '右') + '子' : ' 作为根'),
+          snapshot: cloneTree(work)
+        });
+        return n;
+      }
+      if (value < node.value) {
+        steps.push({
+          type: 'bst-traverse',
+          desc: value + ' < ' + node.value + ' → 进入左子树',
+          snapshot: cloneTree(work),
+          current: node.value
+        });
+        _insert(node.left, node, 'left');
+      } else if (value > node.value) {
+        steps.push({
+          type: 'bst-traverse',
+          desc: value + ' > ' + node.value + ' → 进入右子树',
+          snapshot: cloneTree(work),
+          current: node.value
+        });
+        _insert(node.right, node, 'right');
+      } else {
+        // 相等不允许插入
+        return node;
+      }
+      updateHeight(node);
+      const balance = bf(node);
+
+      if (Math.abs(balance) >= 2) {
+        // 判断四种类型
+        let rotType = '';
+        if (balance > 1) {
+          rotType = (value < node.left.value) ? 'LL' : 'LR';
+        } else {
+          rotType = (value > node.right.value) ? 'RR' : 'RL';
+        }
+        steps.push({
+          type: 'imbalance-detected',
+          desc: '节点 ' + node.value + ' 的 BF=' + balance + '，是最小不平衡节点。新节点路径为 ' + rotType[0] + '→' + rotType[1] + '，故 ' + rotType + ' 型。',
+          snapshot: cloneTree(work),
+          current: node.value,
+          balance: balance,
+          rotType: rotType
+        });
+
+        // 执行旋转，并记录每步快照
+        if (rotType === 'LL') {
+          const newRoot = rotateRight(node);
+          if (parent) parent[side] = newRoot; else work = newRoot;
+          steps.push({
+            type: 'rotate', rotType: 'LL',
+            desc: '右单旋：' + node.value + ' 下沉，' + newRoot.value + ' 上浮为新子树根。',
+            snapshot: cloneTree(work),
+            newRootValue: newRoot.value, oldRootValue: node.value
+          });
+        } else if (rotType === 'RR') {
+          const newRoot = rotateLeft(node);
+          if (parent) parent[side] = newRoot; else work = newRoot;
+          steps.push({
+            type: 'rotate', rotType: 'RR',
+            desc: '左单旋：' + node.value + ' 下沉，' + newRoot.value + ' 上浮为新子树根。',
+            snapshot: cloneTree(work),
+            newRootValue: newRoot.value, oldRootValue: node.value
+          });
+        } else if (rotType === 'LR') {
+          const beforeLeft = node.left.value;
+          node.left = rotateLeft(node.left);
+          updateHeight(node);
+          steps.push({
+            type: 'rotate', rotType: 'LR',
+            desc: 'LR 双旋第 1 步：对左子 ' + beforeLeft + ' 左旋，' + node.left.value + ' 上浮。',
+            snapshot: cloneTree(work),
+            newRootValue: node.left.value, oldRootValue: beforeLeft
+          });
+          const oldRoot = node.value;
+          const newRoot = rotateRight(node);
+          if (parent) parent[side] = newRoot; else work = newRoot;
+          steps.push({
+            type: 'rotate', rotType: 'LR',
+            desc: 'LR 双旋第 2 步：对根 ' + oldRoot + ' 右旋，' + newRoot.value + ' 上浮为新子树根。',
+            snapshot: cloneTree(work),
+            newRootValue: newRoot.value, oldRootValue: oldRoot
+          });
+        } else if (rotType === 'RL') {
+          const beforeRight = node.right.value;
+          node.right = rotateRight(node.right);
+          updateHeight(node);
+          steps.push({
+            type: 'rotate', rotType: 'RL',
+            desc: 'RL 双旋第 1 步：对右子 ' + beforeRight + ' 右旋，' + node.right.value + ' 上浮。',
+            snapshot: cloneTree(work),
+            newRootValue: node.right.value, oldRootValue: beforeRight
+          });
+          const oldRoot = node.value;
+          const newRoot = rotateLeft(node);
+          if (parent) parent[side] = newRoot; else work = newRoot;
+          steps.push({
+            type: 'rotate', rotType: 'RL',
+            desc: 'RL 双旋第 2 步：对根 ' + oldRoot + ' 左旋，' + newRoot.value + ' 上浮为新子树根。',
+            snapshot: cloneTree(work),
+            newRootValue: newRoot.value, oldRootValue: oldRoot
+          });
+        }
+        // 旋转后更新所有祖先高度（递归调用方已会逐步 updateHeight）
+      }
+    }
+
+    _insert(work, null, null);
+    // 最后一步：插入完成（最终快照）
+    steps.push({
+      type: 'done',
+      desc: '节点 ' + value + ' 插入并完成平衡。当前树高 ' + height(work) + '。',
+      snapshot: cloneTree(work)
+    });
+    return { finalRoot: work, steps: steps };
+  }
+
+  /* ---------- 计数 ---------- */
+  function countNodes(n) {
+    if (!n) return 0;
+    return 1 + countNodes(n.left) + countNodes(n.right);
+  }
+
+  /* ---------- 全局状态 ---------- */
+  const state = {
+    root: null,                 // 当前 AVL 树根
+    sequence: [],               // 用户输入的插入序列
+    curIdx: 0,                  // 当前插入到序列的第几个
+    steps: [],                  // 当前插入产生的步骤序列
+    stepIdx: 0,                 // 当前步骤索引
+    _finalRootForCurrent: null, // 当前值插入完成后的最终根
+    speed: 1100,
+    autoTimer: null,
+    curStep: null               // 当前正在展示的步骤上下文
+  };
+
+  /* ---------- DOM 引用 ---------- */
+  const svg = document.getElementById('tree-svg');
+  const seqInput = document.getElementById('seq-input');
+  const btnLoad = document.getElementById('btn-load');
+  const btnReset = document.getElementById('btn-reset');
+  const btnReset2 = document.getElementById('btn-reset2');
+  const btnStep = document.getElementById('btn-step');
+  const btnAuto = document.getElementById('btn-auto');
+  const speedRange = document.getElementById('speed-range');
+  const speedLabel = document.getElementById('speed-label');
+  const stepInfoEl = document.getElementById('step-info');
+  const statRowEl = document.getElementById('stat-row');
+  const inputSeqDisplay = document.getElementById('input-seq-display');
+  const rotTypesEl = document.getElementById('rot-types');
+
+  /* ---------- 序列解析 ---------- */
+  function parseSeq(str) {
+    const parts = str.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+    const nums = [];
+    for (const p of parts) {
+      const n = parseInt(p, 10);
+      if (!isNaN(n)) nums.push(n);
+    }
+    return nums;
+  }
+
+  /* ---------- 载入新序列 ---------- */
+  function loadSequence(seq) {
+    state.sequence = seq.slice();
+    state.curIdx = 0;
+    state.root = null;
+    state.steps = [];
+    state.stepIdx = 0;
+    state._finalRootForCurrent = null;
+    state.curStep = null;
+    stopAuto();
+    renderTree();
+    renderInputSeq();
+    renderStats();
+    setStepInfo('已载入序列：' + seq.join(',') + '。点击"单步"开始插入第 1 个节点。', null);
+    highlightRotCard(null);
+  }
+
+  /* ---------- 单步执行 ---------- */
+  function doStep() {
+    // 序列已结束
+    if (state.curIdx >= state.sequence.length) {
+      setStepInfo('所有节点已插入完成。最终树高 ' + height(state.root) + '，节点数 ' + countNodes(state.root) + '。', '完成');
+      stopAuto();
+      return false;
+    }
+    // 当前值还未生成步骤：生成
+    if (state.steps.length === 0) {
+      const value = state.sequence[state.curIdx];
+      const result = generateInsertSteps(state.root, value);
+      state.steps = result.steps;
+      state._finalRootForCurrent = result.finalRoot;
+      state.stepIdx = 0;
+    }
+    // 推进一个步骤
+    if (state.stepIdx < state.steps.length) {
+      const s = state.steps[state.stepIdx++];
+      state.root = s.snapshot;        // 用快照作为当前显示的树
+      state.curStep = s;
+      setStepInfo(s.desc, getStepBadge(s));
+      if (s.rotType) highlightRotCard(s.rotType.split('-')[0]);
+      renderTree(s);
+      renderInputSeq();
+      renderStats();
+      return true;
+    } else {
+      // 该值所有步骤已展示完，固化最终根并准备下一个值
+      state.root = state._finalRootForCurrent;
+      state.curStep = null;
+      state.curIdx++;
+      state.steps = [];
+      state.stepIdx = 0;
+      renderTree();
+      renderInputSeq();
+      renderStats();
+      if (state.curIdx >= state.sequence.length) {
+        setStepInfo('所有节点已插入完成。最终树高 ' + height(state.root) + '，节点数 ' + countNodes(state.root) + '。', '完成');
+        return false;
+      }
+      setStepInfo('节点 ' + state.sequence[state.curIdx - 1] + ' 已完成平衡。下一步将插入 ' + state.sequence[state.curIdx] + '，点击"单步"继续。', '完成');
+      return true;
+    }
+  }
+
+  function getStepBadge(s) {
+    if (s.type === 'bst-traverse') return '比较';
+    if (s.type === 'bst-insert') return '插入';
+    if (s.type === 'imbalance-detected') return '检测';
+    if (s.type === 'rotate') {
+      return s.rotType.indexOf('-') >= 0 ? '双旋' : '旋转';
+    }
+    return '步骤';
+  }
+
+  /* ---------- 渲染树 ---------- */
+  function renderTree(stepCtx) {
+    const ns = 'http://www.w3.org/2000/svg';
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    if (!state.root) {
+      svg.setAttribute('viewBox', '0 0 720 420');
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', 360); t.setAttribute('y', 210);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('fill', '#64748b');
+      t.setAttribute('font-size', '14');
+      t.textContent = '（空树，请载入序列）';
+      svg.appendChild(t);
+      return;
+    }
+
+    // 计算每个节点的网格坐标（中序遍历分配 x，深度分配 y）
+    const positions = [];
+    let xCounter = 0;
+    function assignX(node, depth) {
+      if (!node) return;
+      assignX(node.left, depth + 1);
+      node._gx = xCounter++;
+      node._gy = depth;
+      positions.push(node);
+      assignX(node.right, depth + 1);
+    }
+    assignX(state.root, 0);
+
+    const width = Math.max(1, xCounter);
+    const maxDepth = Math.max.apply(null, positions.map(p => p._gy));
+    const svgW = Math.max(720, width * 60 + 80);
+    const svgH = Math.max(420, (maxDepth + 1) * 80 + 60);
+    svg.setAttribute('viewBox', '0 0 ' + svgW + ' ' + svgH);
+
+    // 像素坐标
+    const dx = (svgW - 80) / width;
+    const dy = 70;
+    positions.forEach(p => {
+      p.px = 40 + (p._gx + 0.5) * dx;
+      p.py = 40 + p._gy * dy + 10;
+    });
+
+    // 渐变定义
+    const defs = document.createElementNS(ns, 'defs');
+    const grads = [
+      ['grad-normal', '#3b82f6', '#1e3a8a'],
+      ['grad-imb', '#ef4444', '#7f1d1d'],
+      ['grad-insert', '#f59e0b', '#78350f'],
+      ['grad-newroot', '#a78bfa', '#4c1d95']
+    ];
+    grads.forEach(function (g) {
+      const lg = document.createElementNS(ns, 'linearGradient');
+      lg.setAttribute('id', g[0]);
+      lg.setAttribute('x1', '0%'); lg.setAttribute('y1', '0%');
+      lg.setAttribute('x2', '0%'); lg.setAttribute('y2', '100%');
+      const s1 = document.createElementNS(ns, 'stop');
+      s1.setAttribute('offset', '0%'); s1.setAttribute('stop-color', g[1]);
+      const s2 = document.createElementNS(ns, 'stop');
+      s2.setAttribute('offset', '100%'); s2.setAttribute('stop-color', g[2]);
+      lg.appendChild(s1); lg.appendChild(s2);
+      defs.appendChild(lg);
+    });
+    svg.appendChild(defs);
+
+    // 画边
+    function drawEdges(node) {
+      if (!node) return;
+      if (node.left) {
+        const l = document.createElementNS(ns, 'line');
+        l.setAttribute('x1', node.px); l.setAttribute('y1', node.py);
+        l.setAttribute('x2', node.left.px); l.setAttribute('y2', node.left.py);
+        l.setAttribute('class', 'edge');
+        svg.appendChild(l);
+        drawEdges(node.left);
+      }
+      if (node.right) {
+        const l = document.createElementNS(ns, 'line');
+        l.setAttribute('x1', node.px); l.setAttribute('y1', node.py);
+        l.setAttribute('x2', node.right.px); l.setAttribute('y2', node.right.py);
+        l.setAttribute('class', 'edge');
+        svg.appendChild(l);
+        drawEdges(node.right);
+      }
+    }
+    drawEdges(state.root);
+
+    // 画节点
+    function drawNode(node) {
+      if (!node) return;
+      drawNode(node.left);
+      drawNode(node.right);
+
+      const g = document.createElementNS(ns, 'g');
+      g.setAttribute('transform', 'translate(' + node.px + ',' + node.py + ')');
+
+      // 节点状态判断
+      let fill = 'url(#grad-normal)';
+      let stroke = '#475569';
+      let sw = '1.5';
+      let isHL = false;
+      const b = bf(node);
+
+      // 步骤上下文：不平衡节点 / 旋转后新根
+      if (stepCtx) {
+        if ((stepCtx.type === 'imbalance-detected' || stepCtx.type === 'rotate')
+            && stepCtx.current === node.value) {
+          fill = 'url(#grad-imb)';
+          stroke = '#fde68a'; sw = '3'; isHL = true;
+        }
+        if (stepCtx.type === 'rotate' && stepCtx.newRootValue === node.value) {
+          fill = 'url(#grad-newroot)';
+          stroke = '#fde68a'; sw = '3'; isHL = true;
+        }
+        // 插入步骤中的新节点（叶子）高亮
+        if (stepCtx.type === 'bst-insert' && !node.left && !node.right) {
+          // 仅高亮当前插入的值对应的节点
+          // 通过 _gx 和 value 在 steps 里的 insertedValue 间接判断较复杂
+          // 这里采用更简单的：当前 curIdx 对应的值
+          const curVal = state.sequence[state.curIdx];
+          if (node.value === curVal) {
+            fill = 'url(#grad-insert)';
+            stroke = '#fde68a'; sw = '2.5'; isHL = true;
+          }
+        }
+      }
+      // 一般不平衡节点（当前 BF 绝对值 >= 2）
+      if (Math.abs(b) >= 2 && !isHL) {
+        fill = 'url(#grad-imb)';
+        stroke = '#fde68a'; sw = '2.5';
+      }
+
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', 0); c.setAttribute('cy', 0);
+      c.setAttribute('r', 20);
+      c.setAttribute('fill', fill);
+      c.setAttribute('stroke', stroke);
+      c.setAttribute('stroke-width', sw);
+      if (isHL) c.setAttribute('class', 'node-active');
+      g.appendChild(c);
+
+      // BF 值（在节点上方）
+      const bfT = document.createElementNS(ns, 'text');
+      bfT.setAttribute('text-anchor', 'middle');
+      bfT.setAttribute('y', -24);
+      bfT.setAttribute('fill', Math.abs(b) >= 2 ? '#ef4444' : (b === 0 ? '#94a3b8' : '#22d3ee'));
+      bfT.setAttribute('font-size', '12');
+      bfT.setAttribute('font-weight', 'bold');
+      bfT.textContent = 'BF=' + b;
+      g.appendChild(bfT);
+
+      // 节点值
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('y', 5);
+      t.setAttribute('fill', '#ffffff');
+      t.setAttribute('font-size', '14');
+      t.setAttribute('font-weight', 'bold');
+      t.textContent = node.value;
+      g.appendChild(t);
+
+      svg.appendChild(g);
+    }
+    drawNode(state.root);
+
+    // 清理临时属性（避免影响下次 clone）
+    positions.forEach(p => { delete p._gx; delete p._gy; });
+  }
+
+  /* ---------- 渲染输入序列 ---------- */
+  function renderInputSeq() {
+    inputSeqDisplay.innerHTML = '<span class="label">插入序列：</span>';
+    if (state.sequence.length === 0) {
+      inputSeqDisplay.innerHTML += '<span style="color:#64748b;font-size:0.85rem">尚未载入</span>';
+      return;
+    }
+    state.sequence.forEach(function (v, i) {
+      const sp = document.createElement('span');
+      let cls = 'item';
+      if (i < state.curIdx) cls += ' done';
+      else if (i === state.curIdx) cls += ' current';
+      else cls += ' pending';
+      sp.className = cls;
+      sp.textContent = v;
+      inputSeqDisplay.appendChild(sp);
+    });
+  }
+
+  /* ---------- 渲染统计 ---------- */
+  function renderStats() {
+    const n = countNodes(state.root);
+    const h = height(state.root);
+    let html = '<span class="stat-box">已插入：<b>' + state.curIdx + '</b> / ' + state.sequence.length + '</span>';
+    html += '<span class="stat-box">当前节点数：<b>' + n + '</b></span>';
+    html += '<span class="stat-box">当前树高：<b>' + h + '</b></span>';
+    if (state.root) {
+      html += '<span class="stat-box">根：<b>' + state.root.value + '</b></span>';
+    }
+    statRowEl.innerHTML = html;
+  }
+
+  /* ---------- 高亮旋转类型卡 ---------- */
+  function highlightRotCard(type) {
+    const cards = rotTypesEl.querySelectorAll('.rot-card');
+    cards.forEach(function (c) {
+      c.classList.toggle('active', c.getAttribute('data-type') === type);
+    });
+  }
+
+  /* ---------- 设置步骤说明 ---------- */
+  function setStepInfo(text, badge) {
+    let html = '';
+    if (badge) {
+      const cls = badge === '检测' ? 'crit' : (badge === '完成' ? 'ok' : '');
+      html += '<span class="badge ' + cls + '">' + badge + '</span>';
+    }
+    html += text;
+    stepInfoEl.innerHTML = html;
+  }
+
+  /* ---------- 自动播放 ---------- */
+  function startAuto() {
+    if (state.autoTimer) { stopAuto(); return; }
+    btnAuto.textContent = '⏸ 暂停';
+    state.autoTimer = setInterval(function () {
+      const cont = doStep();
+      if (!cont) stopAuto();
+    }, state.speed);
+  }
+  function stopAuto() {
+    if (state.autoTimer) {
+      clearInterval(state.autoTimer);
+      state.autoTimer = null;
+    }
+    btnAuto.textContent = '⏩ 自动播放';
+  }
+
+  /* ---------- 重置 ---------- */
+  function doReset() {
+    stopAuto();
+    state.root = null;
+    state.curIdx = 0;
+    state.steps = [];
+    state.stepIdx = 0;
+    state._finalRootForCurrent = null;
+    state.curStep = null;
+    renderTree();
+    renderInputSeq();
+    renderStats();
+    setStepInfo('已重置。点击"单步"开始插入第 1 个节点。', null);
+    highlightRotCard(null);
+  }
+
+  /* ---------- 速度 ---------- */
+  function onSpeed() {
+    state.speed = parseInt(speedRange.value, 10);
+    speedLabel.textContent = state.speed + 'ms';
+    if (state.autoTimer) { stopAuto(); startAuto(); }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  btnLoad.addEventListener('click', function () {
+    const seq = parseSeq(seqInput.value);
+    if (seq.length === 0) {
+      setStepInfo('请输入有效的数字序列（如 3,2,1,4,5,6,7）。', '错误');
+      return;
+    }
+    loadSequence(seq);
+  });
+  btnReset.addEventListener('click', doReset);
+  btnReset2.addEventListener('click', doReset);
+  btnStep.addEventListener('click', function () { stopAuto(); doStep(); });
+  btnAuto.addEventListener('click', startAuto);
+  speedRange.addEventListener('input', onSpeed);
+
+  // 预设按钮
+  document.querySelectorAll('.preset-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const seq = parseSeq(btn.getAttribute('data-seq'));
+      seqInput.value = seq.join(',');
+      loadSequence(seq);
+    });
+  });
+
+  // 回车载入
+  seqInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') btnLoad.click();
+  });
+
+  /* ---------- 启动：载入默认序列 ---------- */
+  loadSequence(parseSeq(seqInput.value));
+})();
+</script>
+</body>
+</html>

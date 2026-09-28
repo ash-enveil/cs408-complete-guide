@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二叉树四种遍历可视化</title>
+<style>
+  /* ===== 全局变量与基础样式（深色主题） ===== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b1220;
+    --panel: #131f33;
+    --panel-2: #1c2a44;
+    --border: #2a3b5a;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #a78bfa;
+    --yellow: #facc15;
+    --green: #22c55e;
+    --orange: #f59e0b;
+  }
+  body {
+    background: radial-gradient(circle at top, #1e293b 0%, #0b1220 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    padding: 14px;
+    line-height: 1.6;
+  }
+  /* ===== 标题区 ===== */
+  .hero { text-align: center; padding: 14px 0 6px; }
+  .hero h1 {
+    font-size: 1.8rem; font-weight: 700;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 4px;
+  }
+  .hero .subtitle { color: var(--muted); font-size: 0.9rem; }
+
+  /* ===== 卡片通用样式 ===== */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 12px 0;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  .card h2 { font-size: 1rem; color: var(--accent); margin-bottom: 10px; font-weight: 600; }
+  .card h3 { font-size: 0.9rem; color: var(--accent); margin-bottom: 8px; font-weight: 600; }
+
+  /* ===== 输入区 ===== */
+  .input-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .input-row label {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.86rem; color: var(--muted);
+  }
+  .input-row input[type="text"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-size: 0.86rem;
+    width: 180px; font-family: 'SF Mono', Consolas, Menlo, monospace;
+  }
+  select {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 8px; font-size: 0.86rem; cursor: pointer;
+  }
+  button {
+    background: var(--accent); color: #0b1220; border: none;
+    padding: 8px 14px; border-radius: 6px; font-size: 0.86rem;
+    font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.08s;
+  }
+  button:hover { background: #0ea5e9; }
+  button:active { transform: translateY(1px); }
+  button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover { background: #2a3b5a; }
+  .hint { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+
+  /* ===== 控制区 ===== */
+  .controls .ctrl-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; color: var(--muted); }
+  input[type="range"] { background: var(--panel-2); vertical-align: middle; }
+
+  /* ===== SVG 画布 ===== */
+  .viz-svg { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+  #tree-svg { width: 100%; height: auto; max-height: 60vh; display: block; }
+  .edge { stroke: #475569; stroke-width: 2; transition: stroke 0.25s, stroke-width 0.25s; }
+  .edge.on-path { stroke: var(--orange); stroke-width: 3; }
+  .node-label { fill: #fff; font-size: 14px; font-weight: 700; pointer-events: none; }
+
+  /* ===== 图例 ===== */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  /* ===== 输出序列区 ===== */
+  .output .seq {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; min-height: 48px; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 6px; font-size: 0.9rem;
+  }
+  .seq .placeholder { color: var(--muted); font-size: 0.85rem; }
+  .seq .seq-item {
+    display: inline-block; min-width: 28px; text-align: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    padding: 3px 8px; color: var(--text);
+  }
+  .seq .seq-item.last { background: var(--yellow); color: #0b1220; border-color: var(--yellow); font-weight: 700; }
+  .seq .arrow { color: var(--muted); }
+
+  .stat-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+  .stat-row b { color: var(--accent-2); }
+
+  /* ===== 代码面板：语言 Tab + 多语言代码高亮 ===== */
+  .lang-tabs { display: flex; gap: 4px; margin-bottom: 8px; background: #0b1220; border: 1px solid var(--border); border-radius: 8px 8px 0 0; padding: 4px; }
+  .lang-tab {
+    flex: 1; text-align: center; padding: 5px 4px; font-size: 0.78rem; cursor: pointer;
+    border-radius: 5px; color: var(--muted); transition: all 0.15s; font-weight: 600;
+    background: transparent; border: none;
+  }
+  .lang-tab:hover { color: var(--text); background: var(--panel-2); }
+  .lang-tab.active { background: var(--accent); color: #0b1220; }
+  #code-panel {
+    background: #0b1220; border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 8px 8px; padding: 10px;
+    font-family: 'SF Mono', Consolas, Menlo, monospace; font-size: 0.76rem;
+    line-height: 1.7; overflow: auto; max-height: 360px; min-height: 160px;
+  }
+  .code-line { display: flex; gap: 8px; padding: 0 6px; border-radius: 3px; white-space: pre; }
+  .code-line .ln { color: #475569; user-select: none; min-width: 20px; text-align: right; flex-shrink: 0; }
+  .code-line.active { background: rgba(250, 204, 21, 0.18); box-shadow: inset 3px 0 0 var(--yellow); }
+  .code-line.active .ln { color: var(--yellow); }
+  .tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+  .tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+
+  /* ===== 原理说明区 ===== */
+  .explain ul { list-style: none; padding: 0; }
+  .explain li {
+    padding: 8px 10px; margin: 6px 0; background: var(--panel-2);
+    border-left: 3px solid var(--accent); border-radius: 4px;
+    font-size: 0.85rem; color: var(--text);
+  }
+  .explain li b { color: var(--accent); }
+
+  /* ===== 移动端响应式 ===== */
+  @media (max-width: 760px) {
+    .hero h1 { font-size: 1.35rem; }
+    .input-row label input[type="text"] { width: 140px; }
+    .node-label { font-size: 12px; }
+    #tree-svg { max-height: 45vh; }
+  }
+</style>
+</head>
+<body>
+  <!-- 标题区 -->
+  <header class="hero">
+    <h1>二叉树四种遍历可视化</h1>
+    <p class="subtitle">CS408 计算机考研 · 先序 / 中序 / 后序 / 层序遍历动画</p>
+  </header>
+
+  <!-- 输入区 -->
+  <section class="card">
+    <h2>由先序 + 中序序列重建二叉树</h2>
+    <div class="input-row">
+      <label>先序：<input id="pre-input" type="text" value="1 2 4 5 3 6 7" placeholder="空格分隔"></label>
+      <label>中序：<input id="in-input" type="text" value="4 2 5 1 6 3 7" placeholder="空格分隔"></label>
+      <button id="btn-build">重建二叉树</button>
+      <label>预设示例：
+        <select id="preset-select">
+          <option value="">（选择示例）</option>
+          <option value="1">完全二叉树</option>
+          <option value="2">普通二叉树（字母）</option>
+          <option value="3">左斜树</option>
+          <option value="4">右斜树</option>
+          <option value="5">非满二叉树</option>
+        </select>
+      </label>
+    </div>
+    <p class="hint">提示：序列元素用空格或逗号分隔，可用数字或字母。两序列须含相同元素集合，中序中每个元素仅出现一次。</p>
+  </section>
+
+  <!-- 控制区 -->
+  <section class="card controls">
+    <div class="ctrl-row">
+      <label>遍历方式：
+        <select id="trav-select">
+          <option value="pre">先序遍历（根左右）</option>
+          <option value="in">中序遍历（左根右）</option>
+          <option value="post">后序遍历（左右根）</option>
+          <option value="level">层序遍历（BFS）</option>
+        </select>
+      </label>
+      <label>动画速度：<span id="speed-val">中</span>
+        <input type="range" id="speed-slider" min="20" max="600" value="220">
+      </label>
+      <button id="btn-step" class="secondary">单步</button>
+      <button id="btn-play">自动播放</button>
+      <button id="btn-reset" class="secondary">重置</button>
+    </div>
+  </section>
+
+  <!-- 可视化画布 -->
+  <section class="card">
+    <h2>二叉树结构</h2>
+    <div class="legend">
+      <span><i class="dot" style="background:#3b82f6"></i>未访问</span>
+      <span><i class="dot" style="background:var(--orange)"></i>递归路径上</span>
+      <span><i class="dot" style="background:var(--yellow)"></i>当前访问</span>
+      <span><i class="dot" style="background:var(--green)"></i>已访问</span>
+    </div>
+    <div class="viz-svg">
+      <svg id="tree-svg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="stat-row">
+      <span>当前步骤：<b id="step-count">0 / 0</b></span>
+      <span>当前节点：<b id="cur-node">—</b></span>
+      <span>递归路径：<b id="cur-path">—</b></span>
+    </div>
+  </section>
+
+  <!-- 输出序列 -->
+  <section class="card output">
+    <h3>访问序列输出</h3>
+    <div id="output-seq" class="seq"></div>
+  </section>
+
+  <!-- 代码面板 -->
+  <section class="card">
+    <h3>当前遍历方式源码</h3>
+    <div class="lang-tabs" id="lang-tabs">
+      <button class="lang-tab" data-lang="c">C</button>
+      <button class="lang-tab active" data-lang="cpp">C++</button>
+      <button class="lang-tab" data-lang="java">Java</button>
+      <button class="lang-tab" data-lang="py">Python</button>
+    </div>
+    <pre id="code-panel"></pre>
+  </section>
+
+  <!-- 原理说明 -->
+  <section class="card explain">
+    <h3>遍历原理说明</h3>
+    <ul>
+      <li><b>先序遍历（先根）</b>：根 → 左子树 → 右子树。先访问根节点，再递归遍历左子树，最后递归遍历右子树。先序序列的第一个元素必为整棵树的根。</li>
+      <li><b>中序遍历（中根）</b>：左子树 → 根 → 右子树。先递归遍历左子树，再访问根节点，最后递归遍历右子树。对于二叉搜索树，中序遍历可得到升序序列。</li>
+      <li><b>后序遍历（后根）</b>：左子树 → 右子树 → 根。先递归遍历左子树，再递归遍历右子树，最后访问根节点。后序序列的最后一个元素必为整棵树的根。</li>
+      <li><b>层序遍历</b>：按层从上到下、同层从左到右依次访问。借助队列实现：根入队，循环中每次出队一个节点并访问，再将其左右孩子依次入队，直到队列为空。</li>
+      <li><b>由先序 + 中序重建二叉树</b>：先序序列的首元素为根节点；在中序序列中定位该根，左侧为左子树的中序序列，右侧为右子树的中序序列。根据左右子树的节点个数，将先序序列剩余部分划分为左右子树的先序序列，递归重建左右子树即可。</li>
+    </ul>
+  </section>
+
+<script>
+/* =========================================================
+ * 二叉树四种遍历可视化 - 主脚本
+ * 流程：解析序列 → 递归重建二叉树 → 中序定位坐标 → SVG 渲染
+ *      → 按所选遍历方式预生成"访问步骤"序列 → 播放器高亮回放
+ * ========================================================= */
+(function () {
+  'use strict';
+
+  /* ===== 全局状态 ===== */
+  let root = null;             // 二叉树根节点
+  let nodeMap = new Map();     // val -> 节点对象（用于按值查节点）
+  let edgeList = [];           // [{parent, child}] 边列表
+  let steps = [];              // 遍历步骤序列
+  let stepIndex = -1;          // 当前播放到的步骤
+  let playing = false;
+  let timer = null;
+  let currentTrav = 'pre';
+  let currentLang = 'cpp';
+
+  /* ===== 四语言遍历代码（lines=每行数组，visitLine=访问节点所在行号 0-based） ===== */
+  const TRAVERSAL_CODE = {
+    pre: {
+      c:   { lines: ['void preOrder(BiTree root) {','  if (root == NULL) return;','  visit(root);          // 访问根节点','  preOrder(root->lchild);','  preOrder(root->rchild);','}'], visitLine: 2 },
+      cpp: { lines: ['void preOrder(TreeNode* root) {','  if (!root) return;','  visit(root);              // 访问根节点','  preOrder(root->left);','  preOrder(root->right);','}'], visitLine: 2 },
+      java:{ lines: ['void preOrder(TreeNode root) {','  if (root == null) return;','  visit(root);              // 访问根节点','  preOrder(root.left);','  preOrder(root.right);','}'], visitLine: 2 },
+      py:  { lines: ['def pre_order(root):','    if root is None: return','    visit(root)               # 访问根节点','    pre_order(root.left)','    pre_order(root.right)'], visitLine: 2 }
+    },
+    in: {
+      c:   { lines: ['void inOrder(BiTree root) {','  if (root == NULL) return;','  inOrder(root->lchild);','  visit(root);          // 访问根节点','  inOrder(root->rchild);','}'], visitLine: 3 },
+      cpp: { lines: ['void inOrder(TreeNode* root) {','  if (!root) return;','  inOrder(root->left);','  visit(root);              // 访问根节点','  inOrder(root->right);','}'], visitLine: 3 },
+      java:{ lines: ['void inOrder(TreeNode root) {','  if (root == null) return;','  inOrder(root.left);','  visit(root);              // 访问根节点','  inOrder(root.right);','}'], visitLine: 3 },
+      py:  { lines: ['def in_order(root):','    if root is None: return','    in_order(root.left)','    visit(root)               # 访问根节点','    in_order(root.right)'], visitLine: 3 }
+    },
+    post: {
+      c:   { lines: ['void postOrder(BiTree root) {','  if (root == NULL) return;','  postOrder(root->lchild);','  postOrder(root->rchild);','  visit(root);          // 访问根节点','}'], visitLine: 4 },
+      cpp: { lines: ['void postOrder(TreeNode* root) {','  if (!root) return;','  postOrder(root->left);','  postOrder(root->right);','  visit(root);              // 访问根节点','}'], visitLine: 4 },
+      java:{ lines: ['void postOrder(TreeNode root) {','  if (root == null) return;','  postOrder(root.left);','  postOrder(root.right);','  visit(root);              // 访问根节点','}'], visitLine: 4 },
+      py:  { lines: ['def post_order(root):','    if root is None: return','    post_order(root.left)','    post_order(root.right)','    visit(root)               # 访问根节点'], visitLine: 4 }
+    },
+    level: {
+      c:   { lines: ['void levelOrder(BiTree root) {','  Queue q; EnQueue(q, root);','  while (!isEmpty(q)) {','    BiTree node = DeQueue(q);','    visit(node);        // 访问队首节点','    if (node->lchild) EnQueue(q, node->lchild);','    if (node->rchild) EnQueue(q, node->rchild);','  }','}'], visitLine: 4 },
+      cpp: { lines: ['void levelOrder(TreeNode* root) {','  queue<TreeNode*> q;','  q.push(root);','  while (!q.empty()) {','    TreeNode* node = q.front(); q.pop();','    visit(node);              // 访问队首节点','    if (node->left)  q.push(node->left);','    if (node->right) q.push(node->right);','  }','}'], visitLine: 5 },
+      java:{ lines: ['void levelOrder(TreeNode root) {','  Queue<TreeNode> q = new LinkedList<>();','  q.offer(root);','  while (!q.isEmpty()) {','    TreeNode node = q.poll();','    visit(node);              // 访问队首节点','    if (node.left  != null) q.offer(node.left);','    if (node.right != null) q.offer(node.right);','  }','}'], visitLine: 5 },
+      py:  { lines: ['def level_order(root):','    from collections import deque','    q = deque([root])','    while q:','        node = q.popleft()','        visit(node)             # 访问队首节点','        if node.left:  q.append(node.left)','        if node.right: q.append(node.right)'], visitLine: 5 }
+    }
+  };
+
+  /* ===== 预设示例 ===== */
+  const PRESETS = {
+    '1': { pre: '1 2 4 5 3 6 7', in: '4 2 5 1 6 3 7', desc: '完全二叉树' },
+    '2': { pre: 'A B D E C F',  in: 'D B E A C F',     desc: '普通二叉树（字母）' },
+    '3': { pre: '1 2 3 4',       in: '4 3 2 1',         desc: '左斜树' },
+    '4': { pre: '1 2 3 4',       in: '1 2 3 4',         desc: '右斜树' },
+    '5': { pre: '1 2 3 4 5',     in: '2 4 1 5 3',       desc: '非满二叉树' }
+  };
+
+  /* ===== 序列解析（支持空格/逗号分隔，含中文逗号） ===== */
+  function parseSeq(s) {
+    return s.trim().split(/[\s,，]+/).filter(function (x) { return x.length > 0; });
+  }
+
+  /* ===== 由先序 + 中序递归重建二叉树 ===== */
+  function buildTree(pre, in_) {
+    if (pre.length === 0) return null;
+    if (pre.length !== in_.length) {
+      throw new Error('先序与中序序列长度不一致（' + pre.length + ' vs ' + in_.length + '）');
+    }
+    const rootVal = pre[0];
+    const idx = in_.indexOf(rootVal);
+    if (idx < 0) {
+      throw new Error('元素 "' + rootVal + '" 在中序序列中找不到，请检查输入');
+    }
+    const node = { val: rootVal, left: null, right: null };
+    node.left = buildTree(pre.slice(1, idx + 1), in_.slice(0, idx));
+    node.right = buildTree(pre.slice(idx + 1), in_.slice(idx + 1));
+    return node;
+  }
+
+  /* ===== 计算节点坐标（中序遍历分配 x，深度分配 y） ===== */
+  function assignCoords() {
+    nodeMap.clear();
+    edgeList = [];
+    let counter = 0;
+    let maxDepth = 0;
+    // 第一遍：中序遍历分配 x 索引，并收集节点
+    (function inorder(node, depth) {
+      if (!node) return;
+      inorder(node.left, depth + 1);
+      node.x = counter++;
+      node.y = depth;
+      nodeMap.set(node.val, node);
+      if (depth > maxDepth) maxDepth = depth;
+      inorder(node.right, depth + 1);
+    })(root, 0);
+    // 收集边
+    (function collect(node) {
+      if (!node) return;
+      if (node.left) { edgeList.push({ parent: node, child: node.left }); collect(node.left); }
+      if (node.right) { edgeList.push({ parent: node, child: node.right }); collect(node.right); }
+    })(root);
+    // 第二遍：将逻辑坐标映射到 SVG 像素坐标
+    const W = 760, H = 360, padX = 20, padY = 20;
+    const total = Math.max(counter, 1);
+    const dx = (W - padX * 2) / total;
+    const dy = (H - padY * 2) / Math.max(maxDepth + 1, 1);
+    nodeMap.forEach(function (n) {
+      n.svgX = padX + (n.x + 0.5) * dx;
+      n.svgY = padY + (n.y + 0.5) * dy + 10;
+    });
+    return { total: total, maxDepth: maxDepth };
+  }
+
+  /* ===== SVG 渲染（一次性绘制整棵树） ===== */
+  function escapeText(s) {
+    return String(s).replace(/[<>&]/g, function (c) {
+      return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
+    });
+  }
+
+  function renderTree() {
+    const svg = document.getElementById('tree-svg');
+    if (!root) {
+      svg.innerHTML = '<text x="400" y="200" text-anchor="middle" fill="#94a3b8" font-size="16">请输入先序与中序序列并点击"重建二叉树"</text>';
+      return;
+    }
+    assignCoords();
+    // 渐变定义
+    let defs = '<defs>' +
+      '<radialGradient id="gNormal" cx="30%" cy="30%">' +
+        '<stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1e3a8a"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="gPath" cx="30%" cy="30%">' +
+        '<stop offset="0%" stop-color="#fdba74"/><stop offset="100%" stop-color="#9a3412"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="gActive" cx="30%" cy="30%">' +
+        '<stop offset="0%" stop-color="#fde68a"/><stop offset="100%" stop-color="#b45309"/>' +
+      '</radialGradient>' +
+      '<radialGradient id="gVisited" cx="30%" cy="30%">' +
+        '<stop offset="0%" stop-color="#86efac"/><stop offset="100%" stop-color="#15803d"/>' +
+      '</radialGradient>' +
+    '</defs>';
+    // 绘制边
+    let lines = '';
+    edgeList.forEach(function (e) {
+      const p = e.parent, c = e.child;
+      lines += '<line class="edge" data-from="' + escapeText(p.val) + '" data-to="' + escapeText(c.val) +
+        '" x1="' + p.svgX + '" y1="' + p.svgY + '" x2="' + c.svgX + '" y2="' + c.svgY + '"/>';
+    });
+    // 绘制节点（圆 + 文本）
+    let nodes = '';
+    nodeMap.forEach(function (n) {
+      nodes += '<g class="node" data-val="' + escapeText(n.val) + '">' +
+        '<circle cx="' + n.svgX + '" cy="' + n.svgY + '" r="20" fill="url(#gNormal)" stroke="#1e3a8a" stroke-width="2"/>' +
+        '<text class="node-label" x="' + n.svgX + '" y="' + (n.svgY + 5) + '" text-anchor="middle">' + escapeText(n.val) + '</text>' +
+      '</g>';
+    });
+    svg.innerHTML = defs + lines + nodes;
+  }
+
+  /* ===== 遍历步骤生成（预录每一步：当前节点 + 递归路径 + 已访问） ===== */
+  function genSteps(trav) {
+    if (!root) return [];
+    const result = [];
+    const visited = [];
+
+    // 先序：根左右
+    function preVisit(node, ancestors) {
+      if (!node) return;
+      const path = ancestors.concat([node.val]);
+      visited.push(node.val);
+      result.push({ current: node.val, path: path, visited: visited.slice() });
+      preVisit(node.left, path);
+      preVisit(node.right, path);
+    }
+    // 中序：左根右
+    function inVisit(node, ancestors) {
+      if (!node) return;
+      const path = ancestors.concat([node.val]);
+      inVisit(node.left, path);
+      visited.push(node.val);
+      result.push({ current: node.val, path: path, visited: visited.slice() });
+      inVisit(node.right, path);
+    }
+    // 后序：左右根
+    function postVisit(node, ancestors) {
+      if (!node) return;
+      const path = ancestors.concat([node.val]);
+      postVisit(node.left, path);
+      postVisit(node.right, path);
+      visited.push(node.val);
+      result.push({ current: node.val, path: path, visited: visited.slice() });
+    }
+
+    if (trav === 'pre') preVisit(root, []);
+    else if (trav === 'in') inVisit(root, []);
+    else if (trav === 'post') postVisit(root, []);
+    else if (trav === 'level') {
+      // 层序：BFS + 队列
+      const queue = [{ node: root, path: [] }];
+      while (queue.length) {
+        const item = queue.shift();
+        const n = item.node;
+        const path = item.path.concat([n.val]);
+        visited.push(n.val);
+        result.push({ current: n.val, path: path, visited: visited.slice() });
+        if (n.left) queue.push({ node: n.left, path: path });
+        if (n.right) queue.push({ node: n.right, path: path });
+      }
+    }
+    return result;
+  }
+
+  /* ===== 高亮某一步：节点染色 + 边着色 + 输出序列刷新 ===== */
+  function findCircle(val) {
+    const groups = document.querySelectorAll('#tree-svg .node');
+    for (let i = 0; i < groups.length; i++) {
+      if (groups[i].getAttribute('data-val') === val) {
+        return groups[i].querySelector('circle');
+      }
+    }
+    return null;
+  }
+
+  function highlight(step) {
+    // 先清除所有高亮
+    document.querySelectorAll('#tree-svg .node circle').forEach(function (c) {
+      c.setAttribute('fill', 'url(#gNormal)');
+    });
+    document.querySelectorAll('#tree-svg .edge').forEach(function (e) {
+      e.classList.remove('on-path');
+    });
+    document.getElementById('cur-node').textContent = '—';
+    document.getElementById('cur-path').textContent = '—';
+    if (!step) {
+      renderOutput([]);
+      renderCode(false);
+      return;
+    }
+    // 路径集合（祖先链 + 当前节点）
+    const pathSet = {};
+    step.path.forEach(function (v) { pathSet[v] = true; });
+    const visitedSet = {};
+    step.visited.forEach(function (v) { visitedSet[v] = true; });
+    // 染色节点
+    document.querySelectorAll('#tree-svg .node').forEach(function (g) {
+      const val = g.getAttribute('data-val');
+      const circle = g.querySelector('circle');
+      if (val === step.current) {
+        circle.setAttribute('fill', 'url(#gActive)');
+      } else if (pathSet[val]) {
+        circle.setAttribute('fill', 'url(#gPath)');
+      } else if (visitedSet[val]) {
+        circle.setAttribute('fill', 'url(#gVisited)');
+      }
+    });
+    // 路径上的边着色（相邻父子均在 path 中）
+    document.querySelectorAll('#tree-svg .edge').forEach(function (e) {
+      const from = e.getAttribute('data-from');
+      const to = e.getAttribute('data-to');
+      if (pathSet[from] && pathSet[to]) {
+        e.classList.add('on-path');
+      }
+    });
+    document.getElementById('cur-node').textContent = step.current;
+    document.getElementById('cur-path').textContent = step.path.join(' → ');
+    renderOutput(step.visited);
+    renderCode(true);
+  }
+
+  function renderOutput(seq) {
+    const el = document.getElementById('output-seq');
+    if (seq.length === 0) {
+      el.innerHTML = '<span class="placeholder">（暂无输出，请点击单步或自动播放）</span>';
+      return;
+    }
+    const items = seq.map(function (v, i) {
+      const cls = (i === seq.length - 1) ? 'seq-item last' : 'seq-item';
+      return '<span class="' + cls + '">' + escapeText(v) + '</span>';
+    });
+    el.innerHTML = items.join('<span class="arrow">→</span>');
+  }
+
+  /* ===== 代码面板渲染 ===== */
+  function escHtml(s) {
+    return String(s).replace(/[&<>]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;' }[c]; });
+  }
+  function highlightCode(line) {
+    var e = escHtml(line);
+    e = e.replace(/(\/\/.*|#.*)/g, '<span class="tok-com">$1</span>');
+    e = e.replace(/\b(int|void|char|long|float|double|return|if|else|for|while|do|break|continue|struct|class|public|private|static|new|delete|this|true|false|null|NULL|const|queue|vector|include|using|namespace|std|def|import|from|range|len|deque|offer|poll|push|pop|front|empty|size|BiTree|TreeNode|void)\b/g, '<span class="tok-kw">$1</span>');
+    e = e.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+    return e;
+  }
+  function renderCode(hasStep) {
+    var code = TRAVERSAL_CODE[currentTrav][currentLang];
+    var activeLine = hasStep ? code.visitLine : -1;
+    var panel = document.getElementById('code-panel');
+    panel.innerHTML = code.lines.map(function (line, idx) {
+      var cls = idx === activeLine ? 'code-line active' : 'code-line';
+      return '<div class="' + cls + '"><span class="ln">' + (idx+1) + '</span><span>' + highlightCode(line) + '</span></div>';
+    }).join('');
+    if (activeLine >= 0) {
+      var el = panel.querySelector('.code-line.active');
+      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }
+
+  /* ===== 构建 & 播放控制 ===== */
+  function build() {
+    const pre = parseSeq(document.getElementById('pre-input').value);
+    const in_ = parseSeq(document.getElementById('in-input').value);
+    try {
+      root = buildTree(pre, in_);
+      renderTree();
+      rebuildSteps();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function rebuildSteps() {
+    steps = genSteps(currentTrav);
+    stepIndex = -1;
+    highlight(null);
+    document.getElementById('step-count').textContent = '0 / ' + steps.length;
+  }
+
+  function stepForward() {
+    if (steps.length === 0) return;
+    if (stepIndex < steps.length - 1) {
+      stepIndex++;
+      highlight(steps[stepIndex]);
+      document.getElementById('step-count').textContent = (stepIndex + 1) + ' / ' + steps.length;
+    } else {
+      pause();
+    }
+  }
+
+  function play() {
+    if (steps.length === 0) return;
+    if (stepIndex >= steps.length - 1) {
+      stepIndex = -1;  // 已到末尾则从头播放
+      highlight(null);
+    }
+    playing = true;
+    document.getElementById('btn-play').textContent = '暂停';
+    const speed = parseInt(document.getElementById('speed-slider').value, 10);
+    timer = setInterval(stepForward, speed);
+  }
+
+  function pause() {
+    playing = false;
+    if (timer) { clearInterval(timer); timer = null; }
+    document.getElementById('btn-play').textContent = '自动播放';
+  }
+
+  function reset() {
+    pause();
+    stepIndex = -1;
+    highlight(null);
+    document.getElementById('step-count').textContent = '0 / ' + steps.length;
+  }
+
+  /* ===== 初始化 ===== */
+  function init() {
+    document.getElementById('btn-build').addEventListener('click', build);
+    document.getElementById('preset-select').addEventListener('change', function (e) {
+      const p = PRESETS[e.target.value];
+      if (!p) return;
+      document.getElementById('pre-input').value = p.pre;
+      document.getElementById('in-input').value = p.in;
+      build();
+    });
+    document.getElementById('trav-select').addEventListener('change', function (e) {
+      currentTrav = e.target.value;
+      pause();
+      rebuildSteps();
+    });
+    // 语言 Tab 切换
+    document.querySelectorAll('.lang-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.lang-tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        currentLang = tab.dataset.lang;
+        renderCode(stepIndex >= 0 && stepIndex < steps.length);
+      });
+    });
+    document.getElementById('speed-slider').addEventListener('input', function (e) {
+      const v = parseInt(e.target.value, 10);
+      document.getElementById('speed-val').textContent = v < 120 ? '快' : (v < 350 ? '中' : '慢');
+      if (playing) {
+        clearInterval(timer);
+        timer = setInterval(stepForward, v);
+      }
+    });
+    document.getElementById('btn-step').addEventListener('click', function () { pause(); stepForward(); });
+    document.getElementById('btn-play').addEventListener('click', function () { if (playing) pause(); else play(); });
+    document.getElementById('btn-reset').addEventListener('click', reset);
+    // 首次构建（默认示例）
+    build();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

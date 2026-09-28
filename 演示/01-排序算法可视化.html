@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>八大排序算法可视化</title>
+<style>
+  /* ===== 全局变量与基础样式（深色主题） ===== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b1220;
+    --panel: #131f33;
+    --panel-2: #1c2a44;
+    --border: #2a3b5a;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #a78bfa;
+    --red: #ef4444;       /* 比较/交换高亮 */
+    --green: #22c55e;     /* 已排序 */
+    --orange: #f59e0b;     /* 基准/枢轴 */
+    --yellow: #facc15;     /* 写入/标记 */
+    --bar: #6366f1;        /* 默认柱条色 */
+  }
+  body {
+    background: radial-gradient(circle at top, #1e293b 0%, #0b1220 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    padding: 14px;
+    line-height: 1.6;
+  }
+  /* ===== 标题区 ===== */
+  .hero { text-align: center; padding: 14px 0 6px; }
+  .hero h1 {
+    font-size: 1.8rem; font-weight: 700;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 4px;
+  }
+  .hero .subtitle { color: var(--muted); font-size: 0.9rem; }
+
+  /* ===== 卡片通用样式 ===== */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 12px 0;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  .card h2 { font-size: 1rem; color: var(--accent); margin-bottom: 10px; font-weight: 600; }
+
+  /* ===== 算法对比表 ===== */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 620px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
+  td { color: var(--text); }
+  tbody tr.active { background: rgba(56, 189, 248, 0.14); }
+  tbody tr.active td:first-child { color: var(--accent); font-weight: 700; }
+
+  /* ===== 控制区 ===== */
+  .controls .ctrl-row {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 10px;
+  }
+  .controls .ctrl-row:last-child { margin-bottom: 0; }
+  .controls label {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 0.88rem; color: var(--muted);
+  }
+  select, input[type="range"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 0.88rem;
+  }
+  select { cursor: pointer; }
+  input[type="range"] { padding: 0; vertical-align: middle; }
+  button {
+    background: var(--accent); color: #0b1220; border: none;
+    padding: 8px 14px; border-radius: 6px; font-size: 0.88rem;
+    font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.08s;
+  }
+  button:hover { background: #0ea5e9; }
+  button:active { transform: translateY(1px); }
+  button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover { background: #2a3b5a; }
+
+  /* ===== 可视化区：左柱状图 + 右伪代码 ===== */
+  .viz { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  .bars-wrap { min-height: 320px; display: flex; align-items: flex-end; }
+  .bars {
+    display: flex; align-items: flex-end; gap: 4px;
+    width: 100%; height: 300px; padding: 4px;
+    border: 1px dashed var(--border); border-radius: 8px;
+  }
+  .bars .empty { margin: auto; color: var(--muted); font-size: 0.85rem; }
+  .bar-col {
+    flex: 1 1 0; min-width: 16px; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  }
+  .bar-val { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+  .bar {
+    width: 100%; border-radius: 4px 4px 0 0;
+    transition: height 0.18s ease, background 0.15s;
+    min-height: 8px;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.3);
+  }
+  /* ===== 代码面板：语言 Tab + 多语言代码高亮 ===== */
+  .code-wrap h3 { font-size: 0.85rem; color: var(--accent); margin-bottom: 8px; display:flex; justify-content:space-between; align-items:center; }
+  .lang-tabs { display: flex; gap: 4px; margin-bottom: 8px; background: #0b1220; border: 1px solid var(--border); border-radius: 8px 8px 0 0; padding: 4px; }
+  .lang-tab {
+    flex: 1; text-align: center; padding: 5px 4px; font-size: 0.78rem; cursor: pointer;
+    border-radius: 5px; color: var(--muted); transition: all 0.15s; font-weight: 600;
+    background: transparent; border: none;
+  }
+  .lang-tab:hover { color: var(--text); background: var(--panel-2); }
+  .lang-tab.active { background: var(--accent); color: #0b1220; }
+  #code-panel {
+    background: #0b1220; border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 8px 8px; padding: 10px;
+    font-family: 'SF Mono', Consolas, Menlo, monospace; font-size: 0.76rem;
+    line-height: 1.7; overflow: auto; max-height: 420px; min-height: 200px;
+  }
+  .code-line { display: flex; gap: 8px; padding: 0 6px; border-radius: 3px; white-space: pre; }
+  .code-line .ln { color: #475569; user-select: none; min-width: 20px; text-align: right; flex-shrink: 0; }
+  .code-line.active { background: rgba(250, 204, 21, 0.18); box-shadow: inset 3px 0 0 var(--yellow); }
+  .code-line.active .ln { color: var(--yellow); }
+  .tok-kw { color: #c084fc; }
+  .tok-num { color: #fbbf24; }
+  .tok-com { color: #64748b; font-style: italic; }
+  .tok-str { color: #86efac; }
+  .tok-type { color: #38bdf8; }
+
+  /* ===== 图例 + 信息区 ===== */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .info { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 14px; align-items: center; }
+  .stat { display: flex; flex-direction: column; gap: 2px; }
+  .stat-label { font-size: 0.72rem; color: var(--muted); }
+  .stat-val { font-size: 1.15rem; font-weight: 700; color: var(--accent-2); }
+  .desc {
+    font-size: 0.86rem; color: var(--text); padding: 8px 10px;
+    background: var(--panel-2); border-radius: 6px; min-height: 40px;
+  }
+
+  /* ===== 移动端响应式 ===== */
+  @media (max-width: 760px) {
+    .viz { grid-template-columns: 1fr; }
+    .info { grid-template-columns: 1fr 1fr; }
+    .info .desc { grid-column: 1 / -1; }
+    .hero h1 { font-size: 1.35rem; }
+    .bar-val { font-size: 0.6rem; }
+    .bars { height: 240px; }
+  }
+</style>
+</head>
+<body>
+  <!-- 标题区 -->
+  <header class="hero">
+    <h1>八大排序算法可视化</h1>
+    <p class="subtitle">CS408 计算机考研 · 排序算法动画演示</p>
+  </header>
+
+  <!-- 顶部算法对比表 -->
+  <section class="card">
+    <h2>八大排序算法复杂度与特性对比</h2>
+    <div class="table-wrap">
+      <table id="cmp-table">
+        <thead>
+          <tr>
+            <th>算法</th>
+            <th>平均时间</th>
+            <th>最坏时间</th>
+            <th>空间复杂度</th>
+            <th>稳定性</th>
+            <th>原地排序</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 控制区 -->
+  <section class="card controls">
+    <div class="ctrl-row">
+      <label>算法选择：
+        <select id="algo-select"></select>
+      </label>
+      <label>元素个数：<span id="size-val">12</span>
+        <input type="range" id="size-slider" min="5" max="20" value="12">
+      </label>
+      <label>动画速度：<span id="speed-val">中</span>
+        <input type="range" id="speed-slider" min="20" max="600" value="220">
+      </label>
+    </div>
+    <div class="ctrl-row">
+      <button id="btn-generate">随机生成数组</button>
+      <button id="btn-step" class="secondary">单步执行</button>
+      <button id="btn-play">自动播放</button>
+      <button id="btn-reset" class="secondary">重置</button>
+    </div>
+  </section>
+
+  <!-- 可视化区 -->
+  <section class="card viz">
+    <div class="bars-wrap">
+      <div id="bars" class="bars"></div>
+    </div>
+    <div class="code-wrap">
+      <h3>
+        <span>当前算法源码</span>
+      </h3>
+      <div class="lang-tabs" id="lang-tabs">
+        <button class="lang-tab" data-lang="c">C</button>
+        <button class="lang-tab active" data-lang="cpp">C++</button>
+        <button class="lang-tab" data-lang="java">Java</button>
+        <button class="lang-tab" data-lang="py">Python</button>
+      </div>
+      <pre id="code-panel"></pre>
+    </div>
+  </section>
+
+  <!-- 图例 + 信息区 -->
+  <section class="card">
+    <div class="legend">
+      <span><i class="dot" style="background:var(--bar)"></i>未排序</span>
+      <span><i class="dot" style="background:var(--red)"></i>比较/交换中</span>
+      <span><i class="dot" style="background:var(--orange)"></i>基准/枢轴</span>
+      <span><i class="dot" style="background:var(--yellow)"></i>写入/标记</span>
+      <span><i class="dot" style="background:var(--green)"></i>已排序</span>
+    </div>
+    <div class="info">
+      <div class="stat"><span class="stat-label">比较次数</span><span id="cmp-count" class="stat-val">0</span></div>
+      <div class="stat"><span class="stat-label">交换/移动次数</span><span id="swap-count" class="stat-val">0</span></div>
+      <div class="stat"><span class="stat-label">当前步骤</span><span id="step-count" class="stat-val">0 / 0</span></div>
+      <div class="desc" id="desc">点击"随机生成数组"开始演示</div>
+    </div>
+  </section>
+
+<script>
+/* =========================================================
+ * 八大排序算法可视化 - 主脚本
+ * 设计思路：每个算法运行时把"每一步"快照（数组状态、高亮、
+ * 伪代码行号、计数器）推入 STEPS 数组，播放器按速度回放。
+ * ========================================================= */
+(function () {
+  'use strict';
+
+  /* ===== 全局状态 ===== */
+  let STEPS = [];          // 录制的步骤序列
+  let stepIndex = -1;      // 当前播放到的步骤下标
+  let playing = false;     // 是否自动播放
+  let timer = null;        // 自动播放定时器
+  let currentAlgo = 'bubble';
+  let currentArray = null; // 当前数组（切换算法时保留以便对比）
+  let currentLang = 'cpp'; // 当前展示语言
+
+  /* ===== 算法元信息（含 C/C++/Java/Python 四语言源码） ===== */
+  const ALGORITHMS = {
+    bubble: {
+      name: '冒泡排序',
+      avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)', stable: '稳定', inPlace: '是',
+      pseudo: [
+        'for i = 0 to n-1:',
+        '  for j = 0 to n-i-2:',
+        '    if arr[j] > arr[j+1]:',
+        '      swap(arr[j], arr[j+1])'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void bubbleSort(int a[], int n) {',
+            '  for (int i = 0; i < n - 1; i++) {',
+            '    for (int j = 0; j < n - i - 1; j++) {',
+            '      if (a[j] > a[j + 1]) {',
+            '        int t = a[j];',
+            '        a[j] = a[j + 1];',
+            '        a[j + 1] = t;',
+            '      }',
+            '    }',
+            '  }',
+            '}'
+          ],
+          map: [1, 2, 3, 4]
+        },
+        cpp: {
+          lines: [
+            'void bubbleSort(vector<int>& a) {',
+            '  int n = a.size();',
+            '  for (int i = 0; i < n - 1; i++) {',
+            '    for (int j = 0; j < n - i - 1; j++) {',
+            '      if (a[j] > a[j + 1])',
+            '        swap(a[j], a[j + 1]);',
+            '    }',
+            '  }',
+            '}'
+          ],
+          map: [2, 3, 4, 5]
+        },
+        java: {
+          lines: [
+            'public static void bubbleSort(int[] a) {',
+            '  int n = a.length;',
+            '  for (int i = 0; i < n - 1; i++)',
+            '    for (int j = 0; j < n - i - 1; j++)',
+            '      if (a[j] > a[j + 1]) {',
+            '        int t = a[j];',
+            '        a[j] = a[j + 1];',
+            '        a[j + 1] = t;',
+            '      }',
+            '}'
+          ],
+          map: [2, 3, 4, 5]
+        },
+        py: {
+          lines: [
+            'def bubble_sort(a):',
+            '    n = len(a)',
+            '    for i in range(n - 1):',
+            '        for j in range(n - i - 1):',
+            '            if a[j] > a[j + 1]:',
+            '                a[j], a[j + 1] = a[j + 1], a[j]'
+          ],
+          map: [2, 3, 4, 5]
+        }
+      },
+      run: bubbleSort
+    },
+    insertion: {
+      name: '插入排序',
+      avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)', stable: '稳定', inPlace: '是',
+      pseudo: [
+        'for i = 1 to n-1:',
+        '  key = arr[i]; j = i - 1',
+        '  while j >= 0 and arr[j] > key:',
+        '    arr[j+1] = arr[j]; j--',
+        '  arr[j+1] = key'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void insertionSort(int a[], int n) {',
+            '  for (int i = 1; i < n; i++) {',
+            '    int key = a[i];',
+            '    int j = i - 1;',
+            '    while (j >= 0 && a[j] > key) {',
+            '      a[j + 1] = a[j];',
+            '      j--;',
+            '    }',
+            '    a[j + 1] = key;',
+            '  }',
+            '}'
+          ],
+          map: [1, 2, 4, 5, 8]
+        },
+        cpp: {
+          lines: [
+            'void insertionSort(vector<int>& a) {',
+            '  int n = a.size();',
+            '  for (int i = 1; i < n; i++) {',
+            '    int key = a[i];',
+            '    int j = i - 1;',
+            '    while (j >= 0 && a[j] > key) {',
+            '      a[j + 1] = a[j];',
+            '      j--;',
+            '    }',
+            '    a[j + 1] = key;',
+            '  }',
+            '}'
+          ],
+          map: [2, 3, 5, 6, 9]
+        },
+        java: {
+          lines: [
+            'public static void insertionSort(int[] a) {',
+            '  int n = a.length;',
+            '  for (int i = 1; i < n; i++) {',
+            '    int key = a[i];',
+            '    int j = i - 1;',
+            '    while (j >= 0 && a[j] > key) {',
+            '      a[j + 1] = a[j];',
+            '      j--;',
+            '    }',
+            '    a[j + 1] = key;',
+            '  }',
+            '}'
+          ],
+          map: [2, 3, 5, 6, 9]
+        },
+        py: {
+          lines: [
+            'def insertion_sort(a):',
+            '    n = len(a)',
+            '    for i in range(1, n):',
+            '        key = a[i]',
+            '        j = i - 1',
+            '        while j >= 0 and a[j] > key:',
+            '            a[j + 1] = a[j]',
+            '            j -= 1',
+            '        a[j + 1] = key'
+          ],
+          map: [2, 3, 5, 6, 8]
+        }
+      },
+      run: insertionSort
+    },
+    selection: {
+      name: '选择排序',
+      avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)', stable: '不稳定', inPlace: '是',
+      pseudo: [
+        'for i = 0 to n-1:',
+        '  min = i',
+        '  for j = i+1 to n-1:',
+        '    if arr[j] < arr[min]: min = j',
+        '  swap(arr[i], arr[min])'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void selectionSort(int a[], int n) {',
+            '  for (int i = 0; i < n - 1; i++) {',
+            '    int min = i;',
+            '    for (int j = i + 1; j < n; j++)',
+            '      if (a[j] < a[min])',
+            '        min = j;',
+            '    int t = a[i];',
+            '    a[i] = a[min];',
+            '    a[min] = t;',
+            '  }',
+            '}'
+          ],
+          map: [1, 2, 3, 4, 6]
+        },
+        cpp: {
+          lines: [
+            'void selectionSort(vector<int>& a) {',
+            '  int n = a.size();',
+            '  for (int i = 0; i < n - 1; i++) {',
+            '    int min = i;',
+            '    for (int j = i + 1; j < n; j++)',
+            '      if (a[j] < a[min]) min = j;',
+            '    swap(a[i], a[min]);',
+            '  }',
+            '}'
+          ],
+          map: [2, 3, 4, 5, 6]
+        },
+        java: {
+          lines: [
+            'public static void selectionSort(int[] a) {',
+            '  int n = a.length;',
+            '  for (int i = 0; i < n - 1; i++) {',
+            '    int min = i;',
+            '    for (int j = i + 1; j < n; j++)',
+            '      if (a[j] < a[min]) min = j;',
+            '    int t = a[i];',
+            '    a[i] = a[min];',
+            '    a[min] = t;',
+            '  }',
+            '}'
+          ],
+          map: [2, 3, 4, 5, 7]
+        },
+        py: {
+          lines: [
+            'def selection_sort(a):',
+            '    n = len(a)',
+            '    for i in range(n - 1):',
+            '        min_idx = i',
+            '        for j in range(i + 1, n):',
+            '            if a[j] < a[min_idx]:',
+            '                min_idx = j',
+            '        a[i], a[min_idx] = a[min_idx], a[i]'
+          ],
+          map: [2, 3, 4, 5, 7]
+        }
+      },
+      run: selectionSort
+    },
+    shell: {
+      name: '希尔排序',
+      avg: 'O(n^1.3)', worst: 'O(n²)', space: 'O(1)', stable: '不稳定', inPlace: '是',
+      pseudo: [
+        'gap = n / 2',
+        'while gap > 0:',
+        '  for i = gap to n-1:',
+        '    temp = arr[i]; j = i',
+        '    while j >= gap and arr[j-gap] > temp:',
+        '      arr[j] = arr[j-gap]; j -= gap',
+        '    arr[j] = temp',
+        '  gap = gap / 2'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void shellSort(int a[], int n) {',
+            '  for (int gap = n / 2; gap > 0; gap /= 2) {',
+            '    for (int i = gap; i < n; i++) {',
+            '      int temp = a[i];',
+            '      int j = i;',
+            '      while (j >= gap && a[j - gap] > temp) {',
+            '        a[j] = a[j - gap];',
+            '        j -= gap;',
+            '      }',
+            '      a[j] = temp;',
+            '    }',
+            '  }',
+            '}'
+          ],
+          map: [1, 1, 2, 3, 5, 6, 9, 1]
+        },
+        cpp: {
+          lines: [
+            'void shellSort(vector<int>& a) {',
+            '  int n = a.size();',
+            '  for (int gap = n / 2; gap > 0; gap /= 2)',
+            '    for (int i = gap; i < n; i++) {',
+            '      int temp = a[i];',
+            '      int j = i;',
+            '      while (j >= gap && a[j - gap] > temp) {',
+            '        a[j] = a[j - gap];',
+            '        j -= gap;',
+            '      }',
+            '      a[j] = temp;',
+            '    }',
+            '}'
+          ],
+          map: [2, 2, 3, 4, 6, 7, 10, 2]
+        },
+        java: {
+          lines: [
+            'public static void shellSort(int[] a) {',
+            '  int n = a.length;',
+            '  for (int gap = n / 2; gap > 0; gap /= 2)',
+            '    for (int i = gap; i < n; i++) {',
+            '      int temp = a[i];',
+            '      int j = i;',
+            '      while (j >= gap && a[j - gap] > temp) {',
+            '        a[j] = a[j - gap];',
+            '        j -= gap;',
+            '      }',
+            '      a[j] = temp;',
+            '    }',
+            '}'
+          ],
+          map: [2, 2, 3, 4, 6, 7, 10, 2]
+        },
+        py: {
+          lines: [
+            'def shell_sort(a):',
+            '    n = len(a)',
+            '    gap = n // 2',
+            '    while gap > 0:',
+            '        for i in range(gap, n):',
+            '            temp = a[i]',
+            '            j = i',
+            '            while j >= gap and a[j - gap] > temp:',
+            '                a[j] = a[j - gap]',
+            '                j -= gap',
+            '            a[j] = temp',
+            '        gap //= 2'
+          ],
+          map: [2, 3, 4, 5, 7, 8, 10, 11]
+        }
+      },
+      run: shellSort
+    },
+    quick: {
+      name: '快速排序',
+      avg: 'O(n log n)', worst: 'O(n²)', space: 'O(log n)', stable: '不稳定', inPlace: '是',
+      pseudo: [
+        'quickSort(arr, low, high):',
+        '  if low < high:',
+        '    p = partition(arr, low, high)',
+        '    quickSort(arr, low, p-1)',
+        '    quickSort(arr, p+1, high)',
+        'partition: pivot=arr[high], i=low-1',
+        '  for j=low..high-1:',
+        '    if arr[j] <= pivot: i++; swap(arr[i],arr[j])',
+        '  swap(arr[i+1], arr[high]); return i+1'
+      ],
+      code: {
+        c: {
+          lines: [
+            'int partition(int a[], int low, int high) {',
+            '  int pivot = a[high];',
+            '  int i = low - 1;',
+            '  for (int j = low; j < high; j++) {',
+            '    if (a[j] <= pivot) {',
+            '      i++;',
+            '      int t = a[i]; a[i] = a[j]; a[j] = t;',
+            '    }',
+            '  }',
+            '  int t = a[i+1]; a[i+1] = a[high]; a[high] = t;',
+            '  return i + 1;',
+            '}',
+            'void quickSort(int a[], int low, int high) {',
+            '  if (low < high) {',
+            '    int p = partition(a, low, high);',
+            '    quickSort(a, low, p - 1);',
+            '    quickSort(a, p + 1, high);',
+            '  }',
+            '}'
+          ],
+          map: [12, 13, 14, 15, 16, 1, 3, 4, 9]
+        },
+        cpp: {
+          lines: [
+            'int partition(vector<int>& a, int low, int high) {',
+            '  int pivot = a[high];',
+            '  int i = low - 1;',
+            '  for (int j = low; j < high; j++)',
+            '    if (a[j] <= pivot) {',
+            '      i++;',
+            '      swap(a[i], a[j]);',
+            '    }',
+            '  swap(a[i + 1], a[high]);',
+            '  return i + 1;',
+            '}',
+            'void quickSort(vector<int>& a, int low, int high) {',
+            '  if (low < high) {',
+            '    int p = partition(a, low, high);',
+            '    quickSort(a, low, p - 1);',
+            '    quickSort(a, p + 1, high);',
+            '  }',
+            '}'
+          ],
+          map: [11, 12, 13, 14, 15, 1, 3, 4, 8]
+        },
+        java: {
+          lines: [
+            'static int partition(int[] a, int low, int high) {',
+            '  int pivot = a[high];',
+            '  int i = low - 1;',
+            '  for (int j = low; j < high; j++)',
+            '    if (a[j] <= pivot) {',
+            '      i++;',
+            '      int t = a[i]; a[i] = a[j]; a[j] = t;',
+            '    }',
+            '  int t = a[i+1]; a[i+1] = a[high]; a[high] = t;',
+            '  return i + 1;',
+            '}',
+            'static void quickSort(int[] a, int low, int high) {',
+            '  if (low < high) {',
+            '    int p = partition(a, low, high);',
+            '    quickSort(a, low, p - 1);',
+            '    quickSort(a, p + 1, high);',
+            '  }',
+            '}'
+          ],
+          map: [11, 12, 13, 14, 15, 1, 3, 4, 8]
+        },
+        py: {
+          lines: [
+            'def partition(a, low, high):',
+            '    pivot = a[high]',
+            '    i = low - 1',
+            '    for j in range(low, high):',
+            '        if a[j] <= pivot:',
+            '            i += 1',
+            '            a[i], a[j] = a[j], a[i]',
+            '    a[i + 1], a[high] = a[high], a[i + 1]',
+            '    return i + 1',
+            '',
+            'def quick_sort(a, low, high):',
+            '    if low < high:',
+            '        p = partition(a, low, high)',
+            '        quick_sort(a, low, p - 1)',
+            '        quick_sort(a, p + 1, high)'
+          ],
+          map: [10, 11, 12, 13, 14, 1, 3, 4, 7]
+        }
+      },
+      run: quickSort
+    },
+    merge: {
+      name: '归并排序',
+      avg: 'O(n log n)', worst: 'O(n log n)', space: 'O(n)', stable: '稳定', inPlace: '否',
+      pseudo: [
+        'mergeSort(arr, l, r):',
+        '  if l < r:',
+        '    m = (l + r) / 2',
+        '    mergeSort(arr, l, m)',
+        '    mergeSort(arr, m+1, r)',
+        '    merge(arr, l, m, r)',
+        'merge: 复制到 L[], R[] 后双指针归并回 arr'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void merge(int a[], int l, int m, int r) {',
+            '  int n1 = m - l + 1, n2 = r - m;',
+            '  int L[n1], R[n2];',
+            '  for (int i = 0; i < n1; i++) L[i] = a[l + i];',
+            '  for (int j = 0; j < n2; j++) R[j] = a[m + 1 + j];',
+            '  int i = 0, j = 0, k = l;',
+            '  while (i < n1 && j < n2) {',
+            '    if (L[i] <= R[j]) a[k++] = L[i++];',
+            '    else              a[k++] = R[j++];',
+            '  }',
+            '  while (i < n1) a[k++] = L[i++];',
+            '  while (j < n2) a[k++] = R[j++];',
+            '}',
+            'void mergeSort(int a[], int l, int r) {',
+            '  if (l < r) {',
+            '    int m = l + (r - l) / 2;',
+            '    mergeSort(a, l, m);',
+            '    mergeSort(a, m + 1, r);',
+            '    merge(a, l, m, r);',
+            '  }',
+            '}'
+          ],
+          map: [13, 14, 15, 16, 17, 6]
+        },
+        cpp: {
+          lines: [
+            'void merge(vector<int>& a, int l, int m, int r) {',
+            '  vector<int> L(a.begin()+l, a.begin()+m+1);',
+            '  vector<int> R(a.begin()+m+1, a.begin()+r+1);',
+            '  int i = 0, j = 0, k = l;',
+            '  while (i < L.size() && j < R.size()) {',
+            '    if (L[i] <= R[j]) a[k++] = L[i++];',
+            '    else              a[k++] = R[j++];',
+            '  }',
+            '  while (i < L.size()) a[k++] = L[i++];',
+            '  while (j < R.size()) a[k++] = R[j++];',
+            '}',
+            'void mergeSort(vector<int>& a, int l, int r) {',
+            '  if (l < r) {',
+            '    int m = l + (r - l) / 2;',
+            '    mergeSort(a, l, m);',
+            '    mergeSort(a, m + 1, r);',
+            '    merge(a, l, m, r);',
+            '  }',
+            '}'
+          ],
+          map: [11, 12, 13, 14, 15, 4]
+        },
+        java: {
+          lines: [
+            'static void merge(int[] a, int l, int m, int r) {',
+            '  int n1 = m - l + 1, n2 = r - m;',
+            '  int[] L = new int[n1], R = new int[n2];',
+            '  for (int i = 0; i < n1; i++) L[i] = a[l + i];',
+            '  for (int j = 0; j < n2; j++) R[j] = a[m + 1 + j];',
+            '  int i = 0, j = 0, k = l;',
+            '  while (i < n1 && j < n2) {',
+            '    if (L[i] <= R[j]) a[k++] = L[i++];',
+            '    else              a[k++] = R[j++];',
+            '  }',
+            '  while (i < n1) a[k++] = L[i++];',
+            '  while (j < n2) a[k++] = R[j++];',
+            '}',
+            'static void mergeSort(int[] a, int l, int r) {',
+            '  if (l < r) {',
+            '    int m = l + (r - l) / 2;',
+            '    mergeSort(a, l, m);',
+            '    mergeSort(a, m + 1, r);',
+            '    merge(a, l, m, r);',
+            '  }',
+            '}'
+          ],
+          map: [12, 13, 14, 15, 16, 6]
+        },
+        py: {
+          lines: [
+            'def merge(a, l, m, r):',
+            '    L = a[l:m+1]',
+            '    R = a[m+1:r+1]',
+            '    i = j = 0',
+            '    k = l',
+            '    while i < len(L) and j < len(R):',
+            '        if L[i] <= R[j]:',
+            '            a[k] = L[i]; i += 1',
+            '        else:',
+            '            a[k] = R[j]; j += 1',
+            '        k += 1',
+            '    while i < len(L):',
+            '        a[k] = L[i]; i += 1; k += 1',
+            '    while j < len(R):',
+            '        a[k] = R[j]; j += 1; k += 1',
+            '',
+            'def merge_sort(a, l, r):',
+            '    if l < r:',
+            '        m = (l + r) // 2',
+            '        merge_sort(a, l, m)',
+            '        merge_sort(a, m + 1, r)',
+            '        merge(a, l, m, r)'
+          ],
+          map: [16, 17, 18, 19, 20, 5]
+        }
+      },
+      run: mergeSort
+    },
+    heap: {
+      name: '堆排序',
+      avg: 'O(n log n)', worst: 'O(n log n)', space: 'O(1)', stable: '不稳定', inPlace: '是',
+      pseudo: [
+        'heapSort(arr):',
+        '  for i = n/2-1 down to 0: heapify(arr, n, i)',
+        '  for i = n-1 down to 1:',
+        '    swap(arr[0], arr[i])',
+        '    heapify(arr, i, 0)',
+        'heapify(arr, n, i):',
+        '  largest=i; l=2i+1; r=2i+2',
+        '  if l<n and arr[l]>arr[largest]: largest=l',
+        '  if r<n and arr[r]>arr[largest]: largest=r',
+        '  if largest!=i: swap; heapify(arr, n, largest)'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void heapify(int a[], int n, int i) {',
+            '  int largest = i;',
+            '  int l = 2 * i + 1;',
+            '  int r = 2 * i + 2;',
+            '  if (l < n && a[l] > a[largest]) largest = l;',
+            '  if (r < n && a[r] > a[largest]) largest = r;',
+            '  if (largest != i) {',
+            '    int t = a[i]; a[i] = a[largest]; a[largest] = t;',
+            '    heapify(a, n, largest);',
+            '  }',
+            '}',
+            'void heapSort(int a[], int n) {',
+            '  for (int i = n / 2 - 1; i >= 0; i--)',
+            '    heapify(a, n, i);',
+            '  for (int i = n - 1; i > 0; i--) {',
+            '    int t = a[0]; a[0] = a[i]; a[i] = t;',
+            '    heapify(a, i, 0);',
+            '  }',
+            '}'
+          ],
+          map: [11, 12, 14, 15, 16, 0, 4, 5, 5, 7]
+        },
+        cpp: {
+          lines: [
+            'void heapify(vector<int>& a, int n, int i) {',
+            '  int largest = i;',
+            '  int l = 2 * i + 1;',
+            '  int r = 2 * i + 2;',
+            '  if (l < n && a[l] > a[largest]) largest = l;',
+            '  if (r < n && a[r] > a[largest]) largest = r;',
+            '  if (largest != i) {',
+            '    swap(a[i], a[largest]);',
+            '    heapify(a, n, largest);',
+            '  }',
+            '}',
+            'void heapSort(vector<int>& a) {',
+            '  int n = a.size();',
+            '  for (int i = n / 2 - 1; i >= 0; i--)',
+            '    heapify(a, n, i);',
+            '  for (int i = n - 1; i > 0; i--) {',
+            '    swap(a[0], a[i]);',
+            '    heapify(a, i, 0);',
+            '  }',
+            '}'
+          ],
+          map: [11, 13, 15, 16, 17, 0, 4, 5, 5, 7]
+        },
+        java: {
+          lines: [
+            'static void heapify(int[] a, int n, int i) {',
+            '  int largest = i;',
+            '  int l = 2 * i + 1;',
+            '  int r = 2 * i + 2;',
+            '  if (l < n && a[l] > a[largest]) largest = l;',
+            '  if (r < n && a[r] > a[largest]) largest = r;',
+            '  if (largest != i) {',
+            '    int t = a[i]; a[i] = a[largest]; a[largest] = t;',
+            '    heapify(a, n, largest);',
+            '  }',
+            '}',
+            'static void heapSort(int[] a) {',
+            '  int n = a.length;',
+            '  for (int i = n / 2 - 1; i >= 0; i--)',
+            '    heapify(a, n, i);',
+            '  for (int i = n - 1; i > 0; i--) {',
+            '    int t = a[0]; a[0] = a[i]; a[i] = t;',
+            '    heapify(a, i, 0);',
+            '  }',
+            '}'
+          ],
+          map: [11, 13, 15, 16, 17, 0, 4, 5, 5, 7]
+        },
+        py: {
+          lines: [
+            'def heapify(a, n, i):',
+            '    largest = i',
+            '    l = 2 * i + 1',
+            '    r = 2 * i + 2',
+            '    if l < n and a[l] > a[largest]:',
+            '        largest = l',
+            '    if r < n and a[r] > a[largest]:',
+            '        largest = r',
+            '    if largest != i:',
+            '        a[i], a[largest] = a[largest], a[i]',
+            '        heapify(a, n, largest)',
+            '',
+            'def heap_sort(a):',
+            '    n = len(a)',
+            '    for i in range(n // 2 - 1, -1, -1):',
+            '        heapify(a, n, i)',
+            '    for i in range(n - 1, 0, -1):',
+            '        a[0], a[i] = a[i], a[0]',
+            '        heapify(a, i, 0)'
+          ],
+          map: [12, 14, 16, 17, 18, 0, 4, 6, 6, 9]
+        }
+      },
+      run: heapSort
+    },
+    radix: {
+      name: '基数排序',
+      avg: 'O(d(n+k))', worst: 'O(d(n+k))', space: 'O(n+k)', stable: '稳定', inPlace: '否',
+      pseudo: [
+        'radixSort(arr):',
+        '  max = max(arr)',
+        '  for exp = 1; max/exp > 0; exp *= 10:',
+        '    countSort(arr, exp)',
+        'countSort(arr, exp):',
+        '  count[10] = {0}',
+        '  for i: count[digit(arr[i], exp)]++',
+        '  累加 count; 逆序扫描放入 output[]',
+        '  回写 output 到 arr'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void countSort(int a[], int n, int exp) {',
+            '  int output[n], count[10] = {0};',
+            '  for (int i = 0; i < n; i++)',
+            '    count[(a[i] / exp) % 10]++;',
+            '  for (int i = 1; i < 10; i++)',
+            '    count[i] += count[i - 1];',
+            '  for (int i = n - 1; i >= 0; i--) {',
+            '    int d = (a[i] / exp) % 10;',
+            '    output[--count[d]] = a[i];',
+            '  }',
+            '  for (int i = 0; i < n; i++)',
+            '    a[i] = output[i];',
+            '}',
+            'void radixSort(int a[], int n) {',
+            '  int max = a[0];',
+            '  for (int i = 1; i < n; i++)',
+            '    if (a[i] > max) max = a[i];',
+            '  for (int exp = 1; max / exp > 0; exp *= 10)',
+            '    countSort(a, n, exp);',
+            '}'
+          ],
+          map: [13, 15, 17, 18, 1, 3, 6, 10]
+        },
+        cpp: {
+          lines: [
+            'void countSort(vector<int>& a, int exp) {',
+            '  int n = a.size();',
+            '  vector<int> output(n), count(10, 0);',
+            '  for (int i = 0; i < n; i++)',
+            '    count[(a[i] / exp) % 10]++;',
+            '  for (int i = 1; i < 10; i++)',
+            '    count[i] += count[i - 1];',
+            '  for (int i = n - 1; i >= 0; i--) {',
+            '    int d = (a[i] / exp) % 10;',
+            '    output[--count[d]] = a[i];',
+            '  }',
+            '  for (int i = 0; i < n; i++)',
+            '    a[i] = output[i];',
+            '}',
+            'void radixSort(vector<int>& a) {',
+            '  int max = *max_element(a.begin(), a.end());',
+            '  for (int exp = 1; max / exp > 0; exp *= 10)',
+            '    countSort(a, exp);',
+            '}'
+          ],
+          map: [13, 14, 15, 16, 2, 4, 7, 10]
+        },
+        java: {
+          lines: [
+            'static void countSort(int[] a, int n, int exp) {',
+            '  int[] output = new int[n];',
+            '  int[] count = new int[10];',
+            '  for (int i = 0; i < n; i++)',
+            '    count[(a[i] / exp) % 10]++;',
+            '  for (int i = 1; i < 10; i++)',
+            '    count[i] += count[i - 1];',
+            '  for (int i = n - 1; i >= 0; i--) {',
+            '    int d = (a[i] / exp) % 10;',
+            '    output[--count[d]] = a[i];',
+            '  }',
+            '  for (int i = 0; i < n; i++)',
+            '    a[i] = output[i];',
+            '}',
+            'static void radixSort(int[] a) {',
+            '  int n = a.length;',
+            '  int max = a[0];',
+            '  for (int i = 1; i < n; i++)',
+            '    if (a[i] > max) max = a[i];',
+            '  for (int exp = 1; max / exp > 0; exp *= 10)',
+            '    countSort(a, n, exp);',
+            '}'
+          ],
+          map: [13, 16, 18, 19, 2, 4, 7, 10]
+        },
+        py: {
+          lines: [
+            'def count_sort(a, exp):',
+            '    n = len(a)',
+            '    output = [0] * n',
+            '    count = [0] * 10',
+            '    for i in range(n):',
+            '        count[(a[i] // exp) % 10] += 1',
+            '    for i in range(1, 10):',
+            '        count[i] += count[i - 1]',
+            '    for i in range(n - 1, -1, -1):',
+            '        d = (a[i] // exp) % 10',
+            '        count[d] -= 1',
+            '        output[count[d]] = a[i]',
+            '    for i in range(n):',
+            '        a[i] = output[i]',
+            '',
+            'def radix_sort(a):',
+            '    mx = max(a)',
+            '    exp = 1',
+            '    while mx // exp > 0:',
+            '        count_sort(a, exp)',
+            '        exp *= 10'
+          ],
+          map: [15, 16, 18, 19, 3, 5, 8, 13]
+        }
+      },
+      run: radixSort
+    },
+    bucket: {
+      name: '桶排序',
+      avg: 'O(n+k)', worst: 'O(n²)', space: 'O(n+k)', stable: '稳定', inPlace: '否',
+      pseudo: [
+        'bucketSort(arr):',
+        '  min=min(arr), max=max(arr)',
+        '  创建 k 个空桶，bucketSize=(max-min)/k',
+        '  for each x in arr: 放入对应桶',
+        '  for each bucket: 桶内插入排序',
+        '  按桶顺序 concatenate 回 arr'
+      ],
+      code: {
+        c: {
+          lines: [
+            'void bucketSort(int a[], int n) {',
+            '  int bucketNum = 5;',
+            '  int min = a[0], max = a[0];',
+            '  for (int i = 1; i < n; i++) {',
+            '    if (a[i] < min) min = a[i];',
+            '    if (a[i] > max) max = a[i];',
+            '  }',
+            '  int size = (max - min + 1) / bucketNum + 1;',
+            '  int buckets[5][100], cnt[5] = {0};',
+            '  for (int i = 0; i < n; i++) {',
+            '    int idx = (a[i] - min) / size;',
+            '    buckets[idx][cnt[idx]++] = a[i];',
+            '  }',
+            '  for (int b = 0; b < bucketNum; b++) {',
+            '    for (int i = 1; i < cnt[b]; i++) {',
+            '      int key = buckets[b][i], j = i - 1;',
+            '      while (j >= 0 && buckets[b][j] > key) {',
+            '        buckets[b][j+1] = buckets[b][j]; j--;',
+            '      }',
+            '      buckets[b][j+1] = key;',
+            '    }',
+            '  }',
+            '  int k = 0;',
+            '  for (int b = 0; b < bucketNum; b++)',
+            '    for (int i = 0; i < cnt[b]; i++)',
+            '      a[k++] = buckets[b][i];',
+            '}'
+          ],
+          map: [0, 2, 8, 10, 15, 22]
+        },
+        cpp: {
+          lines: [
+            'void bucketSort(vector<int>& a) {',
+            '  int n = a.size();',
+            '  int bucketNum = 5;',
+            '  int minVal = *min_element(a.begin(), a.end());',
+            '  int maxVal = *max_element(a.begin(), a.end());',
+            '  int size = (maxVal - minVal + 1) / bucketNum + 1;',
+            '  vector<vector<int>> buckets(bucketNum);',
+            '  for (int i = 0; i < n; i++) {',
+            '    int idx = (a[i] - minVal) / size;',
+            '    buckets[idx].push_back(a[i]);',
+            '  }',
+            '  for (auto& b : buckets)',
+            '    sort(b.begin(), b.end());',
+            '  int k = 0;',
+            '  for (auto& b : buckets)',
+            '    for (int x : b)',
+            '      a[k++] = x;',
+            '}'
+          ],
+          map: [0, 3, 6, 8, 11, 15]
+        },
+        java: {
+          lines: [
+            'public static void bucketSort(int[] a) {',
+            '  int n = a.length;',
+            '  int bucketNum = 5;',
+            '  int min = a[0], max = a[0];',
+            '  for (int i = 1; i < n; i++) {',
+            '    if (a[i] < min) min = a[i];',
+            '    if (a[i] > max) max = a[i];',
+            '  }',
+            '  int size = (max - min + 1) / bucketNum + 1;',
+            '  ArrayList<Integer>[] buckets = new ArrayList[bucketNum];',
+            '  for (int i = 0; i < bucketNum; i++) buckets[i] = new ArrayList<>();',
+            '  for (int i = 0; i < n; i++) {',
+            '    int idx = (a[i] - min) / size;',
+            '    buckets[idx].add(a[i]);',
+            '  }',
+            '  for (ArrayList<Integer> b : buckets)',
+            '    Collections.sort(b);',
+            '  int k = 0;',
+            '  for (ArrayList<Integer> b : buckets)',
+            '    for (int x : b)',
+            '      a[k++] = x;',
+            '}'
+          ],
+          map: [0, 3, 9, 12, 16, 20]
+        },
+        py: {
+          lines: [
+            'def bucket_sort(a):',
+            '    n = len(a)',
+            '    bucket_num = 5',
+            '    min_val, max_val = min(a), max(a)',
+            '    size = (max_val - min_val + 1) // bucket_num + 1',
+            '    buckets = [[] for _ in range(bucket_num)]',
+            '    for x in a:',
+            '        idx = (x - min_val) // size',
+            '        buckets[idx].append(x)',
+            '    for b in buckets:',
+            '        b.sort()',
+            '    k = 0',
+            '    for b in buckets:',
+            '        for x in b:',
+            '            a[k] = x',
+            '            k += 1'
+          ],
+          map: [0, 3, 5, 7, 10, 14]
+        }
+      },
+      run: bucketSort
+    }
+  };
+
+  /* ===== 步骤录制辅助变量（算法运行期使用） ===== */
+  let ARR = [];                  // 工作数组
+  let CMP = 0, SWAP = 0;          // 比较次数 / 交换(移动)次数
+  let SORTED = new Set();         // 已排序下标集合
+  let HL = { compare: [], pivot: null, mark: [] }; // 高亮信息
+  let PSEUDO_LINE = -1;
+
+  function resetRecorder() {
+    STEPS = [];
+    CMP = 0; SWAP = 0;
+    SORTED = new Set();
+    HL = { compare: [], pivot: null, mark: [] };
+    PSEUDO_LINE = -1;
+  }
+
+  // 录制一个快照步骤
+  function snap(desc, line) {
+    STEPS.push({
+      array: ARR.slice(),
+      compare: HL.compare.slice(),
+      pivot: HL.pivot,
+      mark: HL.mark.slice(),
+      sorted: Array.from(SORTED),
+      line: (line === undefined ? PSEUDO_LINE : line),
+      desc: desc,
+      cmp: CMP,
+      swap: SWAP
+    });
+  }
+
+  /* ===== 1. 冒泡排序 ===== */
+  function bubbleSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = 0; j < n - i - 1; j++) {
+        HL.compare = [j, j + 1];
+        CMP++;
+        snap('比较 arr[' + j + ']=' + ARR[j] + ' 与 arr[' + (j + 1) + ']=' + ARR[j + 1], 2);
+        if (ARR[j] > ARR[j + 1]) {
+          const t = ARR[j]; ARR[j] = ARR[j + 1]; ARR[j + 1] = t;
+          SWAP++;
+          snap('交换 arr[' + j + '] 与 arr[' + (j + 1) + ']', 3);
+        }
+      }
+      SORTED.add(n - i - 1);
+    }
+    SORTED.add(0);
+    HL.compare = [];
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 2. 插入排序 ===== */
+  function insertionSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    SORTED.add(0);
+    snap('初始数组：' + ARR.join(', ') + '，arr[0] 视为已排序', -1);
+    for (let i = 1; i < n; i++) {
+      const key = ARR[i];
+      let j = i - 1;
+      HL.compare = [i];
+      snap('取出 key = arr[' + i + '] = ' + key + '，准备插入有序前段', 1);
+      while (j >= 0 && ARR[j] > key) {
+        CMP++;
+        HL.compare = [j, j + 1];
+        snap('arr[' + j + ']=' + ARR[j] + ' > key=' + key + '，元素右移', 2);
+        ARR[j + 1] = ARR[j];
+        SWAP++;
+        snap('arr[' + (j + 1) + '] = arr[' + j + '] = ' + ARR[j + 1], 3);
+        j--;
+      }
+      if (j >= 0) CMP++;  // 最后一次比较失败也算一次
+      ARR[j + 1] = key;
+      HL.compare = [];
+      HL.mark = [j + 1];
+      snap('将 key=' + key + ' 放入 arr[' + (j + 1) + ']', 4);
+      HL.mark = [];
+      SORTED.add(i);
+    }
+    HL.compare = [];
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 3. 选择排序 ===== */
+  function selectionSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+    for (let i = 0; i < n - 1; i++) {
+      let min = i;
+      HL.pivot = i;
+      snap('第 ' + (i + 1) + ' 轮：在 [' + i + ', ' + (n - 1) + '] 中找最小值，初始 min=' + i, 1);
+      for (let j = i + 1; j < n; j++) {
+        CMP++;
+        HL.compare = [min, j];
+        snap('比较 arr[' + j + ']=' + ARR[j] + ' 与 当前最小 arr[' + min + ']=' + ARR[min], 3);
+        if (ARR[j] < ARR[min]) {
+          min = j;
+          snap('发现更小，更新 min = ' + min, 4);
+        }
+      }
+      HL.compare = [i, min];
+      if (min !== i) {
+        const t = ARR[i]; ARR[i] = ARR[min]; ARR[min] = t;
+        SWAP++;
+        snap('交换 arr[' + i + '] 与 arr[' + min + ']，最小元素就位', 5);
+      } else {
+        snap('arr[' + i + '] 已是本区间最小，无需交换', 5);
+      }
+      SORTED.add(i);
+      HL.pivot = null;
+      HL.compare = [];
+    }
+    SORTED.add(n - 1);
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 4. 希尔排序 ===== */
+  function shellSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+    let gap = Math.floor(n / 2);
+    while (gap > 0) {
+      snap('当前步长 gap = ' + gap, 1);
+      for (let i = gap; i < n; i++) {
+        const temp = ARR[i];
+        let j = i;
+        HL.compare = [i];
+        snap('取出 temp = arr[' + i + '] = ' + temp + '，跨 gap 向左插入排序', 3);
+        while (j >= gap && ARR[j - gap] > temp) {
+          CMP++;
+          HL.compare = [j - gap, j];
+          snap('arr[' + (j - gap) + ']=' + ARR[j - gap] + ' > temp=' + temp + '，右移 gap 位', 5);
+          ARR[j] = ARR[j - gap];
+          SWAP++;
+          snap('arr[' + j + '] = arr[' + (j - gap) + '] = ' + ARR[j], 6);
+          j -= gap;
+        }
+        if (j >= gap) CMP++;
+        ARR[j] = temp;
+        HL.compare = [];
+        HL.mark = [j];
+        snap('将 temp=' + temp + ' 放入 arr[' + j + ']', 7);
+        HL.mark = [];
+      }
+      gap = Math.floor(gap / 2);
+    }
+    for (let i = 0; i < n; i++) SORTED.add(i);
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 5. 快速排序 ===== */
+  function quickSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+
+    function partition(low, high) {
+      const pivot = ARR[high];
+      HL.pivot = high;
+      snap('选取基准 pivot = arr[' + high + '] = ' + pivot + '，开始分区 [' + low + ', ' + high + ']', 5);
+      let i = low - 1;
+      for (let j = low; j < high; j++) {
+        CMP++;
+        HL.compare = [j, high];
+        snap('比较 arr[' + j + ']=' + ARR[j] + ' 与 pivot=' + pivot, 7);
+        if (ARR[j] <= pivot) {
+          i++;
+          if (i !== j) {
+            const t = ARR[i]; ARR[i] = ARR[j]; ARR[j] = t;
+            SWAP++;
+            snap('arr[' + j + '] <= pivot，交换 arr[' + i + '] 与 arr[' + j + ']', 7);
+          } else {
+            snap('arr[' + j + '] <= pivot，i++ 但无需交换', 7);
+          }
+        }
+      }
+      const t = ARR[i + 1]; ARR[i + 1] = ARR[high]; ARR[high] = t;
+      SWAP++;
+      HL.pivot = null;
+      HL.compare = [i + 1, high];
+      snap('将基准放到最终位置：交换 arr[' + (i + 1) + '] 与 arr[' + high + ']', 8);
+      SORTED.add(i + 1);
+      HL.compare = [];
+      return i + 1;
+    }
+
+    function qs(low, high) {
+      if (low < high) {
+        snap('递归处理子区间 [' + low + ', ' + high + ']', 1);
+        const p = partition(low, high);
+        qs(low, p - 1);
+        qs(p + 1, high);
+      } else if (low === high) {
+        SORTED.add(low);
+        snap('单元素区间 [' + low + '] 已就位', -1);
+      }
+    }
+
+    qs(0, n - 1);
+    for (let i = 0; i < n; i++) SORTED.add(i);
+    HL.compare = [];
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 6. 归并排序 ===== */
+  function mergeSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+
+    function merge(l, m, r) {
+      const L = ARR.slice(l, m + 1);
+      const R = ARR.slice(m + 1, r + 1);
+      snap('归并区间 [' + l + ',' + m + '] 与 [' + (m + 1) + ',' + r + ']', 5);
+      let i = 0, j = 0, k = l;
+      while (i < L.length && j < R.length) {
+        CMP++;
+        HL.compare = [l + i, m + 1 + j];
+        snap('比较 L[' + i + ']=' + L[i] + ' 与 R[' + j + ']=' + R[j], 5);
+        if (L[i] <= R[j]) {
+          ARR[k] = L[i]; i++;
+        } else {
+          ARR[k] = R[j]; j++;
+        }
+        SWAP++;
+        HL.compare = [];
+        HL.mark = [k];
+        snap('写入 arr[' + k + '] = ' + ARR[k], 5);
+        HL.mark = [];
+        k++;
+      }
+      while (i < L.length) {
+        ARR[k] = L[i]; SWAP++;
+        HL.mark = [k];
+        snap('写入剩余 L[' + i + ']=' + L[i] + ' 到 arr[' + k + ']', 5);
+        HL.mark = []; i++; k++;
+      }
+      while (j < R.length) {
+        ARR[k] = R[j]; SWAP++;
+        HL.mark = [k];
+        snap('写入剩余 R[' + j + ']=' + R[j] + ' 到 arr[' + k + ']', 5);
+        HL.mark = []; j++; k++;
+      }
+      HL.compare = [];
+    }
+
+    function ms(l, r) {
+      if (l < r) {
+        const m = Math.floor((l + r) / 2);
+        snap('分治 [' + l + ',' + r + ']，中点 m=' + m, 1);
+        ms(l, m);
+        ms(m + 1, r);
+        merge(l, m, r);
+      }
+    }
+
+    ms(0, n - 1);
+    for (let i = 0; i < n; i++) SORTED.add(i);
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 7. 堆排序 ===== */
+  function heapSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+
+    function heapify(size, i) {
+      let largest = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < size) {
+        CMP++;
+        HL.compare = [l, largest];
+        snap('比较左孩子 arr[' + l + ']=' + ARR[l] + ' 与 arr[' + largest + ']=' + ARR[largest], 6);
+        if (ARR[l] > ARR[largest]) largest = l;
+      }
+      if (r < size) {
+        CMP++;
+        HL.compare = [r, largest];
+        snap('比较右孩子 arr[' + r + ']=' + ARR[r] + ' 与 arr[' + largest + ']=' + ARR[largest], 7);
+        if (ARR[r] > ARR[largest]) largest = r;
+      }
+      HL.compare = [];
+      if (largest !== i) {
+        const t = ARR[i]; ARR[i] = ARR[largest]; ARR[largest] = t;
+        SWAP++;
+        snap('下沉：交换 arr[' + i + '] 与 arr[' + largest + ']', 9);
+        heapify(size, largest);
+      }
+    }
+
+    snap('第 1 阶段：自底向上建大顶堆', 1);
+    for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
+      heapify(n, i);
+    }
+    snap('大顶堆建立完成，堆顶 arr[0]=' + ARR[0] + ' 为最大值', -1);
+    snap('第 2 阶段：依次将堆顶换到末尾并缩堆', 2);
+    for (let i = n - 1; i > 0; i--) {
+      const t = ARR[0]; ARR[0] = ARR[i]; ARR[i] = t;
+      SWAP++;
+      HL.compare = [0, i];
+      snap('交换堆顶 arr[0] 与末尾 arr[' + i + ']，堆规模减为 ' + i, 3);
+      SORTED.add(i);
+      HL.compare = [];
+      heapify(i, 0);
+    }
+    SORTED.add(0);
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 8. 基数排序 ===== */
+  function radixSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    snap('初始数组：' + ARR.join(', '), -1);
+    const max = Math.max.apply(null, ARR);
+    let digit = 1;
+    for (let exp = 1; Math.floor(max / exp) > 0; exp *= 10, digit++) {
+      const output = new Array(n);
+      const count = new Array(10).fill(0);
+      snap('按第 ' + digit + ' 位（exp=' + exp + '）进行计数排序', 2);
+      // 统计每位数字出现次数
+      for (let i = 0; i < n; i++) {
+        const d = Math.floor(ARR[i] / exp) % 10;
+        count[d]++;
+        HL.compare = [i];
+        CMP++;
+        snap('统计 arr[' + i + ']=' + ARR[i] + ' 的当前位数字 = ' + d, 5);
+      }
+      // 累加 count
+      for (let i = 1; i < 10; i++) count[i] += count[i - 1];
+      // 逆序扫描保证稳定性
+      for (let i = n - 1; i >= 0; i--) {
+        const d = Math.floor(ARR[i] / exp) % 10;
+        output[--count[d]] = ARR[i];
+        HL.compare = [i];
+        snap('arr[' + i + ']=' + ARR[i] + ' 数字 ' + d + '，稳定放入 output[' + count[d] + ']', 6);
+      }
+      // 回写
+      for (let i = 0; i < n; i++) {
+        ARR[i] = output[i];
+        HL.mark = [i];
+        SWAP++;
+        snap('回写 arr[' + i + '] = ' + ARR[i], 7);
+      }
+      HL.compare = [];
+      HL.mark = [];
+    }
+    for (let i = 0; i < n; i++) SORTED.add(i);
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 9. 桶排序 ===== */
+  function bucketSort(a) {
+    ARR = a.slice();
+    const n = ARR.length;
+    const BUCKET_NUM = 5;
+    snap('初始数组：' + ARR.join(', '), -1);
+
+    // 找 min/max
+    let min = ARR[0], max = ARR[0];
+    for (let i = 1; i < n; i++) {
+      if (ARR[i] < min) min = ARR[i];
+      if (ARR[i] > max) max = ARR[i];
+    }
+    const bucketSize = Math.max(1, Math.ceil((max - min + 1) / BUCKET_NUM));
+    snap('计算 min=' + min + '，max=' + max + '，创建 ' + BUCKET_NUM + ' 个桶，每个桶宽度=' + bucketSize, 2);
+
+    // 创建空桶
+    const buckets = [];
+    for (let b = 0; b < BUCKET_NUM; b++) buckets.push([]);
+
+    // 分配元素到桶
+    for (let i = 0; i < n; i++) {
+      const bidx = Math.min(BUCKET_NUM - 1, Math.floor((ARR[i] - min) / bucketSize));
+      buckets[bidx].push(ARR[i]);
+      HL.compare = [i];
+      const lo = min + bidx * bucketSize;
+      const hi = lo + bucketSize - 1;
+      snap('元素 arr[' + i + ']=' + ARR[i] + ' 落入桶' + bidx + '（区间[' + lo + ',' + hi + ']）', 3);
+    }
+    HL.compare = [];
+    snap('所有元素分配完毕，各桶内容：' + buckets.map(function(b,i){return '桶'+i+'=['+b.join(',')+']';}).join('，'), 3);
+
+    // 每个桶内插入排序
+    for (let b = 0; b < BUCKET_NUM; b++) {
+      if (buckets[b].length === 0) {
+        snap('桶' + b + ' 为空，跳过', 4);
+        continue;
+      }
+      snap('对桶' + b + ' 进行插入排序：[' + buckets[b].join(',') + ']', 4);
+      const arr = buckets[b];
+      for (let i = 1; i < arr.length; i++) {
+        const key = arr[i];
+        let j = i - 1;
+        while (j >= 0 && arr[j] > key) {
+          arr[j + 1] = arr[j];
+          j--;
+        }
+        arr[j + 1] = key;
+        SWAP++;
+      }
+      snap('桶' + b + ' 排序完成：[' + buckets[b].join(',') + ']', 4);
+    }
+
+    // 按桶顺序收集回 ARR
+    let k = 0;
+    for (let b = 0; b < BUCKET_NUM; b++) {
+      for (let j = 0; j < buckets[b].length; j++) {
+        ARR[k] = buckets[b][j];
+        HL.mark = [k];
+        SORTED.add(k);
+        snap('从桶' + b + ' 取出 ' + buckets[b][j] + '，写回 arr[' + k + ']', 5);
+        k++;
+      }
+    }
+    HL.mark = [];
+    for (let i = 0; i < n; i++) SORTED.add(i);
+    snap('排序完成 ✓', -1);
+  }
+
+  /* ===== 渲染层 ===== */
+  const barsEl = document.getElementById('bars');
+  const codePanelEl = document.getElementById('code-panel');
+  const descEl = document.getElementById('desc');
+  const cmpCountEl = document.getElementById('cmp-count');
+  const swapCountEl = document.getElementById('swap-count');
+  const stepCountEl = document.getElementById('step-count');
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+    });
+  }
+
+  // 简单语法高亮：关键字 / 类型 / 数字 / 注释 / 字符串
+  function highlightCode(line, lang) {
+    var escaped = escapeHtml(line);
+    // 行注释
+    escaped = escaped.replace(/(\/\/.*|#.*)/g, '<span class="tok-com">$1</span>');
+    // 字符串
+    escaped = escaped.replace(/(&quot;.*?&quot;|'.*?')/g, '<span class="tok-str">$1</span>');
+    // 关键字
+    var kw = ['int','void','char','long','short','float','double','unsigned','signed','const',
+      'return','if','else','for','while','do','break','continue','switch','case','default',
+      'struct','class','public','private','protected','static','new','delete','this',
+      'true','false','null','NULL','vector','swap','include','using','namespace','std',
+      'def','import','from','range','len','max','min','print','elif','lambda','yield',
+      'extends','super','throws','try','catch','finally','throw','boolean','byte','short',
+      'Integer','System','out','println','public','private','protected','static','void',
+      'main','String','args'];
+    var kwRe = new RegExp('\\b(' + kw.join('|') + ')\\b', 'g');
+    escaped = escaped.replace(kwRe, '<span class="tok-kw">$1</span>');
+    // 数字
+    escaped = escaped.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+    return escaped;
+  }
+
+  function renderCode(algoKey, activeLogicLine) {
+    var algo = ALGORITHMS[algoKey];
+    var code = algo.code[currentLang];
+    var map = code.map;
+    // 逻辑行 -> 实际代码行
+    var activeLine = -1;
+    if (activeLogicLine >= 0 && activeLogicLine < map.length) {
+      activeLine = map[activeLogicLine];
+    }
+    codePanelEl.innerHTML = code.lines.map(function (line, idx) {
+      var cls = idx === activeLine ? 'code-line active' : 'code-line';
+      return '<div class="' + cls + '"><span class="ln">' + (idx + 1) + '</span><span>' + highlightCode(line, currentLang) + '</span></div>';
+    }).join('');
+    // 自动滚动到当前行
+    if (activeLine >= 0) {
+      var activeEl = codePanelEl.querySelector('.code-line.active');
+      if (activeEl) {
+        var panelRect = codePanelEl.getBoundingClientRect();
+        var elRect = activeEl.getBoundingClientRect();
+        if (elRect.top < panelRect.top || elRect.bottom > panelRect.bottom) {
+          activeEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+    }
+  }
+
+  function renderStep(step) {
+    if (!step) {
+      barsEl.innerHTML = '<div class="empty">请生成数组</div>';
+      codePanelEl.innerHTML = '';
+      descEl.textContent = '—';
+      cmpCountEl.textContent = '0';
+      swapCountEl.textContent = '0';
+      stepCountEl.textContent = '0 / 0';
+      return;
+    }
+    const max = Math.max.apply(null, step.array.concat([1]));
+    barsEl.innerHTML = step.array.map(function (v, idx) {
+      let color = 'var(--bar)';
+      if (step.sorted.indexOf(idx) >= 0) color = 'var(--green)';
+      if (step.mark && step.mark.indexOf(idx) >= 0) color = 'var(--yellow)';
+      if (step.pivot === idx) color = 'var(--orange)';
+      if (step.compare.indexOf(idx) >= 0) color = 'var(--red)';
+      const h = Math.max(8, (v / max) * 100);
+      return '<div class="bar-col">' +
+        '<span class="bar-val">' + v + '</span>' +
+        '<div class="bar" style="height:' + h + '%;background:' + color + '"></div>' +
+        '</div>';
+    }).join('');
+    renderCode(currentAlgo, step.line);
+    descEl.textContent = step.desc;
+    cmpCountEl.textContent = step.cmp;
+    swapCountEl.textContent = step.swap;
+    stepCountEl.textContent = (stepIndex + 1) + ' / ' + STEPS.length;
+  }
+
+  /* ===== 数组生成 ===== */
+  function generateArray(size) {
+    const arr = [];
+    for (let i = 0; i < size; i++) {
+      arr.push(Math.floor(Math.random() * 90) + 10); // 10-99
+    }
+    return arr;
+  }
+
+  function regenerateArray() {
+    const size = parseInt(document.getElementById('size-slider').value, 10);
+    currentArray = generateArray(size);
+  }
+
+  /* ===== 播放控制 ===== */
+  function rebuild() {
+    if (!currentArray) regenerateArray();
+    const algo = ALGORITHMS[currentAlgo];
+    resetRecorder();
+    algo.run(currentArray.slice());
+    stepIndex = 0;
+    renderStep(STEPS[0] || null);
+  }
+
+  function stepForward() {
+    if (STEPS.length === 0) return;
+    if (stepIndex < STEPS.length - 1) {
+      stepIndex++;
+      renderStep(STEPS[stepIndex]);
+    } else {
+      pause();
+    }
+  }
+
+  function play() {
+    if (STEPS.length === 0) return;
+    if (stepIndex >= STEPS.length - 1) {
+      stepIndex = -1; // 已到末尾则从头播放
+    }
+    playing = true;
+    document.getElementById('btn-play').textContent = '暂停';
+    const speed = parseInt(document.getElementById('speed-slider').value, 10);
+    timer = setInterval(stepForward, speed);
+  }
+
+  function pause() {
+    playing = false;
+    if (timer) { clearInterval(timer); timer = null; }
+    document.getElementById('btn-play').textContent = '自动播放';
+  }
+
+  function reset() {
+    pause();
+    stepIndex = 0;
+    if (STEPS.length > 0) renderStep(STEPS[0]);
+  }
+
+  /* ===== 初始化 ===== */
+  function init() {
+    // 填充算法下拉框
+    const sel = document.getElementById('algo-select');
+    Object.keys(ALGORITHMS).forEach(function (key) {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = ALGORITHMS[key].name;
+      sel.appendChild(opt);
+    });
+    // 填充对比表
+    const tbody = document.querySelector('#cmp-table tbody');
+    let html = '';
+    Object.keys(ALGORITHMS).forEach(function (key) {
+      const a = ALGORITHMS[key];
+      html += '<tr' + (key === 'bubble' ? ' class="active"' : '') + ' data-key="' + key + '">' +
+        '<td>' + a.name + '</td><td>' + a.avg + '</td><td>' + a.worst + '</td>' +
+        '<td>' + a.space + '</td><td>' + a.stable + '</td><td>' + a.inPlace + '</td></tr>';
+    });
+    tbody.innerHTML = html;
+    // 事件：切换算法（保留当前数组以便对比）
+    sel.addEventListener('change', function () {
+      currentAlgo = sel.value;
+      document.querySelectorAll('#cmp-table tbody tr').forEach(function (tr) {
+        tr.classList.toggle('active', tr.dataset.key === currentAlgo);
+      });
+      pause();
+      rebuild();
+    });
+    // 事件：数组大小滑块
+    document.getElementById('size-slider').addEventListener('input', function (e) {
+      document.getElementById('size-val').textContent = e.target.value;
+    });
+    document.getElementById('size-slider').addEventListener('change', function () {
+      pause();
+      regenerateArray();
+      rebuild();
+    });
+    // 事件：速度滑块
+    document.getElementById('speed-slider').addEventListener('input', function (e) {
+      const v = parseInt(e.target.value, 10);
+      document.getElementById('speed-val').textContent = v < 120 ? '快' : (v < 350 ? '中' : '慢');
+      if (playing) {
+        clearInterval(timer);
+        timer = setInterval(stepForward, v);
+      }
+    });
+    // 事件：按钮
+    document.getElementById('btn-generate').addEventListener('click', function () {
+      pause();
+      regenerateArray();
+      rebuild();
+    });
+    document.getElementById('btn-step').addEventListener('click', function () {
+      pause();
+      stepForward();
+    });
+    document.getElementById('btn-play').addEventListener('click', function () {
+      if (playing) pause(); else play();
+    });
+    document.getElementById('btn-reset').addEventListener('click', reset);
+    // 事件：语言 Tab 切换
+    document.querySelectorAll('.lang-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.lang-tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        currentLang = tab.dataset.lang;
+        if (stepIndex >= 0 && stepIndex < STEPS.length) {
+          renderStep(STEPS[stepIndex]);
+        }
+      });
+    });
+    // 首次构建
+    rebuild();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B+ 树插入与删除可视化</title>
+<!-- D3.js CDN：树布局与可视化 -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  /* ====== 全局样式：深色渐变背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 4px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle { text-align: center; color: #94a3b8; font-size: 0.85rem; margin-bottom: 14px; }
+
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #fbbf24;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #334155;
+  }
+
+  /* ====== 配置参数 ====== */
+  .params { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  .param-item { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input, .param-item select {
+    background: #0f172a; border: 1px solid #475569; color: #e2e8f0;
+    padding: 4px 6px; border-radius: 5px; font-size: 0.85rem;
+  }
+  .param-item input[type="number"] { width: 70px; }
+  .param-item input[type="text"] { width: 260px; }
+  .param-item input:focus, .param-item select:focus { outline: none; border-color: #60a5fa; }
+
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6; color: #fff; border: none;
+    padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    font-size: 0.85rem; transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; } .btn.green:hover { background: #059669; }
+  .btn.orange { background: #f59e0b; } .btn.orange:hover { background: #d97706; }
+  .btn.red { background: #ef4444; } .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; } .btn.gray:hover { background: #475569; }
+  .btn.purple { background: #8b5cf6; } .btn.purple:hover { background: #7c3aed; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px; align-items: center; }
+
+  /* ====== 树展示 ====== */
+  #tree-container {
+    background: #0f172a; border-radius: 8px; padding: 10px;
+    overflow: auto; min-height: 420px; max-height: 560px;
+  }
+  #tree-svg { display: block; }
+  .link { fill: none; stroke: #475569; stroke-width: 1.5; }
+  .leaf-link { fill: none; stroke: #fbbf24; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .node rect { stroke-width: 1.5; }
+  .node-internal rect { fill: rgba(59, 130, 246, 0.28); stroke: #3b82f6; }
+  .node-leaf rect { fill: rgba(16, 185, 129, 0.28); stroke: #10b981; }
+  .node text {
+    fill: #e2e8f0; font-family: "Courier New", monospace;
+    font-size: 12px; text-anchor: middle;
+  }
+  .node-sep { stroke-opacity: 0.5; }
+
+  /* ====== 统计信息 ====== */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+  }
+  .info-grid > div {
+    background: #0f172a; border: 1px solid #334155;
+    border-radius: 6px; padding: 8px 12px; font-size: 0.85rem;
+  }
+  .info-grid > div span { color: #94a3b8; }
+  .info-grid > div strong {
+    color: #fbbf24; font-family: "Courier New", monospace; margin-left: 6px;
+  }
+
+  /* ====== 日志 ====== */
+  .log-area {
+    background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+    padding: 8px; height: 180px; overflow-y: auto;
+    font-family: "Courier New", monospace; font-size: 0.8rem; line-height: 1.6;
+  }
+  .log-line { padding: 2px 0; word-break: break-all; }
+  .log-line.info { color: #cbd5e1; }
+  .log-line.ok { color: #34d399; }
+  .log-line.fail { color: #f87171; }
+  .log-line.warn { color: #fbbf24; }
+
+  /* ====== 说明区 ====== */
+  .info-list { color: #cbd5e1; font-size: 0.85rem; padding-left: 20px; }
+  .info-list li { margin: 4px 0; }
+  .info-list strong { color: #60a5fa; }
+  .info-list ul { margin-left: 20px; padding-left: 10px; }
+
+  /* ====== 移动端适配 ====== */
+  @media (max-width: 720px) {
+    h1 { font-size: 1.15rem; }
+    .param-item input[type="text"] { width: 200px; }
+    .param-item input[type="number"] { width: 60px; }
+    .log-area { height: 140px; font-size: 0.7rem; }
+    .panel { padding: 10px; }
+    .info-grid { grid-template-columns: 1fr 1fr; }
+    .node text { font-size: 10px; }
+    #tree-container { min-height: 320px; max-height: 460px; }
+    .btn { padding: 5px 10px; font-size: 0.78rem; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>B+ 树插入与删除可视化</h1>
+  <p class="subtitle">B+ Tree Insertion &amp; Deletion · 王道教材定义（n 关键字对应 n 棵子树）</p>
+
+  <!-- 配置与控制 -->
+  <div class="panel">
+    <div class="panel-title">⚙️ 配置与控制</div>
+    <div class="params">
+      <div class="param-item">
+        <label>阶 m：</label>
+        <select id="order-select">
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <div class="param-item">
+        <label>插入序列：</label>
+        <input type="text" id="seq-input" value="5, 8, 1, 7, 3, 12, 9, 6, 10, 4, 2">
+      </div>
+      <div class="param-item">
+        <label>单值：</label>
+        <input type="number" id="single-input" placeholder="数字">
+        <button class="btn green" id="btn-insert-one">插入</button>
+        <button class="btn red" id="btn-delete-one">删除</button>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn purple" id="btn-load-seq">▶ 加载序列</button>
+      <button class="btn green" id="btn-step">⏭ 单步</button>
+      <button class="btn" id="btn-play">⏵ 自动</button>
+      <button class="btn orange" id="btn-reset">↺ 重置</button>
+      <button class="btn gray" id="btn-example">📚 典型分裂示例</button>
+      <div class="param-item">
+        <label>速度：</label>
+        <select id="speed-select">
+          <option value="1500">慢</option>
+          <option value="900" selected>中</option>
+          <option value="500">快</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 树展示 -->
+  <div class="panel">
+    <div class="panel-title">🌳 B+ 树结构图（蓝色=内部节点 / 绿色=叶子 / 黄虚线=叶子链表）</div>
+    <div id="tree-container">
+      <svg id="tree-svg" width="100%" height="420"></svg>
+    </div>
+  </div>
+
+  <!-- 实时统计 -->
+  <div class="panel">
+    <div class="panel-title">📊 实时统计</div>
+    <div class="info-grid">
+      <div><span>树高：</span><strong id="info-height">1</strong></div>
+      <div><span>节点总数：</span><strong id="info-nodes">1</strong></div>
+      <div><span>叶子节点：</span><strong id="info-leaves">1</strong></div>
+      <div><span>根节点 keys：</span><strong id="info-root">∅</strong></div>
+      <div><span>关键字总数：</span><strong id="info-keys">0</strong></div>
+      <div><span>阶 m：</span><strong id="info-m">3</strong></div>
+    </div>
+    <div style="margin-top: 10px;">
+      <div style="color:#94a3b8; font-size: 0.85rem;">叶节点链表序列（升序遍历）：</div>
+      <div id="leaf-seq" style="font-family: 'Courier New', monospace; color: #34d399; margin-top: 4px; word-break: break-all; padding: 6px; background: #0f172a; border-radius: 4px; min-height: 24px;"></div>
+    </div>
+  </div>
+
+  <!-- 日志 -->
+  <div class="panel">
+    <div class="panel-title">📜 操作日志</div>
+    <div class="log-area" id="log-area"></div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="panel">
+    <div class="panel-title">📖 算法说明</div>
+    <ul class="info-list">
+      <li><strong>B+ 树定义（王道）：</strong>m 阶 B+ 树每个节点最多 m 个关键字，最少 ⌈m/2⌉ 个关键字；内部节点有 n 个关键字就有 n 棵子树；所有叶子在同一层，且通过链表连接</li>
+      <li><strong>B 树 vs B+ 树区别：</strong>
+        <ul>
+          <li>B+ 树所有数据只在叶子节点，内部节点仅作索引；B 树数据可存在于所有节点</li>
+          <li>B+ 树叶子节点用链表连接，支持顺序遍历；B 树无此结构</li>
+          <li>B+ 树内部节点关键字是子树最大关键字的副本；B 树关键字是真实数据</li>
+          <li>B+ 树非根内部节点至少 ⌈m/2⌉ 棵子树；B 树至少 ⌈m/2⌉ 棵子树（结构相同）</li>
+        </ul>
+      </li>
+      <li><strong>插入：</strong>从根到叶查找位置，叶满则分裂。叶分裂时上提右叶最小键（在右叶中保留）；内部节点分裂时中间键上提（不在子节点保留）</li>
+      <li><strong>删除：</strong>从叶删除，若节点关键字数 &lt; ⌈m/2⌉ 则先向兄弟借，借不到则合并</li>
+      <li><strong>为什么数据库索引用 B+ 树：</strong>
+        <ul>
+          <li>范围查询高效：叶子链表可直接顺序遍历</li>
+          <li>磁盘 IO 友好：内部节点无数据，单页可存更多索引，树更矮</li>
+          <li>查询稳定：所有查询都到叶子节点，时间复杂度稳定 O(log n)</li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * B+ 树插入与删除可视化（D3.js 实现）
+ * - 按王道教材定义：n 个关键字对应 n 棵子树
+ * - 内部节点 keys[i] = children[i] 子树的最大关键字
+ * - 叶子节点通过 next 指针形成链表
+ * ============================================================ */
+
+/* ============ B+ 树节点类 ============ */
+class BPlusNode {
+  constructor(leaf = false) {
+    this.leaf = leaf;            // 是否叶子
+    this.keys = [];              // 关键字数组
+    this.children = [];          // 内部节点的子节点数组
+    this.next = null;            // 叶子节点的下一个兄弟（链表）
+    this.parent = null;
+    this._isNew = false;         // 标记新节点（淡入动画用）
+  }
+}
+
+/* ============ B+ 树类 ============ */
+class BPlusTree {
+  constructor(m = 3) {
+    this.m = m;                          // 阶
+    this.maxKeys = m;                    // 每节点最多关键字数（王道定义）
+    this.minKeys = Math.ceil(m / 2);     // 最少关键字数
+    this.root = new BPlusNode(true);
+  }
+
+  /* 查找 key 应插入的叶子节点 */
+  findLeaf(key) {
+    let node = this.root;
+    while (!node.leaf) {
+      let i = 0;
+      while (i < node.keys.length && key >= node.keys[i]) i++;
+      node = node.children[i];
+    }
+    return node;
+  }
+
+  /* 插入关键字 */
+  insert(key) {
+    const leaf = this.findLeaf(key);
+    let pos = 0;
+    while (pos < leaf.keys.length && key > leaf.keys[pos]) pos++;
+    if (pos < leaf.keys.length && leaf.keys[pos] === key) return false; // 重复
+    leaf.keys.splice(pos, 0, key);
+    if (leaf.keys.length > this.maxKeys) {
+      this.splitLeaf(leaf);
+    } else {
+      this.updateMaxKey(leaf);
+    }
+    return true;
+  }
+
+  /* 叶子分裂：上提右叶最小键（在右叶保留） */
+  splitLeaf(leaf) {
+    const mid = Math.ceil(leaf.keys.length / 2);
+    const newLeaf = new BPlusNode(true);
+    newLeaf.keys = leaf.keys.splice(mid);
+    newLeaf.next = leaf.next;
+    leaf.next = newLeaf;
+    newLeaf._isNew = true;
+
+    const leftMax = leaf.keys[leaf.keys.length - 1];
+    const rightMax = newLeaf.keys[newLeaf.keys.length - 1];
+    this.insertIntoParent(leaf, leftMax, rightMax, newLeaf);
+  }
+
+  /* 把分裂产生的新节点插入到父节点 */
+  insertIntoParent(left, leftMax, rightMax, right) {
+    if (left === this.root) {
+      // 创建新根
+      const newRoot = new BPlusNode(false);
+      newRoot.keys = [leftMax, rightMax];
+      newRoot.children = [left, right];
+      left.parent = newRoot;
+      right.parent = newRoot;
+      newRoot._isNew = true;
+      this.root = newRoot;
+      return;
+    }
+    const parent = left.parent;
+    const pos = parent.children.indexOf(left);
+    parent.keys[pos] = leftMax;
+    parent.keys.splice(pos + 1, 0, rightMax);
+    parent.children.splice(pos + 1, 0, right);
+    right.parent = parent;
+    if (parent.keys.length > this.maxKeys) {
+      this.splitInternal(parent);
+    }
+  }
+
+  /* 内部节点分裂：中间键上提，不在子节点保留 */
+  splitInternal(node) {
+    const total = node.keys.length;
+    const mid = Math.floor(total / 2);
+    const newNode = new BPlusNode(false);
+    newNode.keys = node.keys.splice(mid);
+    newNode.children = node.children.splice(mid);
+    newNode.children.forEach(c => c.parent = newNode);
+    newNode._isNew = true;
+
+    const leftMax = node.keys[node.keys.length - 1];
+    const rightMax = newNode.keys[newNode.keys.length - 1];
+    this.insertIntoParent(node, leftMax, rightMax, newNode);
+  }
+
+  /* 递归更新父节点中本节点的 maxKey */
+  updateMaxKey(node) {
+    if (!node.parent) return;
+    if (node.keys.length === 0) return;
+    const pos = node.parent.children.indexOf(node);
+    const newMax = node.keys[node.keys.length - 1];
+    if (node.parent.keys[pos] !== newMax) {
+      node.parent.keys[pos] = newMax;
+      this.updateMaxKey(node.parent);
+    }
+  }
+
+  /* 删除关键字 */
+  delete(key) {
+    const leaf = this.findLeaf(key);
+    const pos = leaf.keys.indexOf(key);
+    if (pos === -1) return false;
+    leaf.keys.splice(pos, 1);
+    if (leaf === this.root) return true;
+    if (leaf.keys.length < this.minKeys) {
+      this.fixUnderflow(leaf);
+    } else if (leaf.keys.length > 0) {
+      this.updateMaxKey(leaf);
+    } else {
+      this.fixUnderflow(leaf);
+    }
+    return true;
+  }
+
+  /* 处理下溢：先借后合并 */
+  fixUnderflow(node) {
+    if (node === this.root) {
+      if (!node.leaf && node.children.length === 1) {
+        this.root = node.children[0];
+        this.root.parent = null;
+      }
+      return;
+    }
+    const parent = node.parent;
+    const pos = parent.children.indexOf(node);
+    const leftSib = pos > 0 ? parent.children[pos - 1] : null;
+    const rightSib = pos < parent.children.length - 1 ? parent.children[pos + 1] : null;
+
+    // 1. 从左兄弟借
+    if (leftSib && leftSib.keys.length > this.minKeys) {
+      const borrowed = leftSib.keys.pop();
+      node.keys.unshift(borrowed);
+      if (!node.leaf) {
+        const movedChild = leftSib.children.pop();
+        node.children.unshift(movedChild);
+        movedChild.parent = node;
+      }
+      parent.keys[pos - 1] = leftSib.keys[leftSib.keys.length - 1];
+      parent.keys[pos] = node.keys[node.keys.length - 1];
+      this.updateMaxKey(parent);
+      return;
+    }
+    // 2. 从右兄弟借
+    if (rightSib && rightSib.keys.length > this.minKeys) {
+      const borrowed = rightSib.keys.shift();
+      node.keys.push(borrowed);
+      if (!node.leaf) {
+        const movedChild = rightSib.children.shift();
+        node.children.push(movedChild);
+        movedChild.parent = node;
+      }
+      parent.keys[pos] = node.keys[node.keys.length - 1];
+      parent.keys[pos + 1] = rightSib.keys[rightSib.keys.length - 1];
+      this.updateMaxKey(parent);
+      return;
+    }
+    // 3. 合并
+    if (leftSib) {
+      this.mergeNodes(leftSib, node, pos - 1);
+    } else if (rightSib) {
+      this.mergeNodes(node, rightSib, pos);
+    }
+
+    // 递归处理父节点
+    if (parent === this.root) {
+      if (!parent.leaf && parent.children.length === 1) {
+        this.root = parent.children[0];
+        this.root.parent = null;
+      }
+    } else if (parent.keys.length < this.minKeys) {
+      this.fixUnderflow(parent);
+    } else {
+      this.updateMaxKey(parent);
+    }
+  }
+
+  /* 合并：把 right 合并到 left，删除分隔关键字和孩子指针 */
+  mergeNodes(left, right, sepIdx) {
+    left.keys = left.keys.concat(right.keys);
+    if (!left.leaf) {
+      left.children = left.children.concat(right.children);
+      right.children.forEach(c => c.parent = left);
+    } else {
+      left.next = right.next;
+    }
+    const parent = left.parent;
+    parent.keys.splice(sepIdx, 1);
+    parent.children.splice(sepIdx + 1, 1);
+  }
+
+  /* 统计：节点数、叶子数、树高、关键字总数 */
+  stats() {
+    let nodes = 0, leaves = 0, height = 0, totalKeys = 0;
+    const traverse = (node, depth) => {
+      nodes++;
+      height = Math.max(height, depth);
+      if (node.leaf) {
+        leaves++;
+        totalKeys += node.keys.length;
+      } else {
+        node.children.forEach(c => traverse(c, depth + 1));
+      }
+    };
+    traverse(this.root, 1);
+    return { nodes, leaves, height, totalKeys };
+  }
+
+  /* 获取叶子链表序列（升序） */
+  leafSeq() {
+    let node = this.root;
+    while (!node.leaf) node = node.children[0];
+    const seq = [];
+    while (node) {
+      seq.push(...node.keys);
+      node = node.next;
+    }
+    return seq;
+  }
+}
+
+/* ============ 全局状态 ============ */
+let tree = null;
+let pendingSeq = [];          // 待插入序列
+let curIdx = 0;               // 当前已插入到第几个
+let playing = false;
+let playTimer = null;
+let speed = 900;
+
+/* ============ 日志 ============ */
+function log(text, type) {
+  type = type || 'info';
+  const area = document.getElementById('log-area');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + type;
+  line.textContent = text;
+  area.appendChild(line);
+  area.scrollTop = area.scrollHeight;
+}
+
+/* ============ 转换为 D3 hierarchy 数据 ============ */
+function toHierarchy(node) {
+  return {
+    keys: node.keys.slice(),
+    isLeaf: node.leaf,
+    isNew: node._isNew,
+    children: node.leaf ? null : node.children.map(c => toHierarchy(c))
+  };
+}
+
+/* ============ 渲染树 ============ */
+function renderTree() {
+  const svg = d3.select('#tree-svg');
+  svg.selectAll('*').remove();
+  if (!tree || !tree.root) return;
+
+  // 定义箭头标记
+  const defs = svg.append('defs');
+  const marker = defs.append('marker')
+    .attr('id', 'arrowhead')
+    .attr('viewBox', '0 0 10 10')
+    .attr('refX', 8).attr('refY', 5)
+    .attr('markerWidth', 6).attr('markerHeight', 6)
+    .attr('orient', 'auto');
+  marker.append('path')
+    .attr('d', 'M 0 0 L 10 5 L 0 10 Z')
+    .attr('fill', '#fbbf24');
+
+  // 构建 hierarchy 并布局
+  const data = toHierarchy(tree.root);
+  const root = d3.hierarchy(data);
+  const treeLayout = d3.tree().nodeSize([72, 110]);
+  treeLayout(root);
+
+  // 计算水平边界，居中
+  let x0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  root.each(d => {
+    if (d.x < x0) x0 = d.x;
+    if (d.x > x1) x1 = d.x;
+    if (d.y > y1) y1 = d.y;
+  });
+  const containerW = Math.max(800, document.getElementById('tree-container').clientWidth - 20);
+  const offset = (containerW - (x1 - x0)) / 2 - x0;
+
+  const g = svg.append('g').attr('transform', 'translate(' + offset + ', 30)');
+
+  // 绘制父子边
+  g.selectAll('.link')
+    .data(root.links())
+    .enter()
+    .append('path')
+    .attr('class', 'link')
+    .attr('d', d3.linkVertical()
+      .x(function(d) { return d.x; })
+      .y(function(d) { return d.y; })
+    );
+
+  // 绘制节点
+  const nodeG = g.selectAll('.node')
+    .data(root.descendants())
+    .enter()
+    .append('g')
+    .attr('class', function(d) {
+      return 'node ' + (d.data.isLeaf ? 'node-leaf' : 'node-internal');
+    })
+    .attr('transform', function(d) { return 'translate(' + d.x + ',' + d.y + ')'; })
+    .style('opacity', function(d) { return d.data.isNew ? 0 : 1; });
+
+  const cellW = 30;
+  const cellH = 28;
+  nodeG.each(function(d) {
+    const gNode = d3.select(this);
+    const keys = d.data.keys;
+    const w = Math.max(40, keys.length * cellW + 6);
+    // 矩形
+    gNode.append('rect')
+      .attr('x', -w / 2)
+      .attr('y', -cellH / 2)
+      .attr('width', w)
+      .attr('height', cellH)
+      .attr('rx', 4);
+    // 文字与分隔线
+    keys.forEach(function(k, i) {
+      const x = -w / 2 + (i + 0.5) * cellW + 3;
+      gNode.append('text')
+        .attr('x', x)
+        .attr('dy', '0.35em')
+        .text(k);
+      if (i < keys.length - 1) {
+        gNode.append('line')
+          .attr('class', 'node-sep')
+          .attr('x1', -w / 2 + (i + 1) * cellW + 3)
+          .attr('y1', -cellH / 2 + 3)
+          .attr('x2', -w / 2 + (i + 1) * cellW + 3)
+          .attr('y2', cellH / 2 - 3)
+          .attr('stroke', d.data.isLeaf ? '#10b981' : '#3b82f6')
+          .attr('stroke-width', 1);
+      }
+    });
+    if (keys.length === 0) {
+      gNode.append('text').attr('dy', '0.35em').attr('fill', '#64748b').text('∅');
+    }
+  });
+
+  // 新节点淡入动画
+  nodeG.filter(function(d) { return d.data.isNew; })
+    .transition()
+    .duration(500)
+    .style('opacity', 1);
+
+  // 绘制叶子链表箭头
+  const leaves = root.descendants().filter(function(d) { return d.data.isLeaf; });
+  leaves.sort(function(a, b) { return a.x - b.x; });
+  for (let i = 0; i < leaves.length - 1; i++) {
+    const a = leaves[i];
+    const b = leaves[i + 1];
+    const aW = Math.max(40, a.data.keys.length * cellW + 6);
+    const bW = Math.max(40, b.data.keys.length * cellW + 6);
+    g.append('path')
+      .attr('class', 'leaf-link')
+      .attr('d', 'M' + (a.x + aW / 2) + ',' + a.y + ' L' + (b.x - bW / 2) + ',' + b.y)
+      .attr('marker-end', 'url(#arrowhead)');
+  }
+
+  // 调整 SVG 高度
+  const totalH = y1 + 60;
+  svg.attr('height', Math.max(420, totalH));
+}
+
+/* ============ 更新统计 ============ */
+function updateStats() {
+  if (!tree) return;
+  const s = tree.stats();
+  document.getElementById('info-height').textContent = s.height;
+  document.getElementById('info-nodes').textContent = s.nodes;
+  document.getElementById('info-leaves').textContent = s.leaves;
+  document.getElementById('info-keys').textContent = s.totalKeys;
+  document.getElementById('info-m').textContent = tree.m;
+  document.getElementById('info-root').textContent =
+    tree.root.keys.length ? '[' + tree.root.keys.join(',') + ']' : '∅';
+  const seq = tree.leafSeq();
+  document.getElementById('leaf-seq').textContent =
+    seq.length ? seq.join(' → ') : '（空）';
+}
+
+/* ============ 递归清除 _isNew ============ */
+function clearNewFlag(node) {
+  node._isNew = false;
+  if (!node.leaf) node.children.forEach(clearNewFlag);
+}
+
+/* ============ 单步插入 ============ */
+function step() {
+  if (curIdx >= pendingSeq.length) {
+    if (playing) stopPlay();
+    return false;
+  }
+  clearNewFlag(tree.root);          // 清除上次的新节点标记
+  const key = pendingSeq[curIdx];
+  curIdx++;
+  const ok = tree.insert(key);     // 新分裂节点 _isNew=true
+  if (ok) {
+    log('插入 ' + key + ' → 叶链表: [' + tree.leafSeq().join(', ') + ']', 'ok');
+  } else {
+    log('插入 ' + key + ' 失败：已存在', 'warn');
+  }
+  renderTree();
+  updateStats();
+  return curIdx < pendingSeq.length;
+}
+
+/* ============ 自动播放 ============ */
+function startPlay() {
+  playing = true;
+  document.getElementById('btn-play').textContent = '⏸ 暂停';
+  playTimer = setInterval(function() {
+    const hasMore = step();
+    if (!hasMore) stopPlay();
+  }, speed);
+}
+
+function stopPlay() {
+  playing = false;
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  document.getElementById('btn-play').textContent = '⏵ 自动';
+}
+
+/* ============ 重置 ============ */
+function reset() {
+  stopPlay();
+  const m = parseInt(document.getElementById('order-select').value, 10);
+  tree = new BPlusTree(m);
+  pendingSeq = [];
+  curIdx = 0;
+  document.getElementById('log-area').innerHTML = '';
+  log('已重置 B+ 树（阶 m=' + m + '），根节点为空叶子', 'info');
+  renderTree();
+  updateStats();
+}
+
+/* ============ 加载序列 ============ */
+function loadSeq() {
+  reset();
+  const text = document.getElementById('seq-input').value;
+  pendingSeq = text.split(/[,，\s]+/).map(function(s) {
+    return parseInt(s, 10);
+  }).filter(function(n) { return !isNaN(n); });
+  log('已加载序列：[' + pendingSeq.join(', ') + ']，共 ' + pendingSeq.length + ' 个', 'info');
+  log('点击「单步」逐个插入或「自动」连续播放', 'info');
+}
+
+/* ============ 单个插入 ============ */
+function insertOne() {
+  const v = parseInt(document.getElementById('single-input').value, 10);
+  if (isNaN(v)) { log('请输入有效数字', 'fail'); return; }
+  clearNewFlag(tree.root);
+  const ok = tree.insert(v);
+  if (ok) {
+    log('手动插入 ' + v + ' → 叶链表: [' + tree.leafSeq().join(', ') + ']', 'ok');
+  } else {
+    log('插入 ' + v + ' 失败：已存在', 'warn');
+  }
+  renderTree();
+  updateStats();
+}
+
+/* ============ 单个删除 ============ */
+function deleteOne() {
+  const v = parseInt(document.getElementById('single-input').value, 10);
+  if (isNaN(v)) { log('请输入有效数字', 'fail'); return; }
+  const ok = tree.delete(v);
+  if (ok) {
+    log('手动删除 ' + v + ' → 叶链表: [' + tree.leafSeq().join(', ') + ']', 'ok');
+  } else {
+    log('删除 ' + v + ' 失败：不存在', 'warn');
+  }
+  renderTree();
+  updateStats();
+}
+
+/* ============ 典型分裂示例 ============ */
+function loadExample() {
+  document.getElementById('order-select').value = '3';
+  document.getElementById('seq-input').value = '1, 2, 3, 4, 5, 6, 7, 8';
+  reset();
+  pendingSeq = [1, 2, 3, 4, 5, 6, 7, 8];
+  log('加载典型分裂示例：1-8 连续插入（m=3，每节点最多 3 关键字）', 'info');
+  log('观察：插入 4 时根叶分裂 → 上提；插入 6/7 触发二次分裂；插入 8 触发内部节点分裂', 'info');
+}
+
+/* ============ 事件绑定 ============ */
+document.getElementById('order-select').addEventListener('change', reset);
+document.getElementById('speed-select').addEventListener('change', function(e) {
+  speed = parseInt(e.target.value, 10);
+  if (playing) { stopPlay(); startPlay(); }
+});
+document.getElementById('btn-load-seq').addEventListener('click', loadSeq);
+document.getElementById('btn-step').addEventListener('click', function() {
+  if (curIdx >= pendingSeq.length) { log('序列已执行完毕，请重置或重新加载', 'warn'); return; }
+  step();
+});
+document.getElementById('btn-play').addEventListener('click', function() {
+  if (playing) {
+    stopPlay();
+  } else {
+    if (curIdx >= pendingSeq.length) { log('序列已执行完毕，请重置或重新加载', 'warn'); return; }
+    startPlay();
+  }
+});
+document.getElementById('btn-reset').addEventListener('click', reset);
+document.getElementById('btn-example').addEventListener('click', loadExample);
+document.getElementById('btn-insert-one').addEventListener('click', insertOne);
+document.getElementById('btn-delete-one').addEventListener('click', deleteOne);
+
+/* ============ 响应式：窗口尺寸变化重绘（防抖） ============ */
+let resizeTimer = null;
+window.addEventListener('resize', function() {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function() {
+    if (tree) renderTree();
+  }, 200);
+});
+
+/* ============ 初始化 ============ */
+reset();
+</script>
+</body>
+</html>

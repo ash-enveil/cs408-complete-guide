@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRC 循环冗余校验可视化</title>
+<style>
+/* ============ 全局样式：深色主题渐变背景 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #e2e8f0;
+  min-height: 100vh;
+  padding: 12px;
+  line-height: 1.6;
+}
+.container { max-width: 1120px; margin: 0 auto; }
+
+/* ============ 标题 ============ */
+header { text-align: center; padding: 12px 0 14px; }
+header h1 {
+  font-size: 1.55rem;
+  background: linear-gradient(90deg, #f87171, #fbbf24, #4ade80);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 1px;
+}
+header p { color: #94a3b8; font-size: 0.88rem; margin-top: 4px; }
+
+/* ============ 卡片 ============ */
+.card {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.card h2 {
+  font-size: 1.02rem;
+  color: #93c5fd;
+  margin-bottom: 10px;
+  border-left: 3px solid #60a5fa;
+  padding-left: 8px;
+}
+
+/* ============ 阶段切换 ============ */
+.stage-tabs {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.stage-tab {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  padding: 8px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+}
+.stage-tab:hover { border-color: #60a5fa; color: #60a5fa; }
+.stage-tab.active {
+  background: #1e40af;
+  border-color: #3b82f6;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+}
+
+/* ============ 输入区 ============ */
+.input-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 720px) {
+  .input-grid { grid-template-columns: 1fr; }
+}
+.input-item label {
+  display: block;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  margin-bottom: 5px;
+}
+.input-item input {
+  width: 100%;
+  background: #0f172a;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: "SF Mono", "Consolas", monospace;
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+}
+.input-item input:focus { outline: none; border-color: #60a5fa; }
+.input-item input.invalid { border-color: #ef4444; }
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.preset-btn {
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #cbd5e1;
+  padding: 5px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  transition: all 0.2s;
+}
+.preset-btn:hover { border-color: #60a5fa; color: #60a5fa; }
+.preset-btn.active {
+  background: #1e40af;
+  border-color: #3b82f6;
+  color: #fff;
+}
+
+.poly-display {
+  margin-top: 8px;
+  color: #fbbf24;
+  font-family: "SF Mono", "Consolas", monospace;
+  font-size: 0.92rem;
+  background: #0f172a;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px dashed #475569;
+}
+
+/* ============ 控制区 ============ */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0;
+}
+.ctrl-btn {
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  transition: all 0.2s;
+}
+.ctrl-btn:hover:not(:disabled) { border-color: #60a5fa; color: #60a5fa; }
+.ctrl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ctrl-btn.primary {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+}
+.ctrl-btn.primary:hover:not(:disabled) {
+  background: #15803d; border-color: #15803d; color: #fff;
+}
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  margin-left: 8px;
+}
+.speed-control input[type="range"] { width: 110px; cursor: pointer; }
+.step-counter {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+
+/* ============ 步骤说明 ============ */
+.step-info {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-left: 4px solid #fbbf24;
+  border-radius: 6px;
+  padding: 12px;
+  color: #e2e8f0;
+  font-size: 0.92rem;
+  min-height: 60px;
+}
+.step-info .step-label {
+  color: #fbbf24;
+  font-weight: bold;
+  margin-right: 6px;
+}
+.step-info .formula {
+  color: #93c5fd;
+  font-family: "SF Mono", "Consolas", monospace;
+  background: #1e293b;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin: 0 2px;
+}
+
+/* ============ 位色块 ============ */
+.bit-row {
+  font-family: "SF Mono", "Consolas", monospace;
+  margin: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+.bit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 0.95rem;
+  transition: all 0.25s;
+  flex-shrink: 0;
+}
+.bit.b1 { background: #16a34a; color: #fff; }
+.bit.b0 { background: #475569; color: #cbd5e1; }
+.bit.xor { background: #fbbf24; color: #000; box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
+.bit.rem { background: #ef4444; color: #fff; box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
+.bit.appended { background: #6366f1; color: #fff; box-shadow: 0 0 6px rgba(99, 102, 241, 0.6); }
+.bit.err { background: #dc2626; color: #fff; box-shadow: 0 0 10px rgba(220, 38, 38, 0.9); }
+.bit.empty { background: transparent; color: #334155; }
+
+.bit-label {
+  color: #94a3b8;
+  font-size: 0.82rem;
+  margin-right: 8px;
+  min-width: 72px;
+  text-align: right;
+  font-family: -apple-system, "PingFang SC", sans-serif;
+}
+.bit-label.accent { color: #fbbf24; font-weight: bold; }
+
+/* ============ 竖式除法区 ============ */
+.long-division {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.ld-title {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+  text-align: center;
+}
+.ld-row {
+  display: flex;
+  align-items: center;
+  margin: 3px 0;
+  min-height: 30px;
+  flex-wrap: nowrap;
+  padding-left: 96px;
+}
+.ld-label {
+  color: #64748b;
+  font-size: 0.76rem;
+  min-width: 96px;
+  max-width: 240px;
+  text-align: right;
+  padding-right: 8px;
+  margin-left: -96px;
+  font-family: "SF Mono", "Consolas", monospace;
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ld-label.accent { color: #fbbf24; }
+.ld-sep {
+  display: flex;
+  align-items: center;
+  color: #475569;
+  font-family: monospace;
+  letter-spacing: 2px;
+}
+
+/* ============ 接收码注入 ============ */
+.inject-hint {
+  color: #94a3b8;
+  font-size: 0.82rem;
+  margin: 8px 0;
+  padding: 6px 10px;
+  background: #0f172a;
+  border-left: 3px solid #f87171;
+  border-radius: 4px;
+}
+.received-code .bit { cursor: pointer; transition: transform 0.12s, background 0.2s; }
+.received-code .bit:hover { transform: scale(1.18); }
+.received-code .bit.err-injected {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* ============ 检错结果横幅 ============ */
+.result-banner {
+  text-align: center;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 1.02rem;
+  margin-top: 12px;
+}
+.result-banner.ok {
+  background: rgba(22, 163, 74, 0.18);
+  border: 1px solid #16a34a;
+  color: #4ade80;
+}
+.result-banner.err {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid #ef4444;
+  color: #f87171;
+}
+
+/* ============ 说明区 ============ */
+.explain-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .explain-grid { grid-template-columns: 1fr; }
+}
+.explain-item {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 11px 12px;
+}
+.explain-item h3 {
+  color: #fbbf24;
+  font-size: 0.92rem;
+  margin-bottom: 6px;
+}
+.explain-item p, .explain-item li {
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+.explain-item ul { padding-left: 18px; margin-top: 4px; }
+.explain-item li { margin-bottom: 2px; }
+.explain-item code, .explain-item strong {
+  color: #93c5fd;
+  font-family: "SF Mono", "Consolas", monospace;
+  background: #1e293b;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.8rem;
+}
+.explain-item strong { background: transparent; color: #4ade80; }
+
+/* 移动端响应式：缩小色块 */
+@media (max-width: 520px) {
+  .bit { width: 24px; height: 24px; font-size: 0.85rem; }
+  .bit-label { min-width: 60px; font-size: 0.75rem; }
+  .ld-row { padding-left: 72px; }
+  .ld-label { min-width: 72px; margin-left: -72px; font-size: 0.7rem; }
+  header h1 { font-size: 1.25rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>CRC 循环冗余校验可视化</h1>
+    <p>模 2 除法编码与检错全过程演示 · 多项式编码 · 异或运算</p>
+  </header>
+
+  <!-- 阶段切换 -->
+  <div class="stage-tabs">
+    <button class="stage-tab active" data-stage="encode">📡 发送方编码</button>
+    <button class="stage-tab" data-stage="decode">📥 接收方校验</button>
+  </div>
+
+  <!-- 输入区 -->
+  <div class="card">
+    <h2>① 输入参数</h2>
+    <div class="input-grid">
+      <div class="input-item">
+        <label>待发送数据 M（二进制串）</label>
+        <input type="text" id="inputM" value="101001" pattern="[01]+">
+        <div class="preset-row">
+          <button class="preset-btn" data-m="101001">M=101001</button>
+          <button class="preset-btn" data-m="1100110110">M=1100110110</button>
+          <button class="preset-btn" data-m="11110010110">M=11110010110</button>
+          <button class="preset-btn" id="randomM">🎲 随机</button>
+        </div>
+      </div>
+      <div class="input-item">
+        <label>生成多项式 G（二进制串）</label>
+        <input type="text" id="inputG" value="1101" pattern="[01]+">
+        <div class="preset-row" id="polyPresets"></div>
+        <div class="poly-display" id="polyDisplay">G(x) = </div>
+      </div>
+    </div>
+    <div class="controls" style="margin-top: 14px;">
+      <button class="ctrl-btn primary" id="applyBtn">应用并开始</button>
+      <button class="ctrl-btn" id="classicBtn">⭐ 载入经典例题</button>
+    </div>
+  </div>
+
+  <!-- 控制区 -->
+  <div class="card">
+    <h2>② 动画控制</h2>
+    <div class="controls">
+      <button class="ctrl-btn" id="prevBtn">◀ 上一步</button>
+      <button class="ctrl-btn primary" id="playBtn">▶ 自动播放</button>
+      <button class="ctrl-btn" id="nextBtn">下一步 ▶</button>
+      <button class="ctrl-btn" id="resetBtn">↺ 重置</button>
+      <div class="speed-control">
+        <span>速度</span>
+        <input type="range" id="speedRange" min="200" max="2500" value="1000" step="100">
+        <span id="speedValue">1000ms</span>
+      </div>
+    </div>
+    <div class="step-counter" id="stepCounter">步骤 0 / 0</div>
+  </div>
+
+  <!-- 步骤说明 -->
+  <div class="card">
+    <h2 id="stepCardTitle">③ 当前步骤</h2>
+    <div class="step-info" id="stepInfo">
+      <span class="step-label">说明：</span>请点击「应用并开始」或「载入经典例题」开始演示。
+    </div>
+  </div>
+
+  <!-- 可视化区 -->
+  <div class="card">
+    <h2 id="vizTitle">④ 编码过程可视化</h2>
+    <div id="visualization">
+      <div class="bit-row" id="bitRowM"></div>
+      <div class="bit-row" id="bitRowG"></div>
+      <div class="bit-row" id="bitRowMPrime"></div>
+      <div class="bit-row" id="bitRowT"></div>
+    </div>
+    <div class="long-division" id="longDivision"></div>
+    <div id="receivedArea" style="display:none;">
+      <div class="inject-hint">💡 点击下方接收码的任一位可翻转该位，注入传输错误（红色为已翻转位）</div>
+      <div class="bit-row received-code" id="bitRowReceived"></div>
+      <div class="result-banner" id="resultBanner" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- 说明区 -->
+  <div class="card">
+    <h2>⑤ CRC 原理与考研考点</h2>
+    <div class="explain-grid">
+      <div class="explain-item">
+        <h3>📋 基本原理</h3>
+        <p>CRC（循环冗余校验）基于<strong>多项式编码</strong>：将二进制串看作多项式系数。运算采用<strong>模 2 运算</strong>，即异或运算，<strong>不产生进位/借位</strong>，相当于无进位的二进制加减。</p>
+      </div>
+      <div class="explain-item">
+        <h3>🔍 检错原理</h3>
+        <p>发送码 <code>T = M + R</code> 是 G 的倍数（<code>T mod G = 0</code>）。接收方将 T' 除以 G，若余数为 <strong>0</strong> 则认为无错，余数 <strong>非 0</strong> 则判定有错。</p>
+      </div>
+      <div class="explain-item">
+        <h3>🛡 检错能力</h3>
+        <ul>
+          <li>能检出<strong>所有奇数个位错误</strong></li>
+          <li>能检出<strong>双比特错误</strong>（G 含因子 <code>x+1</code> 时）</li>
+          <li>能检出长度 <strong>≤ r</strong> 的突发错误（r = deg G）</li>
+          <li>长度 r+1 突发错误检出率 <code>1 - 2<sup>-(r-1)</sup></code></li>
+        </ul>
+      </div>
+      <div class="explain-item">
+        <h3>⚖ 与海明码对比</h3>
+        <ul>
+          <li><strong>CRC</strong>：只检错，不纠错。硬件简单，开销小，用于链路层 FCS。</li>
+          <li><strong>海明码</strong>：可纠一位错、检二位错。冗余度高，用于存储器 ECC。</li>
+          <li>关键区别：CRC <em>无纠错能力</em>，海明码有纠错能力。</li>
+        </ul>
+      </div>
+      <div class="explain-item">
+        <h3>🌐 实际应用</h3>
+        <ul>
+          <li>以太网帧尾部 FCS（CRC-32）</li>
+          <li>HDLC、PPP 链路层协议</li>
+          <li>USB 数据包校验（CRC-16/CRC-5）</li>
+          <li>ZIP/RAR 压缩包完整性校验</li>
+          <li>磁盘扇区 ECC 校验</li>
+        </ul>
+      </div>
+      <div class="explain-item">
+        <h3>📝 编码步骤速记</h3>
+        <ul>
+          <li>① 求 <code>r = deg(G) = 位数(G) - 1</code></li>
+          <li>② <code>M' = M·x<sup>r</sup></code> 即 M 后补 r 个 0</li>
+          <li>③ <code>R = M' mod G</code>（模 2 除法余数）</li>
+          <li>④ <code>T = M' - R = M + R</code>（替换末尾 0）</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * CRC 循环冗余校验可视化 - 主逻辑
+ * ============================================================ */
+
+/* ====== 预设生成多项式（简化版） ====== */
+const PRESETS = [
+  { name: 'CRC-4',  G: '1101',                  desc: 'x³+x²+1' },
+  { name: 'CRC-8',  G: '100110001',             desc: 'x⁸+x²+x+1' },
+  { name: 'CRC-16', G: '11000000000000101',     desc: 'x¹⁶+x¹⁵+x²+1' },
+  { name: 'CRC-32', G: '100000100110000010001110110110111', desc: 'x³²+x²⁶+x²³+x²²+x¹⁶+x¹²+x¹¹+x¹⁰+x⁸+x⁷+x⁵+x⁴+x²+x+1' },
+];
+
+/* ====== 上标数字转换 ====== */
+function toSup(n) {
+  const m = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻'};
+  return String(n).split('').map(c => m[c] || c).join('');
+}
+
+/* ====== 二进制串 -> 多项式代数形式 ====== */
+function binToPolyStr(bin) {
+  if (!/^[01]+$/.test(bin)) return 'G(x) = （无效）';
+  const n = bin.length;
+  const terms = [];
+  for (let i = 0; i < n; i++) {
+    if (bin[i] === '1') {
+      const exp = n - 1 - i;
+      if (exp === 0) terms.push('1');
+      else if (exp === 1) terms.push('x');
+      else terms.push('x' + toSup(exp));
+    }
+  }
+  return 'G(x) = ' + (terms.length ? terms.join(' + ') : '0');
+}
+
+/* ====== 全局状态 ====== */
+const state = {
+  M: '101001',
+  G: '1101',
+  stage: 'encode',       // encode | decode
+  steps: [],             // 当前阶段的步骤数组
+  cur: 0,                // 当前步骤索引
+  playing: false,
+  timer: null,
+  speed: 1000,
+  T: '',                 // 发送码
+  receivedCode: '',      // 接收码（可能含错误）
+  errorBits: new Set(),  // 错误位索引集合
+};
+
+/* ============================================================
+ * 模 2 除法核心算法
+ * 返回商、余数及每一步的中间过程
+ * ============================================================ */
+function mod2Div(dividendStr, divisorStr) {
+  const d = dividendStr.split('').map(Number);
+  const g = divisorStr.split('').map(Number);
+  const gLen = g.length;
+  const r = gLen - 1;
+  const q = [];
+  const subSteps = [];
+
+  // 处理每一位（商的位数 = 被除数长度 - 除数长度 + 1）
+  for (let i = 0; i <= d.length - gLen; i++) {
+    const before = d.slice(i, i + gLen);
+    if (d[i] === 1) {
+      // 商 1，将当前窗口与 G 异或
+      const after = [];
+      for (let j = 0; j < gLen; j++) {
+        d[i + j] = d[i + j] ^ g[j];
+        after.push(d[i + j]);
+      }
+      q.push(1);
+      subSteps.push({
+        index: i,
+        quotientBit: 1,
+        window: [i, i + gLen - 1],
+        before, after,
+        // 异或后整个被除数的快照
+        snapshot: [...d],
+      });
+    } else {
+      // 商 0，不做操作
+      q.push(0);
+      subSteps.push({
+        index: i,
+        quotientBit: 0,
+        window: [i, i + gLen - 1],
+        before, after: before,
+        snapshot: [...d],
+      });
+    }
+  }
+
+  // 余数 = 异或完成后被除数的最后 r 位
+  const remainder = d.slice(d.length - r);
+  return {
+    quotient: q.join(''),
+    remainder: remainder.join(''),
+    subSteps,
+    finalDividend: [...d],
+  };
+}
+
+/* ============================================================
+ * 构建编码阶段的所有步骤
+ * ============================================================ */
+function buildEncodeSteps(M, G) {
+  const steps = [];
+  const r = G.length - 1;
+  const MPrime = M + '0'.repeat(r);
+
+  // Step 0: 准备数据
+  steps.push({
+    type: 'intro',
+    title: '步骤 1 · 准备数据',
+    desc: `待发送数据 <span class="formula">M = ${M}</span>（共 ${M.length} 位），生成多项式 <span class="formula">G = ${G}</span>（共 ${G.length} 位，${binToPolyStr(G)}）`,
+    data: { M, G, r }
+  });
+
+  // Step 1: 追加 r 个 0 得到 M'
+  steps.push({
+    type: 'appendZero',
+    title: '步骤 2 · 追加 r 个 0',
+    desc: `计算 <span class="formula">r = deg(G) = ${G.length} - 1 = ${r}</span>。在 M 末尾追加 ${r} 个 0，得到 <span class="formula">M' = M·x^r = ${MPrime}</span>（共 ${MPrime.length} 位）`,
+    data: { M, G, r, MPrime }
+  });
+
+  // 步骤 2 ~ n+1: 模 2 除法每一步
+  const divResult = mod2Div(MPrime, G);
+  divResult.subSteps.forEach((s, idx) => {
+    const beforeStr = s.before.join('');
+    const gStr = G;
+    const afterStr = s.after.join('');
+    let desc;
+    if (s.quotientBit === 1) {
+      desc = `处理第 ${idx + 1} 位：当前窗口最高位为 <strong>1</strong>，商 <strong>1</strong>，将 G 与窗口异或：<span class="formula">${beforeStr} ⊕ ${gStr} = ${afterStr}</span>`;
+    } else {
+      desc = `处理第 ${idx + 1} 位：当前窗口最高位为 <strong>0</strong>，商 <strong>0</strong>，不做异或操作（窗口保持不变）`;
+    }
+    steps.push({
+      type: 'divisionStep',
+      title: `步骤 3 · 模 2 除法 · 第 ${idx + 1} / ${divResult.subSteps.length} 位`,
+      desc,
+      data: {
+        M, G, r, MPrime,
+        stepIndex: idx,
+        total: divResult.subSteps.length,
+        quotientBit: s.quotientBit,
+        window: s.window,
+        before: s.before, after: s.after,
+        snapshot: s.snapshot,
+        // 截至当前所有子步骤（用于竖式渲染）
+        subStepsSoFar: divResult.subSteps.slice(0, idx + 1),
+        quotientSoFar: divResult.quotient.slice(0, idx + 1),
+      }
+    });
+  });
+
+  // 显示余数 R
+  steps.push({
+    type: 'showRemainder',
+    title: '步骤 4 · 得到余数 R（CRC 校验码）',
+    desc: `模 2 除法完成。商 <span class="formula">Q = ${divResult.quotient}</span>，余数 <span class="formula">R = ${divResult.remainder}</span>（${r} 位）即为 CRC 校验码。`,
+    data: {
+      M, G, r, MPrime,
+      quotient: divResult.quotient,
+      remainder: divResult.remainder,
+      finalDividend: divResult.finalDividend,
+      allSubSteps: divResult.subSteps,
+    }
+  });
+
+  // 构造发送码 T
+  const T = M + divResult.remainder;
+  steps.push({
+    type: 'showFinalCode',
+    title: '步骤 5 · 构造发送码 T',
+    desc: `将 M' 末尾的 ${r} 个 0 替换为 R，得到发送码 <span class="formula">T = M + R = ${M} + ${divResult.remainder} = ${T}</span>（共 ${T.length} 位）。T 是 G 的倍数。`,
+    data: { M, G, r, MPrime, T, R: divResult.remainder, quotient: divResult.quotient }
+  });
+
+  return { steps, T, divResult };
+}
+
+/* ============================================================
+ * 构建解码阶段的所有步骤
+ * ============================================================ */
+function buildDecodeSteps(TPrime, G, M) {
+  const steps = [];
+  const r = G.length - 1;
+  const hasError = TPrime.length === M.length + r;
+
+  // Step 0: 接收码展示
+  steps.push({
+    type: 'decodeIntro',
+    title: '步骤 1 · 接收码 T\'',
+    desc: `接收方收到 <span class="formula">T' = ${TPrime}</span>（共 ${TPrime.length} 位）。生成多项式 <span class="formula">G = ${G}</span>。用 T' 除以 G，若余数为 0 则无错，否则有错。`,
+    data: { TPrime, G, r, M }
+  });
+
+  // 模 2 除法各步
+  const divResult = mod2Div(TPrime, G);
+  divResult.subSteps.forEach((s, idx) => {
+    const beforeStr = s.before.join('');
+    const afterStr = s.after.join('');
+    let desc;
+    if (s.quotientBit === 1) {
+      desc = `处理第 ${idx + 1} 位：窗口最高位为 <strong>1</strong>，商 <strong>1</strong>，异或：<span class="formula">${beforeStr} ⊕ ${G} = ${afterStr}</span>`;
+    } else {
+      desc = `处理第 ${idx + 1} 位：窗口最高位为 <strong>0</strong>，商 <strong>0</strong>，不操作`;
+    }
+    steps.push({
+      type: 'decodeDivStep',
+      title: `步骤 2 · 校验除法 · 第 ${idx + 1} / ${divResult.subSteps.length} 位`,
+      desc,
+      data: {
+        TPrime, G, r, M,
+        stepIndex: idx,
+        quotientBit: s.quotientBit,
+        window: s.window,
+        before: s.before, after: s.after,
+        snapshot: s.snapshot,
+        subStepsSoFar: divResult.subSteps.slice(0, idx + 1),
+        quotientSoFar: divResult.quotient.slice(0, idx + 1),
+      }
+    });
+  });
+
+  // 检错结论
+  const remainder = divResult.remainder;
+  const allZero = remainder.split('').every(c => c === '0');
+  steps.push({
+    type: 'decodeResult',
+    title: '步骤 3 · 检错结论',
+    desc: allZero
+      ? `余数 <span class="formula">R' = ${remainder}</span>（全 0）→ <strong>无错误</strong>，接收码 T' 可信，提取前 ${M.length} 位即为 M。`
+      : `余数 <span class="formula">R' = ${remainder}</span>（非 0）→ <strong>检测到错误</strong>！CRC 只能检错不能纠错，需重传。`,
+    data: {
+      TPrime, G, r, M,
+      remainder,
+      hasError: !allZero,
+      quotient: divResult.quotient,
+      allSubSteps: divResult.subSteps,
+    }
+  });
+
+  return { steps, remainder, divResult, hasError: !allZero };
+}
+
+/* ============================================================
+ * 渲染：二进制位色块
+ * ============================================================ */
+function renderBitRow(label, bits, opts = {}) {
+  // opts: { highlight: Set, highlightClass, labelAccent }
+  const parts = [];
+  parts.push(`<span class="bit-label${opts.labelAccent ? ' accent' : ''}">${label}</span>`);
+  if (typeof bits === 'string') bits = bits.split('');
+  bits.forEach((b, i) => {
+    let cls = b === '1' ? 'b1' : 'b0';
+    if (opts.highlight && opts.highlight.has(i)) cls = opts.highlightClass || 'xor';
+    if (opts.appendedSet && opts.appendedSet.has(i)) cls = 'appended';
+    if (opts.remSet && opts.remSet.has(i)) cls = 'rem';
+    if (opts.errSet && opts.errSet.has(i)) cls = 'err';
+    parts.push(`<span class="bit ${cls}">${b}</span>`);
+  });
+  return parts.join('');
+}
+
+/* ============================================================
+ * 渲染：竖式除法
+ * ============================================================ */
+function renderLongDivision(data) {
+  // data: { MPrime 或 TPrime, G, subStepsSoFar, quotientSoFar, r }
+  const dividend = data.MPrime || data.TPrime;
+  const { G, subStepsSoFar, quotientSoFar } = data;
+  const gLen = G.length;
+  const totalLen = dividend.length;
+  // ld-label 宽度需容纳 "G=xxxxxxxxxxxx ) :" 文本，这里动态计算
+  let html = '<div class="ld-title">竖式除法（模 2 · 异或，无进位）</div>';
+
+  // —— 第一行：商 Q（对齐到被除数位）——
+  html += '<div class="ld-row"><span class="ld-label">商 Q →</span>';
+  for (let i = 0; i < totalLen; i++) {
+    if (i < quotientSoFar.length) {
+      const b = quotientSoFar[i];
+      const cls = b === '1' ? 'b1' : 'b0';
+      html += `<span class="bit ${cls}">${b}</span>`;
+    } else {
+      html += '<span class="bit empty">·</span>';
+    }
+  }
+  html += '</div>';
+
+  // —— 分隔线 ——
+  html += '<div class="ld-row"><span class="ld-label"></span>';
+  for (let i = 0; i < totalLen; i++) html += '<span class="bit empty">─</span>';
+  html += '</div>';
+
+  // —— 被除数行：G 在 label，M'/T' 完整显示 ——
+  html += `<div class="ld-row"><span class="ld-label">G=${G} )</span>`;
+  for (let i = 0; i < totalLen; i++) {
+    const b = dividend[i];
+    const cls = b === '1' ? 'b1' : 'b0';
+    html += `<span class="bit ${cls}">${b}</span>`;
+  }
+  html += '</div>';
+
+  // —— 各子步骤 ——
+  subStepsSoFar.forEach((s, idx) => {
+    // 当前步骤之前的中间结果（前一步 snapshot 或初始被除数）
+    let prevSnapshot;
+    if (idx === 0) {
+      prevSnapshot = dividend.split('').map(Number);
+    } else {
+      prevSnapshot = subStepsSoFar[idx - 1].snapshot;
+    }
+
+    if (s.quotientBit === 1) {
+      // 商 1：显示"被减数"行 → "G⊕"行 → 分隔线 → "异或结果"行
+      // 被减数行（窗口首位高亮黄色，表示待处理的 1）
+      html += `<div class="ld-row"><span class="ld-label">第${idx + 1}步:</span>`;
+      for (let i = 0; i < totalLen; i++) {
+        const b = prevSnapshot[i];
+        const inWindow = i >= s.window[0] && i <= s.window[1];
+        let cls = b === 1 ? 'b1' : 'b0';
+        if (inWindow) cls += ' xor';
+        html += `<span class="bit ${cls}">${b}</span>`;
+      }
+      html += '</div>';
+
+      // G 对齐到当前窗口行
+      html += '<div class="ld-row"><span class="ld-label">⊕G<<' + s.window[0] + ':</span>';
+      for (let i = 0; i < totalLen; i++) {
+        if (i >= s.window[0] && i <= s.window[1]) {
+          const gIdx = i - s.window[0];
+          const b = G[gIdx];
+          const cls = b === '1' ? 'b1 xor' : 'b0 xor';
+          html += `<span class="bit ${cls}">${b}</span>`;
+        } else {
+          html += '<span class="bit empty">·</span>';
+        }
+      }
+      html += '</div>';
+
+      // 分隔线（窗口内）
+      html += '<div class="ld-row"><span class="ld-label"></span>';
+      for (let i = 0; i < totalLen; i++) {
+        if (i >= s.window[0] && i <= s.window[1]) {
+          html += '<span class="bit empty">─</span>';
+        } else {
+          html += '<span class="bit empty">·</span>';
+        }
+      }
+      html += '</div>';
+
+      // 异或结果行
+      html += `<div class="ld-row"><span class="ld-label">=:</span>`;
+      for (let i = 0; i < totalLen; i++) {
+        const b = s.snapshot[i];
+        const inWindow = i >= s.window[0] && i <= s.window[1];
+        let cls = b === 1 ? 'b1' : 'b0';
+        if (inWindow) cls += ' xor';
+        html += `<span class="bit ${cls}">${b}</span>`;
+      }
+      html += '</div>';
+    } else {
+      // 商 0：snapshot == prevSnapshot（无变化），只显示一行并高亮窗口首位（0）
+      html += `<div class="ld-row"><span class="ld-label">第${idx + 1}步(商0):</span>`;
+      for (let i = 0; i < totalLen; i++) {
+        const b = prevSnapshot[i];
+        const isWindowStart = (i === s.window[0]);
+        let cls = b === 1 ? 'b1' : 'b0';
+        if (isWindowStart) cls += ' xor';
+        html += `<span class="bit ${cls}">${b}</span>`;
+      }
+      html += '</div>';
+    }
+  });
+
+  return html;
+}
+
+/* ============================================================
+ * 渲染当前步骤
+ * ============================================================ */
+function renderCurrentStep() {
+  const step = state.steps[state.cur];
+  if (!step) return;
+
+  // 步骤说明
+  document.getElementById('stepInfo').innerHTML =
+    `<span class="step-label">${step.title}：</span>${step.desc}`;
+  document.getElementById('stepCounter').textContent =
+    `步骤 ${state.cur + 1} / ${state.steps.length}`;
+
+  // 渲染位行
+  const rowM = document.getElementById('bitRowM');
+  const rowG = document.getElementById('bitRowG');
+  const rowMPrime = document.getElementById('bitRowMPrime');
+  const rowT = document.getElementById('bitRowT');
+  const ld = document.getElementById('longDivision');
+  const receivedArea = document.getElementById('receivedArea');
+
+  // 默认隐藏接收区
+  receivedArea.style.display = 'none';
+  ld.innerHTML = '';
+  rowM.innerHTML = '';
+  rowG.innerHTML = '';
+  rowMPrime.innerHTML = '';
+  rowT.innerHTML = '';
+
+  const d = step.data;
+
+  switch (step.type) {
+    case 'intro': {
+      rowM.innerHTML = renderBitRow('M =', d.M, { labelAccent: true });
+      rowG.innerHTML = renderBitRow('G =', d.G, { labelAccent: true });
+      break;
+    }
+    case 'appendZero': {
+      rowM.innerHTML = renderBitRow('M =', d.M);
+      const appendedSet = new Set();
+      for (let i = d.M.length; i < d.MPrime.length; i++) appendedSet.add(i);
+      rowMPrime.innerHTML = renderBitRow("M' =", d.MPrime, {
+        appendedSet, labelAccent: true
+      });
+      break;
+    }
+    case 'divisionStep': {
+      // M、G、M' 行 + 高亮窗口
+      rowM.innerHTML = renderBitRow('M =', d.M);
+      rowG.innerHTML = renderBitRow('G =', d.G);
+      const windowSet = new Set();
+      for (let i = d.window[0]; i <= d.window[1]; i++) windowSet.add(i);
+      rowMPrime.innerHTML = renderBitRow("M' =", d.MPrime, {
+        highlight: windowSet, highlightClass: 'xor', labelAccent: true
+      });
+      ld.innerHTML = renderLongDivision(d);
+      break;
+    }
+    case 'showRemainder': {
+      rowG.innerHTML = renderBitRow('G =', d.G);
+      // 高亮 M' 末尾 r 位为余数
+      const remSet = new Set();
+      const start = d.MPrime.length - d.r;
+      for (let i = start; i < d.MPrime.length; i++) remSet.add(i);
+      rowMPrime.innerHTML = renderBitRow("M' =", d.MPrime, {
+        highlight: remSet, highlightClass: 'rem', labelAccent: true
+      });
+      // 显示余数单独行
+      ld.innerHTML = renderLongDivision({
+        MPrime: d.MPrime, G: d.G, r: d.r,
+        subStepsSoFar: d.allSubSteps,
+        quotientSoFar: d.quotient,
+      });
+      // 追加余数显示
+      rowT.innerHTML = renderBitRow('R =', d.remainder, {
+        labelAccent: true
+      }) + ' <span style="color:#94a3b8;font-size:0.82rem;margin-left:8px;">（CRC 校验码）</span>';
+      break;
+    }
+    case 'showFinalCode': {
+      rowM.innerHTML = renderBitRow('M =', d.M);
+      const remSet = new Set();
+      for (let i = d.M.length; i < d.T.length; i++) remSet.add(i);
+      rowT.innerHTML = renderBitRow('T =', d.T, {
+        highlight: remSet, highlightClass: 'rem', labelAccent: true
+      }) + ' <span style="color:#94a3b8;font-size:0.82rem;margin-left:8px;">（发送码）</span>';
+      break;
+    }
+    case 'decodeIntro': {
+      const errSet = state.errorBits;
+      rowT.innerHTML = renderBitRow("T' =", d.TPrime, {
+        errSet, labelAccent: true
+      });
+      rowG.innerHTML = renderBitRow('G =', d.G);
+      receivedArea.style.display = 'block';
+      renderReceivedCode(d.TPrime);
+      break;
+    }
+    case 'decodeDivStep': {
+      const errSet = state.errorBits;
+      rowT.innerHTML = renderBitRow("T' =", d.TPrime, { errSet, labelAccent: true });
+      rowG.innerHTML = renderBitRow('G =', d.G);
+      const windowSet = new Set();
+      for (let i = d.window[0]; i <= d.window[1]; i++) windowSet.add(i);
+      // 在 T' 上叠加窗口高亮
+      rowMPrime.innerHTML = renderBitRow("T' =", d.TPrime, {
+        highlight: windowSet, highlightClass: 'xor', errSet
+      });
+      ld.innerHTML = renderLongDivision({
+        TPrime: d.TPrime, G: d.G, r: d.r,
+        subStepsSoFar: d.subStepsSoFar,
+        quotientSoFar: d.quotientSoFar,
+      });
+      receivedArea.style.display = 'block';
+      renderReceivedCode(d.TPrime);
+      break;
+    }
+    case 'decodeResult': {
+      const errSet = state.errorBits;
+      rowT.innerHTML = renderBitRow("T' =", d.TPrime, { errSet, labelAccent: true });
+      rowG.innerHTML = renderBitRow('G =', d.G);
+      // 显示余数
+      rowMPrime.innerHTML = renderBitRow("R' =", d.remainder, {
+        labelAccent: true
+      }) + ' <span style="color:#94a3b8;font-size:0.82rem;margin-left:8px;">（接收端余数）</span>';
+      ld.innerHTML = renderLongDivision({
+        TPrime: d.TPrime, G: d.G, r: d.r,
+        subStepsSoFar: d.allSubSteps,
+        quotientSoFar: d.quotient,
+      });
+      // 显示结果横幅
+      receivedArea.style.display = 'block';
+      renderReceivedCode(d.TPrime);
+      const banner = document.getElementById('resultBanner');
+      banner.style.display = 'block';
+      if (d.hasError) {
+        banner.className = 'result-banner err';
+        const errPositions = [...state.errorBits].sort((a, b) => a - b)
+          .map(i => `位${i}`).join('、');
+        banner.textContent = `❌ 检测到错误！余数 R' = ${d.remainder} ≠ 0。已翻转：${errPositions || '（无）'}`;
+      } else {
+        banner.className = 'result-banner ok';
+        banner.textContent = `✅ 无错误！余数 R' = ${d.remainder} = 0，接收码 T' 可信。`;
+      }
+      break;
+    }
+  }
+
+  // 按钮可用性
+  document.getElementById('prevBtn').disabled = state.cur === 0;
+  document.getElementById('nextBtn').disabled = state.cur === state.steps.length - 1;
+}
+
+/* ============================================================
+ * 渲染接收码（可点击翻转）
+ * ============================================================ */
+function renderReceivedCode(TPrime) {
+  const row = document.getElementById('bitRowReceived');
+  const bits = TPrime.split('');
+  let html = '<span class="bit-label accent">接收码:</span>';
+  bits.forEach((b, i) => {
+    const isErr = state.errorBits.has(i);
+    const cls = isErr ? 'err' : (b === '1' ? 'b1' : 'b0');
+    const extra = isErr ? ' err-injected' : '';
+    html += `<span class="bit ${cls}${extra}" data-idx="${i}">${b}</span>`;
+  });
+  row.innerHTML = html;
+
+  // 绑定点击事件
+  row.querySelectorAll('.bit[data-idx]').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx, 10);
+      if (state.errorBits.has(idx)) state.errorBits.delete(idx);
+      else state.errorBits.add(idx);
+      rebuildDecodeSteps();
+    });
+  });
+}
+
+/* ============================================================
+ * 重新构建解码步骤（保留错误位）
+ * ============================================================ */
+function rebuildDecodeSteps() {
+  if (state.stage !== 'decode') return;
+  // 计算带错误的 T'
+  const TOrig = state.T;
+  let TPrime = '';
+  for (let i = 0; i < TOrig.length; i++) {
+    TPrime += state.errorBits.has(i)
+      ? (TOrig[i] === '1' ? '0' : '1')
+      : TOrig[i];
+  }
+  state.receivedCode = TPrime;
+  const { steps } = buildDecodeSteps(TPrime, state.G, state.M);
+  state.steps = steps;
+  if (state.cur >= steps.length) state.cur = steps.length - 1;
+  if (state.cur < 0) state.cur = 0;
+  renderCurrentStep();
+}
+
+/* ============================================================
+ * 初始化编码阶段
+ * ============================================================ */
+function initEncode() {
+  const M = document.getElementById('inputM').value.trim();
+  const G = document.getElementById('inputG').value.trim();
+  if (!/^[01]{2,}$/.test(M)) { alert('M 必须是至少 2 位的二进制串'); return; }
+  if (!/^[01]{2,}$/.test(G)) { alert('G 必须是至少 2 位的二进制串'); return; }
+  if (G[0] !== '1' || G[G.length - 1] !== '1') {
+    if (!confirm('生成多项式 G 首尾必须为 1（隐含 x^r 和常数项），是否仍要继续？')) return;
+  }
+  if (M.length < G.length - 1) {
+    alert('M 的位数过少，请输入更长的数据'); return;
+  }
+  state.M = M;
+  state.G = G;
+  state.stage = 'encode';
+  state.errorBits.clear();
+  const { steps, T } = buildEncodeSteps(M, G);
+  state.steps = steps;
+  state.T = T;
+  state.cur = 0;
+  stopPlay();
+  document.getElementById('vizTitle').textContent = '④ 编码过程可视化';
+  document.getElementById('receivedArea').style.display = 'none';
+  renderCurrentStep();
+}
+
+/* ============================================================
+ * 切换到解码阶段
+ * ============================================================ */
+function initDecode() {
+  if (!state.T) {
+    alert('请先在「发送方编码」阶段完成编码，再切换到接收方校验');
+    return;
+  }
+  state.stage = 'decode';
+  state.receivedCode = state.T;
+  state.errorBits.clear();
+  const { steps } = buildDecodeSteps(state.T, state.G, state.M);
+  state.steps = steps;
+  state.cur = 0;
+  stopPlay();
+  document.getElementById('vizTitle').textContent = "④ 接收方校验可视化";
+  renderCurrentStep();
+}
+
+/* ============================================================
+ * 播放控制
+ * ============================================================ */
+function stopPlay() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('playBtn').textContent = '▶ 自动播放';
+}
+
+function togglePlay() {
+  if (state.steps.length === 0) return;
+  if (state.playing) {
+    stopPlay();
+    return;
+  }
+  state.playing = true;
+  document.getElementById('playBtn').textContent = '⏸ 暂停';
+  // 若已到末尾，从头播放
+  if (state.cur >= state.steps.length - 1) state.cur = 0;
+  renderCurrentStep();
+  state.timer = setInterval(() => {
+    if (state.cur < state.steps.length - 1) {
+      state.cur++;
+      renderCurrentStep();
+    } else {
+      stopPlay();
+    }
+  }, state.speed);
+}
+
+function nextStep() {
+  if (state.cur < state.steps.length - 1) {
+    state.cur++;
+    renderCurrentStep();
+  }
+}
+
+function prevStep() {
+  if (state.cur > 0) {
+    state.cur--;
+    renderCurrentStep();
+  }
+}
+
+function resetSteps() {
+  stopPlay();
+  state.cur = 0;
+  state.errorBits.clear();
+  if (state.stage === 'encode') initEncode();
+  else initDecode();
+}
+
+/* ============================================================
+ * 初始化预设按钮
+ * ============================================================ */
+function setupPolyPresets() {
+  const container = document.getElementById('polyPresets');
+  container.innerHTML = '';
+  PRESETS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.textContent = `${p.name}`;
+    btn.title = p.desc;
+    btn.addEventListener('click', () => {
+      document.getElementById('inputG').value = p.G;
+      updatePolyDisplay();
+      // 取消其他按钮 active
+      container.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+    container.appendChild(btn);
+  });
+}
+
+function updatePolyDisplay() {
+  const G = document.getElementById('inputG').value.trim();
+  document.getElementById('polyDisplay').textContent = binToPolyStr(G);
+}
+
+/* ============================================================
+ * 事件绑定与初始化
+ * ============================================================ */
+function bindEvents() {
+  // 输入变化时更新多项式显示
+  document.getElementById('inputG').addEventListener('input', updatePolyDisplay);
+  document.getElementById('inputM').addEventListener('input', () => {});
+
+  // 应用按钮
+  document.getElementById('applyBtn').addEventListener('click', () => {
+    // 切回编码阶段
+    document.querySelectorAll('.stage-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector('.stage-tab[data-stage="encode"]').classList.add('active');
+    initEncode();
+  });
+
+  // 经典示例
+  document.getElementById('classicBtn').addEventListener('click', () => {
+    document.getElementById('inputM').value = '101001';
+    document.getElementById('inputG').value = '1101';
+    updatePolyDisplay();
+    document.querySelectorAll('#polyPresets .preset-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#polyPresets .preset-btn')[0]?.classList.add('active');
+    document.querySelectorAll('.stage-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector('.stage-tab[data-stage="encode"]').classList.add('active');
+    initEncode();
+  });
+
+  // M 预设
+  document.querySelectorAll('.preset-btn[data-m]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('inputM').value = btn.dataset.m;
+    });
+  });
+
+  // 随机 M
+  document.getElementById('randomM').addEventListener('click', () => {
+    const len = 4 + Math.floor(Math.random() * 8);
+    let s = '';
+    for (let i = 0; i < len; i++) s += Math.random() < 0.5 ? '0' : '1';
+    // 保证首位为 1
+    s = '1' + s.slice(1);
+    document.getElementById('inputM').value = s;
+  });
+
+  // 阶段切换
+  document.querySelectorAll('.stage-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.stage-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const stage = tab.dataset.stage;
+      if (stage === 'encode') {
+        state.stage = 'encode';
+        initEncode();
+      } else {
+        initDecode();
+      }
+    });
+  });
+
+  // 控制按钮
+  document.getElementById('prevBtn').addEventListener('click', () => { stopPlay(); prevStep(); });
+  document.getElementById('nextBtn').addEventListener('click', () => { stopPlay(); nextStep(); });
+  document.getElementById('playBtn').addEventListener('click', togglePlay);
+  document.getElementById('resetBtn').addEventListener('click', resetSteps);
+
+  // 速度滑块
+  const speedRange = document.getElementById('speedRange');
+  const speedValue = document.getElementById('speedValue');
+  speedRange.addEventListener('input', () => {
+    state.speed = parseInt(speedRange.value, 10);
+    speedValue.textContent = state.speed + 'ms';
+    if (state.playing) {
+      stopPlay();
+      togglePlay();
+    }
+  });
+
+  // 键盘快捷键
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') { stopPlay(); nextStep(); }
+    else if (e.key === 'ArrowLeft') { stopPlay(); prevStep(); }
+    else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'r' || e.key === 'R') resetSteps();
+  });
+}
+
+/* ============================================================
+ * 启动
+ * ============================================================ */
+function init() {
+  setupPolyPresets();
+  updatePolyDisplay();
+  bindEvents();
+  initEncode();
+  // 默认激活第一个多项式预设
+  document.querySelector('#polyPresets .preset-btn')?.classList.add('active');
+}
+
+// 等待 DOM 完成后初始化
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
