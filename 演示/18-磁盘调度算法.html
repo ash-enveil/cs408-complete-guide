@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>磁盘调度算法可视化</title>
+<style>
+  /* ====== 全局样式：深色背景渐变 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  /* ====== 面板通用样式 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #fbbf24;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #334155;
+  }
+  .params {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+  }
+  .param-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input, .param-item select {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 4px 6px;
+    border-radius: 5px;
+    font-size: 0.85rem;
+  }
+  .param-item input[type="number"] { width: 70px; }
+  .param-item input[type="text"] { width: 280px; }
+  .param-item input:focus, .param-item select:focus {
+    outline: none;
+    border-color: #60a5fa;
+  }
+  /* ====== 按钮样式 ====== */
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.orange { background: #f59e0b; }
+  .btn.orange:hover { background: #d97706; }
+  .btn.red { background: #ef4444; }
+  .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn.purple { background: #8b5cf6; }
+  .btn.purple:hover { background: #7c3aed; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+  }
+  .speed-control input[type="range"] { width: 200px; }
+  /* ====== 可视化区 ====== */
+  .viz-row {
+    margin-bottom: 14px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px;
+    background: rgba(15, 23, 42, 0.5);
+  }
+  .viz-row.best {
+    border-color: #10b981;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+  }
+  .viz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .viz-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .viz-stat {
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .badge-blue { background: #3b82f6; color: #fff; }
+  .badge-green { background: #10b981; color: #fff; }
+  .badge-orange { background: #f59e0b; color: #fff; }
+  .badge-purple { background: #8b5cf6; color: #fff; }
+  .badge-best { background: #fbbf24; color: #0f172a; }
+  svg { display: block; width: 100%; height: auto; }
+  /* ====== 步骤信息 ====== */
+  .step-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
+  }
+  .step-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+  }
+  .step-card .label { color: #94a3b8; }
+  .step-card .value { color: #e2e8f0; font-weight: 600; }
+  /* ====== 对比表 ====== */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  th, td {
+    border: 1px solid #334155;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  th {
+    background: #1e293b;
+    color: #60a5fa;
+  }
+  tr.best-row {
+    background: rgba(16, 185, 129, 0.15);
+  }
+  tr.best-row td { color: #fbbf24; font-weight: 600; }
+  .seq-cell {
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 0.78rem;
+    text-align: left;
+    max-width: 320px;
+    word-break: break-all;
+  }
+  /* ====== 说明区 ====== */
+  .algo-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 10px;
+  }
+  .algo-card {
+    background: #0f172a;
+    border-left: 4px solid;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+  .algo-card h3 {
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+  .algo-card p { color: #cbd5e1; margin-bottom: 4px; }
+  .algo-card .pros { color: #10b981; }
+  .algo-card .cons { color: #f87171; }
+  .note-box {
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: #cbd5e1;
+  }
+  .note-box strong { color: #fbbf24; }
+  .warn-box {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid #ef4444;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-top: 8px;
+    font-size: 0.82rem;
+    color: #cbd5e1;
+  }
+  .warn-box strong { color: #f87171; }
+  ul { padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  /* ====== 响应式 ====== */
+  @media (max-width: 640px) {
+    .param-item input[type="text"] { width: 100%; }
+    .params { flex-direction: column; align-items: stretch; }
+    .speed-control input[type="range"] { width: 140px; }
+  }
+
+  /* ====== 代码面板 ====== */
+  .code-section { margin-top: 12px; }
+  .lang-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .lang-tab { padding: 4px 14px; border-radius: 6px; cursor:pointer; background: #1e293b; color: #94a3b8; border: 1px solid #334155; font-size:0.85rem; }
+  .lang-tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .algo-code-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .algo-code-tab { padding: 4px 12px; border-radius: 6px; cursor:pointer; background: #0f172a; color: #94a3b8; border: 1px solid #334155; font-size:0.8rem; }
+  .algo-code-tab.active { background:#1e293b; color:#fff; border-color:#60a5fa; }
+  .code-panel { background: #0f172a; border-radius: 8px; padding: 12px 16px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.6; overflow-x: auto; max-height: 320px; overflow-y: auto; white-space: pre; tab-size: 4; }
+  .tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+  .tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+  .code-inline { background:#1e293b; padding:1px 6px; border-radius:4px; font-family:monospace; font-size:0.85em; color:#86efac; }
+</style>
+</head>
+<body>
+  <h1>磁盘调度算法可视化</h1>
+  <div class="subtitle">FCFS · SSTF · SCAN · CSCAN 四算法并行对比演示</div>
+
+  <!-- ====== 输入区 ====== -->
+  <div class="panel">
+    <div class="panel-title">⚙ 参数输入</div>
+    <div class="params">
+      <div class="param-item">
+        <label>当前磁头位置:</label>
+        <input type="number" id="headPos" value="100" min="0">
+      </div>
+      <div class="param-item">
+        <label>请求序列:</label>
+        <input type="text" id="requestSeq" value="55, 58, 39, 18, 90, 160, 150, 38, 184">
+      </div>
+      <div class="param-item">
+        <label>移动方向:</label>
+        <select id="direction">
+          <option value="in">向内（柱面号增大）</option>
+          <option value="out">向外（柱面号减小）</option>
+        </select>
+      </div>
+      <div class="param-item">
+        <label>柱面总数:</label>
+        <input type="number" id="totalCyl" value="200" min="2">
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn green" onclick="randomize()">🎲 随机生成</button>
+      <button class="btn orange" onclick="loadPreset('wd')">📖 王道教材例题</button>
+      <button class="btn orange" onclick="loadPreset('classic')">★ 经典例题</button>
+      <button class="btn" onclick="runAll()">▶ 运行所有算法</button>
+    </div>
+  </div>
+
+  <!-- ====== 控制区 ====== -->
+  <div class="panel">
+    <div class="panel-title">🎮 播放控制</div>
+    <div class="controls">
+      <button class="btn gray" onclick="stepBack()">◀ 上一步</button>
+      <button class="btn green" onclick="toggleAutoPlay()" id="playBtn">▶ 自动播放</button>
+      <button class="btn" onclick="stepForward()">下一步 ▶</button>
+      <button class="btn red" onclick="reset()">⟲ 重置</button>
+    </div>
+    <div class="speed-control">
+      <label>播放速度:</label>
+      <input type="range" id="speed" min="100" max="2000" value="700" step="100" oninput="document.getElementById('speedVal').textContent=this.value+'ms'">
+      <span id="speedVal">700ms</span>
+      <span style="color:#64748b">|</span>
+      <span>步数: <span id="stepCounter">0 / 0</span></span>
+    </div>
+  </div>
+
+  <!-- ====== 可视化区 ====== -->
+  <div class="panel">
+    <div class="panel-title">📊 磁头移动轨迹可视化</div>
+    <div id="vizContainer">请点击"运行所有算法"开始演示</div>
+  </div>
+
+  <!-- ====== 当前步信息 ====== -->
+  <div class="panel">
+    <div class="panel-title">📈 当前步详情</div>
+    <div id="stepInfo" class="step-info">—</div>
+  </div>
+
+  <!-- ====== 对比表 ====== -->
+  <div class="panel">
+    <div class="panel-title">🏆 四算法对比汇总</div>
+    <div id="comparisonTable">—</div>
+  </div>
+
+  <!-- ====== 说明区 ====== -->
+  <div class="panel">
+    <div class="panel-title">📚 算法原理与考点</div>
+    <div class="algo-list">
+      <div class="algo-card" style="border-left-color:#3b82f6">
+        <h3 style="color:#3b82f6">① FCFS 先来先服务 <span class="badge badge-blue" style="font-size:0.7rem">O(n)</span></h3>
+        <p>📥 按请求到达顺序依次服务（<code class="code-inline">FIFO</code>），磁头移动距离最大。</p>
+        <p class="pros">优点：简单公平，实现容易</p>
+        <p class="cons">缺点：寻道距离大，性能差</p>
+      </div>
+      <div class="algo-card" style="border-left-color:#10b981">
+        <h3 style="color:#10b981">② SSTF 最短寻道时间优先 <span class="badge badge-green" style="font-size:0.7rem">O(n²)</span></h3>
+        <p>🎯 每次选择离当前磁头最近的请求（<code class="code-inline">min |r - head|</code>）服务。</p>
+        <p class="pros">优点：平均寻道时间短，性能好</p>
+        <p class="cons">缺点：可能产生"饥饿"，远端请求长期得不到服务</p>
+      </div>
+      <div class="algo-card" style="border-left-color:#f59e0b">
+        <h3 style="color:#f59e0b">③ SCAN 扫描（电梯算法） <span class="badge badge-orange" style="font-size:0.7rem">O(n log n)</span></h3>
+        <p>🛗 磁头单向移动到端点（或最远请求），再反向扫描。<code class="code-inline">LOOK</code> 变体不必到尽头。</p>
+        <p class="pros">优点：性能较好，两端请求都能服务</p>
+        <p class="cons">缺点：两端请求等待时间不均匀</p>
+      </div>
+      <div class="algo-card" style="border-left-color:#8b5cf6">
+        <h3 style="color:#8b5cf6">④ CSCAN 循环扫描 <span class="badge badge-purple" style="font-size:0.7rem">O(n log n)</span></h3>
+        <p>🔁 磁头单向扫描到端点后，立即返回起点（不服务回程请求），重新同向扫描。</p>
+        <p class="pros">优点：各请求等待时间较均匀</p>
+        <p class="cons">缺点：回程空转，有定位开销</p>
+      </div>
+    </div>
+    <div class="note-box">
+      <strong>LOOK vs SCAN：</strong>LOOK 算法磁头只需移动到最远的请求位置即可反向，不必到达磁盘端点；SCAN（严格）需移动到端点（0 或 maxCyl-1）。本演示使用严格的 SCAN/CSCAN（含到端点）。
+    </div>
+    <div class="warn-box">
+      <strong>⚠ 真题易错点：</strong>
+      <ul style="margin-top:4px">
+        <li><strong>SCAN 返回时的移动不算寻道</strong>——只统计服务请求的移动距离（若题目要求到端点，端点移动算入）。</li>
+        <li><strong>CSCAN 回程（从端点跳回起点）不算寻道距离</strong>，因为回程不服务任何请求。</li>
+        <li>计算时注意"磁头初始位置"是否计入第一个请求的距离。</li>
+        <li>SSTF 可能饥饿，但请求序列固定时无此问题。</li>
+        <li>题目给定方向是关键：方向决定 SCAN/CSCAN 先服务哪一侧。</li>
+      </ul>
+    </div>
+    <div class="note-box" style="background:rgba(16,185,129,0.1);border-color:#10b981">
+      <strong style="color:#10b981">选择依据（权衡）：</strong>
+      <ul style="margin-top:4px">
+        <li><b>负载均衡</b>：高负载下 SSTF 易饥饿，SCAN/CSCAN 更稳</li>
+        <li><b>公平性</b>：CSCAN 各请求等待最均匀；FCFS 绝对公平但慢</li>
+        <li><b>吞吐量</b>：SSTF/SCAN 平均吞吐高；CSCAN 因回程略低</li>
+        <li><b>实现复杂度</b>：FCFS 最简，SSTF 需排序，SCAN/CSCAN 需方向管理</li>
+      </ul>
+    </div>
+  </div>
+
+
+  <!-- ====== 算法源码面板 ====== -->
+  <div class="panel code-section">
+    <div class="panel-title">💻 算法源码（C / C++ / Java / Python）</div>
+    <div class="algo-code-tabs" id="algoCodeTabs">
+      <button class="algo-code-tab active" data-algo="fcfs">FCFS</button>
+      <button class="algo-code-tab" data-algo="sstf">SSTF</button>
+      <button class="algo-code-tab" data-algo="scan">SCAN</button>
+      <button class="algo-code-tab" data-algo="cscan">C-SCAN</button>
+    </div>
+    <div class="lang-tabs" id="langTabs">
+      <button class="lang-tab" data-lang="c">C</button>
+      <button class="lang-tab active" data-lang="cpp">C++</button>
+      <button class="lang-tab" data-lang="java">Java</button>
+      <button class="lang-tab" data-lang="py">Python</button>
+    </div>
+    <pre class="code-panel" id="codePanel"></pre>
+  </div>
+
+<script>
+/* ============================================================
+ * 磁盘调度算法可视化 - 核心逻辑
+ * 包含 FCFS / SSTF / SCAN / CSCAN 四种算法与动画
+ * ============================================================ */
+
+/* 算法颜色与名称配置 */
+const ALGO_CONFIG = {
+  fcfs:  { name: 'FCFS',  color: '#3b82f6', badge: 'badge-blue',   label: '先来先服务' },
+  sstf:  { name: 'SSTF',  color: '#10b981', badge: 'badge-green',  label: '最短寻道优先' },
+  scan:  { name: 'SCAN',  color: '#f59e0b', badge: 'badge-orange', label: '电梯/扫描' },
+  cscan: { name: 'CSCAN', color: '#8b5cf6', badge: 'badge-purple', label: '循环扫描' }
+};
+
+/* 全局状态：存储四种算法的计算结果 */
+let state = {
+  results: {},   // {fcfs:{path,total,order}, sstf:{...}, scan:{...}, cscan:{...}}
+  step: 0,       // 当前播放步骤
+  maxStep: 0,    // 最大步骤数
+  timer: null,   // 自动播放定时器
+  isPlaying: false
+};
+
+/* ---------- 工具：计算路径总距离 ---------- */
+function pathDistance(path) {
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    total += Math.abs(path[i] - path[i - 1]);
+  }
+  return total;
+}
+
+/* ---------- FCFS：先来先服务 ---------- */
+function fcfs(head, requests) {
+  const path = [head, ...requests];
+  return { order: [...requests], path, total: pathDistance(path) };
+}
+
+/* ---------- SSTF：最短寻道时间优先 ---------- */
+function sstf(head, requests) {
+  const remaining = [...requests];
+  const path = [head];
+  const order = [];
+  let current = head;
+  while (remaining.length > 0) {
+    let nearestIdx = 0;
+    let nearestDist = Math.abs(remaining[0] - current);
+    for (let i = 1; i < remaining.length; i++) {
+      const d = Math.abs(remaining[i] - current);
+      if (d < nearestDist) { nearestDist = d; nearestIdx = i; }
+    }
+    current = remaining[nearestIdx];
+    path.push(current);
+    order.push(current);
+    remaining.splice(nearestIdx, 1);
+  }
+  return { order, path, total: pathDistance(path) };
+}
+
+/* ---------- SCAN：扫描（电梯算法，到端点） ---------- */
+function scan(head, requests, direction, maxCyl) {
+  const path = [head];
+  const order = [];
+  // 比磁头小的（降序排列，便于向外扫描）和比磁头大或等于的（升序）
+  const lower = requests.filter(r => r < head).sort((a, b) => b - a);
+  const upper = requests.filter(r => r >= head).sort((a, b) => a - b);
+  if (direction === 'in') {
+    // 向内：先升序服务上侧，到端点后降序服务下侧
+    for (const r of upper) { path.push(r); order.push(r); }
+    if (lower.length > 0) {
+      path.push(maxCyl - 1); // 走到磁盘末端（严格 SCAN）
+      for (const r of lower) { path.push(r); order.push(r); }
+    }
+  } else {
+    // 向外：先降序服务下侧，到端点后升序服务上侧
+    for (const r of lower) { path.push(r); order.push(r); }
+    if (upper.length > 0) {
+      path.push(0); // 走到磁盘起点（严格 SCAN）
+      for (const r of upper) { path.push(r); order.push(r); }
+    }
+  }
+  return { order, path, total: pathDistance(path) };
+}
+
+/* ---------- CSCAN：循环扫描（单向到端点后回起点，回程不算寻道） ---------- */
+function cscan(head, requests, direction, maxCyl) {
+  const path = [head];
+  const order = [];
+  const jumps = []; // 记录回程段的索引（不计入寻道距离）
+  const lower = requests.filter(r => r < head).sort((a, b) => a - b);
+  const upper = requests.filter(r => r >= head).sort((a, b) => a - b);
+  if (direction === 'in') {
+    // 向内：先升序到末端，回起点（不算寻道），再升序服务剩余
+    for (const r of upper) { path.push(r); order.push(r); }
+    if (lower.length > 0) {
+      path.push(maxCyl - 1); // 到末端（计入）
+      path.push(0);          // 回程到起点（不计入）
+      jumps.push(path.length - 1); // 标记最后一段为回程
+      for (const r of lower) { path.push(r); order.push(r); }
+    }
+  } else {
+    // 向外：先降序到起点，回末端（不算寻道），再降序服务剩余
+    const lowerDesc = requests.filter(r => r < head).sort((a, b) => b - a);
+    const upperDesc = requests.filter(r => r >= head).sort((a, b) => b - a);
+    for (const r of lowerDesc) { path.push(r); order.push(r); }
+    if (upperDesc.length > 0) {
+      path.push(0);            // 到起点（计入）
+      path.push(maxCyl - 1);   // 回程到末端（不计入）
+      jumps.push(path.length - 1);
+      for (const r of upperDesc) { path.push(r); order.push(r); }
+    }
+  }
+  // 计算距离时跳过回程段
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    if (jumps.indexOf(i) !== -1) continue;
+    total += Math.abs(path[i] - path[i - 1]);
+  }
+  return { order, path, total, jumps };
+}
+
+/* ---------- 解析输入参数 ---------- */
+function parseInputs() {
+  const head = parseInt(document.getElementById('headPos').value);
+  const seqStr = document.getElementById('requestSeq').value;
+  const requests = seqStr.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+  const direction = document.getElementById('direction').value;
+  const totalCyl = parseInt(document.getElementById('totalCyl').value);
+  return { head, requests, direction, totalCyl };
+}
+
+/* ---------- 运行所有算法 ---------- */
+function runAll() {
+  const { head, requests, direction, totalCyl } = parseInputs();
+  // 基本校验
+  if (isNaN(head) || requests.length === 0) {
+    alert('请输入有效的磁头位置和请求序列');
+    return;
+  }
+  if (requests.some(r => r < 0 || r >= totalCyl)) {
+    alert('请求柱面号需在 0 ~ ' + (totalCyl - 1) + ' 范围内');
+    return;
+  }
+  // 计算四种算法
+  state.results = {
+    fcfs:  fcfs(head, requests),
+    sstf:  sstf(head, requests),
+    scan:  scan(head, requests, direction, totalCyl),
+    cscan: cscan(head, requests, direction, totalCyl)
+  };
+  // 计算最大步骤数（路径长度 - 1 为移动次数，+1 显示初始状态）
+  let maxLen = 0;
+  for (const k in state.results) {
+    if (state.results[k].path.length > maxLen) maxLen = state.results[k].path.length;
+  }
+  state.maxStep = maxLen; // 0 到 maxStep-1
+  state.step = 0;
+  stopAutoPlay();
+  renderViz();
+  renderStepInfo();
+  renderTable();
+}
+
+/* ---------- 渲染可视化区 ---------- */
+function renderViz() {
+  const container = document.getElementById('vizContainer');
+  const { head, requests, totalCyl } = parseInputs();
+  if (!state.results.fcfs) { container.innerHTML = '请点击"运行所有算法"开始演示'; return; }
+
+  // 计算最优算法（总距离最小）
+  let bestKey = null, bestDist = Infinity;
+  for (const k in state.results) {
+    if (state.results[k].total < bestDist) { bestDist = state.results[k].total; bestKey = k; }
+  }
+
+  // SVG 视图参数
+  const svgW = 760, svgH = 110;
+  const padL = 40, padR = 20, padT = 30, padB = 20;
+  const plotW = svgW - padL - padR;
+  const cylMax = totalCyl - 1;
+
+  // 柱面坐标映射函数
+  const xOf = (cyl) => padL + (cyl / cylMax) * plotW;
+
+  let html = '';
+  for (const key of ['fcfs', 'sstf', 'scan', 'cscan']) {
+    const r = state.results[key];
+    const cfg = ALGO_CONFIG[key];
+    const isBest = (key === bestKey);
+
+    html += '<div class="viz-row' + (isBest ? ' best' : '') + '">';
+    html += '<div class="viz-header">';
+    html += '<div class="viz-name"><span class="badge ' + cfg.badge + '">' + cfg.name + '</span> ' + cfg.label;
+    if (isBest) html += ' <span class="badge badge-best">★ 最优</span>';
+    html += '</div>';
+    html += '<div class="viz-stat">总寻道距离: <b style="color:' + cfg.color + '">' + r.total + '</b> | 平均: <b>' + (r.total / r.order.length).toFixed(2) + '</b></div>';
+    html += '</div>';
+
+    // 构建 SVG
+    html += '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" preserveAspectRatio="xMidYMid meet">';
+
+    // 主轴线（柱面 0 到 maxCyl-1）
+    const axisY = svgH - padB;
+    html += '<line x1="' + padL + '" y1="' + axisY + '" x2="' + (svgW - padR) + '" y2="' + axisY + '" stroke="#475569" stroke-width="2"/>';
+
+    // 端点刻度
+    html += '<text x="' + padL + '" y="' + (axisY + 14) + '" fill="#94a3b8" font-size="10" text-anchor="middle">0</text>';
+    html += '<text x="' + (svgW - padR) + '" y="' + (axisY + 14) + '" fill="#94a3b8" font-size="10" text-anchor="middle">' + cylMax + '</text>';
+
+    // 请求柱面标记
+    for (const req of requests) {
+      const x = xOf(req);
+      html += '<rect x="' + (x - 3) + '" y="' + (axisY - 8) + '" width="6" height="8" fill="' + cfg.color + '" opacity="0.4"/>';
+      html += '<line x1="' + x + '" y1="' + (axisY - 2) + '" x2="' + x + '" y2="' + (axisY + 2) + '" stroke="' + cfg.color + '" stroke-width="1.5"/>';
+    }
+
+    // 初始磁头位置标记
+    const headX = xOf(head);
+    html += '<polygon points="' + headX + ',' + (padT - 6) + ' ' + (headX - 6) + ',' + (padT + 2) + ' ' + (headX + 6) + ',' + (padT + 2) + '" fill="#fbbf24" stroke="#f59e0b"/>';
+    html += '<text x="' + headX + '" y="' + (padT - 10) + '" fill="#fbbf24" font-size="10" text-anchor="middle">磁头' + head + '</text>';
+
+    // 绘制到当前步的轨迹（分段绘制，回程段用虚线灰色表示不计入）
+    const path = r.path;
+    const curStep = Math.min(state.step, path.length - 1);
+    const jumps = r.jumps || []; // CSCAN 回程段索引
+
+    // 折线轨迹：每个节点用 x 坐标表示柱面，y 坐标随步数递减（形成阶梯）
+    const lineBaseY = axisY - 10;
+    const lineStep = 7;
+
+    if (curStep > 0) {
+      // 逐段绘制，区分正常段与回程段
+      for (let i = 1; i <= curStep; i++) {
+        const x1 = xOf(path[i - 1]);
+        const y1 = lineBaseY - (i - 1) * lineStep;
+        const x2 = xOf(path[i]);
+        const y2 = lineBaseY - i * lineStep;
+        const isJump = jumps.indexOf(i) !== -1;
+        if (isJump) {
+          // 回程段：虚线灰色，不计入寻道
+          html += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#64748b" stroke-width="2" stroke-dasharray="4,3" opacity="0.6"/>';
+          html += '<text x="' + ((x1 + x2) / 2) + '" y="' + ((y1 + y2) / 2 - 4) + '" fill="#94a3b8" font-size="8" text-anchor="middle">回程</text>';
+        } else {
+          html += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + cfg.color + '" stroke-width="2.5" stroke-linecap="round"/>';
+        }
+      }
+      // 节点圆点
+      for (let i = 0; i <= curStep; i++) {
+        const px = xOf(path[i]);
+        const py = lineBaseY - i * lineStep;
+        const isJumpEnd = (i > 0 && jumps.indexOf(i) !== -1);
+        html += '<circle cx="' + px + '" cy="' + py + '" r="' + (isJumpEnd ? 2 : 3) + '" fill="' + (isJumpEnd ? '#64748b' : cfg.color) + '"/>';
+      }
+    }
+
+    // 当前磁头位置（移动后的位置）
+    if (curStep >= 0 && curStep < path.length) {
+      const curX = xOf(path[curStep]);
+      const curY = lineBaseY - curStep * lineStep;
+      // 当前磁头大箭头
+      html += '<polygon points="' + curX + ',' + (curY - 8) + ' ' + (curX - 7) + ',' + (curY + 1) + ' ' + (curX + 7) + ',' + (curY + 1) + '" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5"/>';
+      html += '<text x="' + curX + '" y="' + (curY - 12) + '" fill="#fbbf24" font-size="10" text-anchor="middle" font-weight="bold">' + path[curStep] + '</text>';
+    }
+
+    html += '</svg>';
+    html += '</div>';
+  }
+  container.innerHTML = html;
+
+  // 更新步数计数
+  document.getElementById('stepCounter').textContent = state.step + ' / ' + (state.maxStep - 1);
+}
+
+/* ---------- 渲染当前步详情 ---------- */
+function renderStepInfo() {
+  const container = document.getElementById('stepInfo');
+  if (!state.results.fcfs) { container.innerHTML = '—'; return; }
+  let html = '';
+  for (const key of ['fcfs', 'sstf', 'scan', 'cscan']) {
+    const r = state.results[key];
+    const cfg = ALGO_CONFIG[key];
+    const path = r.path;
+    const jumps = r.jumps || [];
+    const curStep = Math.min(state.step, path.length - 1);
+    const curPos = path[curStep];
+    const prevPos = curStep > 0 ? path[curStep - 1] : path[0];
+    const isJump = curStep > 0 && jumps.indexOf(curStep) !== -1;
+    const moveDist = (curStep > 0 && !isJump) ? Math.abs(curPos - prevPos) : 0;
+    // 累计移动距离（到当前步，跳过回程段）
+    let accDist = 0;
+    for (let i = 1; i <= curStep; i++) {
+      if (jumps.indexOf(i) !== -1) continue;
+      accDist += Math.abs(path[i] - path[i - 1]);
+    }
+    // 判断完成状态：服务完所有请求即完成
+    const servedCount = Math.min(curStep, r.order.length + (r.path.length - 1 - r.order.length));
+    const status = curStep === 0 ? '初始状态' : (curStep >= path.length - 1 ? '已完成' : (isJump ? '回程(不计)' : '服务中'));
+
+    html += '<div class="step-card" style="border-left:3px solid ' + cfg.color + '">';
+    html += '<div style="color:' + cfg.color + ';font-weight:600;margin-bottom:4px">' + cfg.name + '</div>';
+    html += '<div><span class="label">磁头位置:</span> <span class="value">' + curPos + '</span></div>';
+    if (curStep > 0) {
+      if (isJump) {
+        html += '<div><span class="label">本步移动:</span> <span class="value" style="color:#f87171">' + prevPos + '→' + curPos + ' (回程·不计)</span></div>';
+      } else {
+        html += '<div><span class="label">本步移动:</span> <span class="value">' + prevPos + '→' + curPos + ' (' + moveDist + ')</span></div>';
+      }
+    } else {
+      html += '<div><span class="label">本步移动:</span> <span class="value">-</span></div>';
+    }
+    html += '<div><span class="label">累计距离:</span> <span class="value">' + accDist + '</span></div>';
+    html += '<div><span class="label">状态:</span> <span class="value">' + status + '</span></div>';
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
+/* ---------- 渲染对比表 ---------- */
+function renderTable() {
+  const container = document.getElementById('comparisonTable');
+  if (!state.results.fcfs) { container.innerHTML = '—'; return; }
+
+  // 找最优
+  let bestKey = null, bestDist = Infinity;
+  for (const k in state.results) {
+    if (state.results[k].total < bestDist) { bestDist = state.results[k].total; bestKey = k; }
+  }
+
+  let html = '<table><thead><tr><th>算法</th><th>访问顺序</th><th>总寻道距离</th><th>平均寻道距离</th><th>评价</th></tr></thead><tbody>';
+  for (const key of ['fcfs', 'sstf', 'scan', 'cscan']) {
+    const r = state.results[key];
+    const cfg = ALGO_CONFIG[key];
+    const isBest = (key === bestKey);
+    const avg = (r.total / r.order.length).toFixed(2);
+    html += '<tr class="' + (isBest ? 'best-row' : '') + '">';
+    html += '<td><span class="badge ' + cfg.badge + '">' + cfg.name + '</span></td>';
+    html += '<td class="seq-cell">' + r.order.join(' → ') + '</td>';
+    html += '<td>' + r.total + '</td>';
+    html += '<td>' + avg + '</td>';
+    html += '<td>' + (isBest ? '★ 最优' : '-') + '</td>';
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+/* ---------- 控制函数 ---------- */
+function stepForward() {
+  if (!state.results.fcfs) { runAll(); return; }
+  if (state.step < state.maxStep - 1) {
+    state.step++;
+    renderViz();
+    renderStepInfo();
+  } else {
+    stopAutoPlay();
+  }
+}
+
+function stepBack() {
+  if (!state.results.fcfs) return;
+  if (state.step > 0) {
+    state.step--;
+    renderViz();
+    renderStepInfo();
+  }
+}
+
+function toggleAutoPlay() {
+  if (state.isPlaying) {
+    stopAutoPlay();
+  } else {
+    startAutoPlay();
+  }
+}
+
+function startAutoPlay() {
+  if (!state.results.fcfs) { runAll(); }
+  state.isPlaying = true;
+  document.getElementById('playBtn').textContent = '⏸ 暂停';
+  document.getElementById('playBtn').className = 'btn red';
+  const speed = parseInt(document.getElementById('speed').value);
+  state.timer = setInterval(() => {
+    if (state.step < state.maxStep - 1) {
+      state.step++;
+      renderViz();
+      renderStepInfo();
+    } else {
+      stopAutoPlay();
+    }
+  }, speed);
+}
+
+function stopAutoPlay() {
+  state.isPlaying = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  const btn = document.getElementById('playBtn');
+  if (btn) { btn.textContent = '▶ 自动播放'; btn.className = 'btn green'; }
+}
+
+function reset() {
+  stopAutoPlay();
+  state.step = 0;
+  if (state.results.fcfs) {
+    renderViz();
+    renderStepInfo();
+  }
+}
+
+/* ---------- 随机生成请求序列 ---------- */
+function randomize() {
+  const totalCyl = parseInt(document.getElementById('totalCyl').value);
+  const count = 6 + Math.floor(Math.random() * 5); // 6~10 个请求
+  const set = new Set();
+  while (set.size < count) {
+    set.add(Math.floor(Math.random() * totalCyl));
+  }
+  let head = Math.floor(Math.random() * totalCyl);
+  // 避免磁头与请求重复
+  while (set.has(head)) head = (head + 1) % totalCyl;
+  document.getElementById('headPos').value = head;
+  const arr = Array.from(set);
+  // 打乱顺序（FCFS 按此顺序服务）
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  document.getElementById('requestSeq').value = arr.join(', ');
+  document.getElementById('direction').value = Math.random() > 0.5 ? 'in' : 'out';
+  runAll();
+}
+
+/* ---------- 预设经典例题 ---------- */
+function loadPreset(type) {
+  if (type === 'wd') {
+    // 王道教材经典例题：磁头 100，序列 55 58 39 18 90 160 150 38 184，柱面 200
+    document.getElementById('headPos').value = 100;
+    document.getElementById('requestSeq').value = '55, 58, 39, 18, 90, 160, 150, 38, 184';
+    document.getElementById('direction').value = 'in';
+    document.getElementById('totalCyl').value = 200;
+  } else if (type === 'classic') {
+    // 经典例题：磁头 53，序列 98 183 37 122 14 124 65 67，柱面 200（操作系统概念教材）
+    document.getElementById('headPos').value = 53;
+    document.getElementById('requestSeq').value = '98, 183, 37, 122, 14, 124, 65, 67';
+    document.getElementById('direction').value = 'in';
+    document.getElementById('totalCyl').value = 200;
+  }
+  runAll();
+}
+
+/* ---------- 键盘快捷键 ---------- */
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); stepForward(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBack(); }
+  else if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
+  else if (e.key === 'r' || e.key === 'R') { reset(); }
+});
+
+/* ---------- 页面加载后自动运行一次 ---------- */
+window.addEventListener('DOMContentLoaded', () => {
+  runAll();
+});
+
+/* ============================================================
+ * 多语言代码面板
+ * ============================================================ */
+let curLang = 'cpp';
+let curCodeAlgo = 'fcfs';
+
+const ALGO_CODE = {
+  fcfs: {
+    c: `#include <stdio.h>
+#include <stdlib.h>
+
+/* FCFS：按请求顺序依次服务，累加磁头移动距离 */
+int main() {
+    int head = 100;                 /* 当前磁头位置 */
+    int req[] = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    int n = sizeof(req) / sizeof(req[0]);
+    int total = 0, cur = head;
+    printf("访问顺序: %d", head);
+    for (int i = 0; i < n; i++) {
+        total += abs(req[i] - cur); /* 累加寻道距离 */
+        cur = req[i];
+        printf(" -> %d", cur);
+    }
+    printf("\\n总寻道距离 = %d\\n", total);
+    return 0;
+}`,
+    cpp: `#include <iostream>
+#include <vector>
+#include <cstdlib>
+using namespace std;
+
+/* FCFS：按请求顺序依次服务 */
+int main() {
+    int head = 100;
+    vector<int> req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    int total = 0, cur = head;
+    cout << "访问顺序: " << head;
+    for (int r : req) {
+        total += abs(r - cur);      // 累加寻道距离
+        cur = r;
+        cout << " -> " << r;
+    }
+    cout << "\\n总寻道距离 = " << total << endl;
+    return 0;
+}`,
+    java: `import java.util.*;
+
+/* FCFS：按请求顺序依次服务 */
+public class FCFS {
+    public static void main(String[] args) {
+        int head = 100;
+        int[] req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+        int total = 0, cur = head;
+        System.out.print("访问顺序: " + head);
+        for (int r : req) {
+            total += Math.abs(r - cur); // 累加寻道距离
+            cur = r;
+            System.out.print(" -> " + r);
+        }
+        System.out.println("\\n总寻道距离 = " + total);
+    }
+}`,
+    py: `# FCFS：按请求顺序依次服务，累加磁头移动距离
+def fcfs(head, req):
+    total = 0
+    cur = head
+    seq = [head]
+    for r in req:
+        total += abs(r - cur)   # 累加寻道距离
+        cur = r
+        seq.append(r)
+    return seq, total
+
+if __name__ == "__main__":
+    head = 100
+    req = [55, 58, 39, 18, 90, 160, 150, 38, 184]
+    seq, total = fcfs(head, req)
+    print("访问顺序:", " -> ".join(map(str, seq)))
+    print("总寻道距离 =", total)`,
+  },
+  sstf: {
+    c: `#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+/* SSTF：每次选择离当前磁头最近的请求 */
+int main() {
+    int head = 100;
+    int req[] = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    int n = sizeof(req) / sizeof(req[0]);
+    bool done[100] = {false};
+    int total = 0, cur = head;
+    printf("访问顺序: %d", head);
+    for (int k = 0; k < n; k++) {
+        int best = -1, bestD = 1000000;
+        for (int i = 0; i < n; i++) {
+            if (!done[i] && abs(req[i] - cur) < bestD) {
+                bestD = abs(req[i] - cur);  /* 最近距离 */
+                best = i;
+            }
+        }
+        done[best] = true;
+        total += bestD;
+        cur = req[best];
+        printf(" -> %d", cur);
+    }
+    printf("\\n总寻道距离 = %d\\n", total);
+    return 0;
+}`,
+    cpp: `#include <iostream>
+#include <vector>
+#include <climits>
+#include <cstdlib>
+using namespace std;
+
+/* SSTF：每次选离当前磁头最近的请求 */
+int main() {
+    int head = 100;
+    vector<int> req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    vector<bool> done(req.size(), false);
+    int total = 0, cur = head;
+    cout << "访问顺序: " << head;
+    for (size_t k = 0; k < req.size(); k++) {
+        int best = -1, bestD = INT_MAX;
+        for (size_t i = 0; i < req.size(); i++) {
+            if (!done[i] && abs(req[i] - cur) < bestD) {
+                bestD = abs(req[i] - cur);
+                best = i;
+            }
+        }
+        done[best] = true;
+        total += bestD;
+        cur = req[best];
+        cout << " -> " << req[best];
+    }
+    cout << "\\n总寻道距离 = " << total << endl;
+    return 0;
+}`,
+    java: `import java.util.*;
+
+/* SSTF：每次选离当前磁头最近的请求 */
+public class SSTF {
+    public static void main(String[] args) {
+        int head = 100;
+        int[] req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+        boolean[] done = new boolean[req.length];
+        int total = 0, cur = head;
+        System.out.print("访问顺序: " + head);
+        for (int k = 0; k < req.length; k++) {
+            int best = -1, bestD = Integer.MAX_VALUE;
+            for (int i = 0; i < req.length; i++) {
+                if (!done[i] && Math.abs(req[i] - cur) < bestD) {
+                    bestD = Math.abs(req[i] - cur);
+                    best = i;
+                }
+            }
+            done[best] = true;
+            total += bestD;
+            cur = req[best];
+            System.out.print(" -> " + req[best]);
+        }
+        System.out.println("\\n总寻道距离 = " + total);
+    }
+}`,
+    py: `# SSTF：每次选离当前磁头最近的请求
+def sstf(head, req):
+    remaining = list(req)
+    total = 0
+    cur = head
+    seq = [head]
+    while remaining:
+        # 找距离当前磁头最近的请求
+        best = min(remaining, key=lambda r: abs(r - cur))
+        total += abs(best - cur)
+        cur = best
+        seq.append(best)
+        remaining.remove(best)
+    return seq, total
+
+if __name__ == "__main__":
+    head = 100
+    req = [55, 58, 39, 18, 90, 160, 150, 38, 184]
+    seq, total = sstf(head, req)
+    print("访问顺序:", " -> ".join(map(str, seq)))
+    print("总寻道距离 =", total)`,
+  },
+  scan: {
+    c: `#include <stdio.h>
+#include <stdlib.h>
+
+int cmpAsc(const void *a, const void *b)  { return *(int*)a - *(int*)b; }
+int cmpDesc(const void *a, const void *b) { return *(int*)b - *(int*)a; }
+
+/* SCAN：向内(in)先升序到端点，再反向降序服务下侧 */
+int main() {
+    int head = 100, maxCyl = 200;
+    int req[] = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    int n = sizeof(req) / sizeof(req[0]);
+    int upper[20], lower[20], nu = 0, nl = 0;
+    for (int i = 0; i < n; i++) {
+        if (req[i] >= head) upper[nu++] = req[i];
+        else                lower[nl++] = req[i];
+    }
+    qsort(upper, nu, sizeof(int), cmpAsc);   /* 上侧升序 */
+    qsort(lower, nl, sizeof(int), cmpDesc);  /* 下侧降序：反向时由近及远 */
+    int total = 0, cur = head;
+    printf("访问顺序: %d", head);
+    for (int i = 0; i < nu; i++) { total += abs(upper[i]-cur); cur = upper[i]; printf(" -> %d", cur); }
+    if (nl > 0) {
+        total += abs((maxCyl-1)-cur); cur = maxCyl-1;  /* 走到端点 */
+        for (int i = 0; i < nl; i++) { total += abs(lower[i]-cur); cur = lower[i]; printf(" -> %d", cur); }
+    }
+    printf("\\n总寻道距离 = %d\\n", total);
+    return 0;
+}`,
+    cpp: `#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+using namespace std;
+
+/* SCAN：向内先升序到端点 maxCyl-1，再降序服务下侧 */
+int main() {
+    int head = 100, maxCyl = 200;
+    vector<int> req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    vector<int> upper, lower;
+    for (int r : req) (r >= head ? upper : lower).push_back(r);
+    sort(upper.begin(), upper.end());                  // 升序
+    sort(lower.begin(), lower.end(), greater<int>());  // 降序
+    int total = 0, cur = head;
+    cout << "访问顺序: " << head;
+    for (int r : upper) { total += abs(r - cur); cur = r; cout << " -> " << r; }
+    if (!lower.empty()) {
+        total += abs((maxCyl - 1) - cur); cur = maxCyl - 1;  // 到端点
+        for (int r : lower) { total += abs(r - cur); cur = r; cout << " -> " << r; }
+    }
+    cout << "\\n总寻道距离 = " << total << endl;
+    return 0;
+}`,
+    java: `import java.util.*;
+
+/* SCAN：向内先升序到端点，再降序服务下侧 */
+public class SCAN {
+    public static void main(String[] args) {
+        int head = 100, maxCyl = 200;
+        int[] req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+        List<Integer> upper = new ArrayList<>(), lower = new ArrayList<>();
+        for (int r : req) {
+            if (r >= head) upper.add(r); else lower.add(r);
+        }
+        Collections.sort(upper);
+        Collections.sort(lower, Collections.reverseOrder());
+        int total = 0, cur = head;
+        System.out.print("访问顺序: " + head);
+        for (int r : upper) { total += Math.abs(r - cur); cur = r; System.out.print(" -> " + r); }
+        if (!lower.isEmpty()) {
+            total += Math.abs((maxCyl - 1) - cur); cur = maxCyl - 1; // 到端点
+            for (int r : lower) { total += Math.abs(r - cur); cur = r; System.out.print(" -> " + r); }
+        }
+        System.out.println("\\n总寻道距离 = " + total);
+    }
+}`,
+    py: `# SCAN：向内先升序到端点 max_cyl-1，再降序服务下侧
+def scan(head, req, max_cyl, direction='in'):
+    upper = sorted([r for r in req if r >= head])               # 升序
+    lower = sorted([r for r in req if r < head], reverse=True)  # 降序
+    total = 0
+    cur = head
+    seq = [head]
+    if direction == 'in':
+        for r in upper:
+            total += abs(r - cur); cur = r; seq.append(r)
+        if lower:
+            total += abs((max_cyl - 1) - cur); cur = max_cyl - 1  # 到端点
+            for r in lower:
+                total += abs(r - cur); cur = r; seq.append(r)
+    return seq, total
+
+if __name__ == "__main__":
+    head = 100
+    req = [55, 58, 39, 18, 90, 160, 150, 38, 184]
+    seq, total = scan(head, req, 200, 'in')
+    print("访问顺序:", " -> ".join(map(str, seq)))
+    print("总寻道距离 =", total)`,
+  },
+  cscan: {
+    c: `#include <stdio.h>
+#include <stdlib.h>
+
+int cmpAsc(const void *a, const void *b) { return *(int*)a - *(int*)b; }
+
+/* C-SCAN：单向扫描到端点，跳回起点(回程不计寻道)，再同向继续 */
+int main() {
+    int head = 100, maxCyl = 200;
+    int req[] = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    int n = sizeof(req) / sizeof(req[0]);
+    int upper[20], lower[20], nu = 0, nl = 0;
+    for (int i = 0; i < n; i++) {
+        if (req[i] >= head) upper[nu++] = req[i];
+        else                lower[nl++] = req[i];
+    }
+    qsort(upper, nu, sizeof(int), cmpAsc);
+    qsort(lower, nl, sizeof(int), cmpAsc);   /* 同向升序 */
+    int total = 0, cur = head;
+    printf("访问顺序: %d", head);
+    for (int i = 0; i < nu; i++) { total += abs(upper[i]-cur); cur = upper[i]; printf(" -> %d", cur); }
+    if (nl > 0) {
+        total += abs((maxCyl-1)-cur); cur = maxCyl-1;  /* 到末端，计入 */
+        cur = 0;   /* 跳回起点：回程不计寻道 */
+        for (int i = 0; i < nl; i++) { total += abs(lower[i]-cur); cur = lower[i]; printf(" -> %d", cur); }
+    }
+    printf("\\n总寻道距离 = %d\\n", total);
+    return 0;
+}`,
+    cpp: `#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+using namespace std;
+
+/* C-SCAN：单向到末端后跳回起点(回程不计)，再同向升序服务 */
+int main() {
+    int head = 100, maxCyl = 200;
+    vector<int> req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+    vector<int> upper, lower;
+    for (int r : req) (r >= head ? upper : lower).push_back(r);
+    sort(upper.begin(), upper.end());
+    sort(lower.begin(), lower.end());   // 同向升序
+    int total = 0, cur = head;
+    cout << "访问顺序: " << head;
+    for (int r : upper) { total += abs(r - cur); cur = r; cout << " -> " << r; }
+    if (!lower.empty()) {
+        total += abs((maxCyl - 1) - cur); cur = maxCyl - 1;  // 到末端
+        cur = 0;   // 跳回起点：回程不计寻道
+        for (int r : lower) { total += abs(r - cur); cur = r; cout << " -> " << r; }
+    }
+    cout << "\\n总寻道距离 = " << total << endl;
+    return 0;
+}`,
+    java: `import java.util.*;
+
+/* C-SCAN：单向到末端后跳回起点(回程不计)，再同向升序服务 */
+public class CSCAN {
+    public static void main(String[] args) {
+        int head = 100, maxCyl = 200;
+        int[] req = {55, 58, 39, 18, 90, 160, 150, 38, 184};
+        List<Integer> upper = new ArrayList<>(), lower = new ArrayList<>();
+        for (int r : req) {
+            if (r >= head) upper.add(r); else lower.add(r);
+        }
+        Collections.sort(upper);
+        Collections.sort(lower);
+        int total = 0, cur = head;
+        System.out.print("访问顺序: " + head);
+        for (int r : upper) { total += Math.abs(r - cur); cur = r; System.out.print(" -> " + r); }
+        if (!lower.isEmpty()) {
+            total += Math.abs((maxCyl - 1) - cur); cur = maxCyl - 1; // 到末端
+            cur = 0; // 跳回起点：回程不计寻道
+            for (int r : lower) { total += Math.abs(r - cur); cur = r; System.out.print(" -> " + r); }
+        }
+        System.out.println("\\n总寻道距离 = " + total);
+    }
+}`,
+    py: `# C-SCAN：单向到末端后跳回起点(回程不计寻道)，再同向升序服务
+def cscan(head, req, max_cyl, direction='in'):
+    upper = sorted([r for r in req if r >= head])
+    lower = sorted([r for r in req if r < head])   # 同向升序
+    total = 0
+    cur = head
+    seq = [head]
+    if direction == 'in':
+        for r in upper:
+            total += abs(r - cur); cur = r; seq.append(r)
+        if lower:
+            total += abs((max_cyl - 1) - cur); cur = max_cyl - 1  # 到末端
+            cur = 0   # 跳回起点：回程不计寻道
+            for r in lower:
+                total += abs(r - cur); cur = r; seq.append(r)
+    return seq, total
+
+if __name__ == "__main__":
+    head = 100
+    req = [55, 58, 39, 18, 90, 160, 150, 38, 184]
+    seq, total = cscan(head, req, 200, 'in')
+    print("访问顺序:", " -> ".join(map(str, seq)))
+    print("总寻道距离 =", total)`,
+  },
+};
+
+/* 语法高亮：HTML转义 -> 注释 -> 字符串 -> 关键字 -> 数字 */
+function highlightCode(src, lang) {
+  var s = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  var store = [];
+  function stash(html) { store.push(html); return '\x00' + (store.length - 1) + '\x00'; }
+  // 注释（Python 用 #，C/C++/Java 用 // 与 /* */）
+  var comRe = (lang === 'py') ? /#[^\n]*/g : /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+  s = s.replace(comRe, function (m) { return stash('<span class="tok-com">' + m + '</span>'); });
+  // 字符串
+  s = s.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, function (m) {
+    return stash('<span class="tok-str">' + m + '</span>');
+  });
+  // 关键字
+  var kw = ['int','char','short','long','float','double','void','unsigned','signed','const','static',
+    'struct','enum','typedef','union','class','public','private','protected','using','namespace',
+    'template','typename','new','delete','this','true','false','nullptr','null','if','else','for',
+    'while','do','switch','case','break','continue','default','return','sizeof','auto','virtual',
+    'import','package','extends','def','lambda','pass','in','not','and','or','is','None','True',
+    'False','print','with','as','from','int','bool'];
+  s = s.replace(new RegExp('\\b(' + kw.join('|') + ')\\b', 'g'), '<span class="tok-kw">$1</span>');
+  // 数字
+  s = s.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+  // 还原占位
+  s = s.replace(/\x00(\d+)\x00/g, function (m, i) { return store[+i]; });
+  return s;
+}
+
+function renderCode() {
+  var code = ALGO_CODE[curCodeAlgo][curLang];
+  document.getElementById('codePanel').innerHTML = highlightCode(code, curLang);
+}
+
+/* 语言 Tab 切换 */
+document.querySelectorAll('#langTabs .lang-tab').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    curLang = btn.getAttribute('data-lang');
+    document.querySelectorAll('#langTabs .lang-tab').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    renderCode();
+  });
+});
+
+/* 算法子 Tab 切换 */
+document.querySelectorAll('#algoCodeTabs .algo-code-tab').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    curCodeAlgo = btn.getAttribute('data-algo');
+    document.querySelectorAll('#algoCodeTabs .algo-code-tab').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    renderCode();
+  });
+});
+
+renderCode();
+</script>
+
+  <!-- ====== 相关演示导航 ====== -->
+  <div class="panel" style="margin-top:12px;">
+    <div class="panel-title">🔗 相关演示</div>
+    <div style="display:flex; gap:16px; flex-wrap:wrap; padding:8px 0;">
+      <a href="06-页面置换算法.html" style="color:#60a5fa;">页面置换算法</a>
+      <a href="05-Cache三种映射方式.html" style="color:#60a5fa;">Cache三种映射方式</a>
+      <a href="11-处理机调度算法.html" style="color:#60a5fa;">处理机调度算法</a>
+    </div>
+  </div>
+</body>
+</html>

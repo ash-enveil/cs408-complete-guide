@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<!--
+  考点覆盖：
+  1. TLS 1.2 握手完整流程（Client Hello → Server Hello → Certificate → Server Key Exchange
+     → Server Hello Done → Client Key Exchange → 计算 Master Secret → CCS+Finished 双向）
+  2. 密钥派生链：Client Random + Server Random + Pre-Master Secret → Master Secret → Session Key
+  3. 对称 vs 非对称加密的使用阶段（握手用非对称/签名，数据传输用对称）
+  4. 前向保密（PFS）：ECDHE 临时密钥 vs RSA 密钥交换
+  5. 证书验证的本质：验证 CA 签名链
+  6. TLS 1.2 (2RTT) vs TLS 1.3 (1RTT) 握手次数对比
+  7. HTTP 明文 vs HTTPS 加密对比
+  技术栈：Vue 3 + GSAP 动画
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTPS / TLS 1.2 握手过程可视化</title>
+<style>
+  /* 全局样式：深色科技感背景 */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(ellipse at top, #1a1a2e 0%, #0f0f1e 100%);
+    color: #e8e8e8;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  h1 {
+    text-align: center;
+    color: #f0f0f0;
+    margin-bottom: 6px;
+    font-size: 1.7em;
+    text-shadow: 0 2px 8px rgba(77,171,247,0.4);
+  }
+  .subtitle {
+    text-align: center;
+    color: #888;
+    font-size: 12px;
+    margin-bottom: 16px;
+  }
+  /* 主体两栏布局 */
+  .container {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 16px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .panel {
+    background: rgba(255, 255, 255, 0.035);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .panel h2 {
+    text-align: center;
+    color: #ffd700;
+    margin-bottom: 12px;
+    font-size: 1.1em;
+    border-bottom: 1px solid rgba(255,215,0,0.25);
+    padding-bottom: 7px;
+  }
+  /* 握手时间轴区域 */
+  .timeline-wrap {
+    position: relative;
+    width: 100%;
+    margin: 6px 0;
+  }
+  .timeline-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+  }
+  .endpoint { font-size: 13px; font-weight: bold; text-anchor: middle; }
+  .client-color { fill: #4dabf7; }
+  .server-color { fill: #51cf66; }
+  .axis { stroke-width: 2.5; }
+  .client-axis { stroke: #4dabf7; filter: drop-shadow(0 0 4px rgba(77,171,247,0.5)); }
+  .server-axis { stroke: #51cf66; filter: drop-shadow(0 0 4px rgba(81,207,102,0.5)); }
+  /* 静态轨道线 */
+  .track-line { stroke-width: 2; fill: none; opacity: 0.22; transition: opacity .3s; }
+  .track.active .track-line { opacity: 0.55; }
+  .track.current .track-line { opacity: 1; stroke-width: 3.5; }
+  .track-label { font-size: 10px; fill: #999; text-anchor: middle; }
+  .track.active .track-label { fill: #ddd; }
+  .track.current .track-label { fill: #fff; font-weight: bold; }
+  .state-tag { font-size: 9px; fill: #777; text-anchor: middle; }
+  /* 消息类型配色 */
+  .t-hello { stroke: #4dabf7; }
+  .t-cert  { stroke: #ffd700; }
+  .t-key   { stroke: #51cf66; }
+  .t-done  { stroke: #adb5bd; }
+  .t-compute { stroke: #ff922b; }
+  .t-finished { stroke: #cc5de6; }
+  /* 飞行的消息包 */
+  .packet rect {
+    stroke-width: 2;
+    filter: drop-shadow(0 0 10px currentColor);
+  }
+  .packet-text { font-size: 11px; font-weight: bold; text-anchor: middle; fill: #fff; }
+  .packet-icon { font-size: 12px; text-anchor: middle; }
+  /* 控制按钮 */
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 6px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #4dabf7;
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all .2s;
+  }
+  button:hover:not(:disabled) { background: #3b8fd9; transform: translateY(-1px); }
+  button:disabled { background: #444; cursor: not-allowed; opacity: .6; }
+  button.reset { background: #ff6b6b; }
+  button.reset:hover { background: #d9534f; }
+  button.play { background: #51cf66; }
+  button.play:hover { background: #43b04a; }
+  button.play.playing { background: #ff922b; }
+  .speed-control {
+    display: flex; align-items: center; gap: 6px;
+    color: #ccc; font-size: 12px;
+  }
+  input[type=range] { accent-color: #ff922b; width: 90px; cursor: pointer; }
+  .step-counter { text-align: center; color: #aaa; font-size: 12px; margin-bottom: 4px; }
+  /* 步骤说明 */
+  .explanation {
+    background: rgba(255, 146, 43, 0.08);
+    border-left: 3px solid #ff922b;
+    padding: 11px 13px;
+    border-radius: 4px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    min-height: 110px;
+    white-space: pre-line;
+  }
+  .explanation .step-title { color: #ff922b; font-weight: bold; margin-bottom: 4px; font-size: 13.5px; }
+  .explanation .step-detail { color: #ddd; }
+  .crypto-tag {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: bold;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag-plain { background: rgba(173,181,189,0.25); color: #adb5bd; }
+  .tag-asym  { background: rgba(81,207,102,0.25); color: #8ce99a; }
+  .tag-sym   { background: rgba(204,93,230,0.25); color: #e599f7; }
+  .tag-sign  { background: rgba(255,215,0,0.2); color: #ffe066; }
+  .tag-local { background: rgba(255,146,43,0.25); color: #ffa94d; }
+  /* 侧栏各小节 */
+  .sub-box {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 11px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .sub-box h3 {
+    color: #4dabf7;
+    font-size: 12.5px;
+    margin-bottom: 7px;
+    border-bottom: 1px solid rgba(77,171,247,0.2);
+    padding-bottom: 4px;
+  }
+  /* 密钥派生链 */
+  .keychain { display: flex; flex-direction: column; gap: 6px; }
+  .key-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all .35s;
+    opacity: 0.35;
+    font-size: 11.5px;
+  }
+  .key-chip.on {
+    opacity: 1;
+    border-color: rgba(255,215,0,0.5);
+    box-shadow: 0 0 10px rgba(255,215,0,0.25);
+    background: rgba(255,215,0,0.08);
+  }
+  .key-chip .kname { color: #ddd; flex: 1; }
+  .key-chip .kval { color: #ffd700; font-family: monospace; font-size: 10px; }
+  .key-arrow { text-align: center; color: #555; font-size: 14px; line-height: 1; }
+  /* HTTP vs HTTPS 对比 */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .compare-col {
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .col-http { background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.3); }
+  .col-https{ background: rgba(81,207,102,0.1); border: 1px solid rgba(81,207,102,0.3); }
+  .compare-col h4 { font-size: 12px; margin-bottom: 5px; }
+  .col-http h4 { color: #ff8787; }
+  .col-https h4 { color: #69db7c; }
+  .compare-col code { display: block; margin-top: 5px; font-family: monospace; font-size: 10px; padding: 4px; border-radius: 3px; word-break: break-all; }
+  .col-http code { background: rgba(255,107,107,0.15); color: #ffa8a8; }
+  .col-https code { background: rgba(81,207,102,0.15); color: #8ce99a; }
+  /* 前向保密 */
+  .pfs-box { line-height: 1.6; }
+  .pfs-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; }
+  .pfs-yes { color: #69db7c; font-weight: bold; }
+  .pfs-no  { color: #ff8787; font-weight: bold; }
+  /* 图例 */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; color: #ccc; }
+  .legend-dot { width: 12px; height: 4px; border-radius: 2px; }
+  /* 考点提示 */
+  .tips {
+    max-width: 1400px;
+    margin: 14px auto 0;
+    background: rgba(204,93,230,0.07);
+    border-left: 3px solid #cc5de6;
+    padding: 11px 14px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.75;
+  }
+  .tips h3 { color: #cc5de6; margin-bottom: 5px; font-size: 13px; }
+  .tips ul { list-style: none; }
+  .tips li { color: #ccc; padding-left: 16px; position: relative; }
+  .tips li::before { content: "▸"; color: #cc5de6; position: absolute; left: 2px; }
+  .tips strong { color: #ffd700; }
+  /* 移动端适配 */
+  @media (max-width: 900px) {
+    .container { grid-template-columns: 1fr; }
+    h1 { font-size: 1.35em; }
+    .panel { padding: 12px; }
+    button { padding: 6px 11px; font-size: 12px; }
+    .endpoint { font-size: 11px; }
+    .track-label { font-size: 9px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>HTTPS / TLS 1.2 握手过程可视化</h1>
+  <div class="subtitle">ECDHE-RSA 密钥交换 · 前向保密 · 2 RTT 握手</div>
+
+  <div class="container">
+    <!-- ============ 左侧：握手时间轴 + 控制 + 说明 ============ -->
+    <div class="panel">
+      <h2>握手时序图（消息流向动画）</h2>
+      <div class="step-counter">步骤：<span style="color:#ffd700;font-weight:bold;">{{ current }}</span> / {{ steps.length }}</div>
+
+      <div class="timeline-wrap">
+        <svg class="timeline-svg" viewBox="0 0 480 550" preserveAspectRatio="xMidYMid meet">
+          <!-- 箭头标记定义 -->
+          <defs>
+            <marker id="arr-c2s" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L7,3 z" fill="#4dabf7"/>
+            </marker>
+            <marker id="arr-s2c" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L7,3 z" fill="#51cf66"/>
+            </marker>
+          </defs>
+
+          <!-- 客户端时间轴 -->
+          <line class="axis client-axis" x1="50" y1="44" x2="50" :y2="svgH-10"/>
+          <circle cx="50" cy="44" r="6" fill="#4dabf7"/>
+          <text class="endpoint client-color" x="50" y="30">客户端</text>
+          <text class="endpoint client-color" x="50" y="20" style="font-size:10px;fill:#7bb8ee;">Client</text>
+
+          <!-- 服务端时间轴 -->
+          <line class="axis server-axis" x1="430" y1="44" x2="430" :y2="svgH-10"/>
+          <circle cx="430" cy="44" r="6" fill="#51cf66"/>
+          <text class="endpoint server-color" x="430" y="30">服务端</text>
+          <text class="endpoint server-color" x="430" y="20" style="font-size:10px;fill:#7bd98e;">Server</text>
+
+          <!-- RTT 分隔虚线 -->
+          <line :x1="50" :y1="rtt1Y" x2="430" :y2="rtt1Y" stroke="#ff922b" stroke-width="1" stroke-dasharray="4 4" opacity="0.5"/>
+          <text :x="240" :y="rtt1Y-4" text-anchor="middle" style="font-size:9px;fill:#ff922b;">── 1st RTT ──</text>
+          <line :x1="50" :y1="rtt2Y" x2="430" :y2="rtt2Y" stroke="#ff922b" stroke-width="1" stroke-dasharray="4 4" opacity="0.5"/>
+          <text :x="240" :y="rtt2Y-4" text-anchor="middle" style="font-size:9px;fill:#ff922b;">── 2nd RTT ──</text>
+
+          <!-- 静态轨道（每个步骤一条横线 + 标签） -->
+          <g v-for="s in steps" :key="s.id"
+             :class="['track', {active: s.id <= current, current: s.id === current}]">
+            <line class="track-line" :class="'t-'+s.type"
+                  :x1="s.dir==='c2s'?58:422" :y1="s.y"
+                  :x2="s.dir==='c2s'?422:58" :y2="s.y"
+                  :marker-end="s.dir==='c2s'?'url(#arr-c2s)':'url(#arr-s2c)'"/>
+            <text class="track-label" :class="'t-'+s.type" :x="240" :y="s.y-5">{{ s.id }}. {{ s.short }}</text>
+            <text class="state-tag" :x="s.dir==='c2s'?50:430" :y="s.y+14" :class="s.dir==='c2s'?'client-color':'server-color'">{{ s.stateFrom }}</text>
+            <text class="state-tag" :x="s.dir==='c2s'?430:50" :y="s.y+14" :class="s.dir==='c2s'?'server-color':'client-color'">{{ s.stateTo }}</text>
+          </g>
+
+          <!-- 终态：加密通信 -->
+          <text :x="50" :y="rtt2Y+30" text-anchor="middle" style="font-size:11px;fill:#cc5de6;font-weight:bold;">🔒 加密通信</text>
+          <text :x="430" :y="rtt2Y+30" text-anchor="middle" style="font-size:11px;fill:#cc5de6;font-weight:bold;">🔒 加密通信</text>
+
+          <!-- 飞行的消息包（GSAP 动画目标） -->
+          <g ref="packet" class="packet" :class="'t-'+(currentStep ? currentStep.type : 'hello')" style="opacity:0;">
+            <rect x="-62" y="-14" width="124" height="28" rx="6" :fill="packetBg" :stroke="packetStroke"/>
+            <text class="packet-icon" x="-44" y="3">{{ currentStep ? currentStep.icon : '📄' }}</text>
+            <text class="packet-text" x="8" y="4">{{ currentStep ? currentStep.short : '' }}</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- 控制按钮 -->
+      <div class="controls">
+        <button @click="prev" :disabled="current <= 0">◀ 上一步</button>
+        <button class="play" :class="{playing: playing}" @click="toggleAuto">{{ playing ? '⏸ 暂停' : '▶ 自动播放' }}</button>
+        <button @click="next" :disabled="current >= steps.length">下一步 ▶</button>
+        <button class="reset" @click="reset">↺ 重置</button>
+        <div class="speed-control">
+          速度
+          <input type="range" min="0.25" max="2" step="0.25" v-model.number="speed">
+          <span style="color:#ffd700;">{{ speed }}x</span>
+        </div>
+      </div>
+
+      <!-- 当前步骤说明 -->
+      <div class="explanation" v-if="currentStep">
+        <div class="step-title">
+          步骤 {{ currentStep.id }}：{{ currentStep.name }}
+          <span class="crypto-tag" :class="cryptoTagClass(currentStep.crypto)">{{ currentStep.crypto }}</span>
+        </div>
+        <div class="step-detail">{{ currentStep.detail }}</div>
+      </div>
+      <div class="explanation" v-else>
+        <div class="step-title">准备开始 TLS 1.2 握手</div>
+        <div class="step-detail">点击「下一步」或「自动播放」开始。握手使用 ECDHE-RSA 密钥交换，提供前向保密（PFS）。整个过程需要 2 个 RTT。</div>
+      </div>
+    </div>
+
+    <!-- ============ 右侧：密钥派生 + 对比 + 前向保密 + 图例 ============ -->
+    <div class="panel">
+      <h2>密钥派生与对比</h2>
+
+      <!-- 密钥派生链 -->
+      <div class="sub-box">
+        <h3>🔑 密钥派生链</h3>
+        <div class="keychain">
+          <div :class="['key-chip', {on: keyOn.clientRandom}]">
+            <span class="kname">Client Random</span><span class="kval">{{ vals.clientRandom }}</span>
+          </div>
+          <div :class="['key-chip', {on: keyOn.serverRandom}]">
+            <span class="kname">Server Random</span><span class="kval">{{ vals.serverRandom }}</span>
+          </div>
+          <div :class="['key-chip', {on: keyOn.preMaster}]">
+            <span class="kname">Pre-Master Secret</span><span class="kval">{{ vals.preMaster }}</span>
+          </div>
+          <div class="key-arrow">↓ PRF 派生</div>
+          <div :class="['key-chip', {on: keyOn.masterSecret}]">
+            <span class="kname">Master Secret</span><span class="kval">48 字节</span>
+          </div>
+          <div class="key-arrow">↓ PRF 展开</div>
+          <div :class="['key-chip', {on: keyOn.sessionKeys}]">
+            <span class="kname">Session Keys</span><span class="kval">写密钥/MAC/IV</span>
+          </div>
+        </div>
+        <div style="margin-top:8px;font-size:10.5px;color:#888;line-height:1.5;">
+          MS = PRF(PMS, "master secret", ClientRandom ‖ ServerRandom)<br>
+          三随机数保证每次会话密钥不同
+        </div>
+      </div>
+
+      <!-- HTTP vs HTTPS 对比 -->
+      <div class="sub-box">
+        <h3>🌐 HTTP vs HTTPS 对比</h3>
+        <div class="compare-grid">
+          <div class="compare-col col-http">
+            <h4>HTTP</h4>
+            <div>端口 80 · 明文传输</div>
+            <div>无加密 / 无完整性 / 无身份验证</div>
+            <div>可被窃听、篡改、伪造</div>
+            <code>POST /login<br>user=admin&pwd=123456</code>
+          </div>
+          <div class="compare-col col-https">
+            <h4>HTTPS</h4>
+            <div>端口 443 · TLS 加密</div>
+            <div>对称加密 + MAC 完整性 + 证书验证</div>
+            <div>防窃听、防篡改、防伪造</div>
+            <code>POST /login<br>a8f2c1e9d4b7...（密文）</code>
+          </div>
+        </div>
+      </div>
+
+      <!-- 加密类型说明 -->
+      <div class="sub-box">
+        <h3>🔐 加密类型使用阶段</h3>
+        <div style="line-height:1.7;color:#ccc;">
+          <span style="color:#8ce99a;font-weight:bold;">非对称加密</span>（RSA / ECDHE）：<br>
+          仅用于<span style="color:#ffd700;">握手阶段</span>的密钥交换与签名验签，开销大但解决密钥分发问题。<br>
+          <span style="color:#e599f7;font-weight:bold;">对称加密</span>（AES / ChaCha20）：<br>
+          用于<span style="color:#ffd700;">应用数据传输</span>，速度快、适合大数据量。
+        </div>
+      </div>
+
+      <!-- 前向保密 -->
+      <div class="sub-box">
+        <h3>🛡 前向保密（PFS）</h3>
+        <div class="pfs-box">
+          <div class="pfs-row"><span class="pfs-yes">✓ ECDHE / DHE</span>：使用临时密钥对，私钥用后即弃；即使服务端 RSA 私钥日后泄露，也无法解密历史流量。</div>
+          <div class="pfs-row"><span class="pfs-no">✗ RSA 密钥交换</span>：PMS 用 RSA 公钥加密，私钥泄露即可解密所有历史流量，无前向保密。</div>
+        </div>
+      </div>
+
+      <!-- 图例 -->
+      <div class="sub-box">
+        <h3>🎨 消息类型图例</h3>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#4dabf7;"></span>Hello</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ffd700;"></span>证书</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#51cf66;"></span>密钥交换</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#adb5bd;"></span>Hello Done</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ff922b;"></span>本地计算</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#cc5de6;"></span>Finished</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 考点提示 -->
+  <div class="tips">
+    <h3>📌 考点提示（易错点）</h3>
+    <ul>
+      <li><strong>握手 RTT</strong>：TLS 1.2 需 <strong>2 RTT</strong>（①Client Hello↔Server Hello+Cert+ServerKeyEx+Done 为 1 RTT；②ClientKeyEx+CCS+Finished↔CCS+Finished 为 1 RTT）；<strong>TLS 1.3 简化为 1 RTT</strong>，且支持 0-RTT 恢复。</li>
+      <li><strong>对称 vs 非对称</strong>：<strong>对称加密（AES）用于数据传输</strong>因为速度快；非对称加密（RSA/ECDHE）仅用于握手阶段密钥交换和签名，因开销大不适合大数据量。</li>
+      <li><strong>证书验证本质</strong>：客户端验证的是 <strong>CA 对证书的签名链</strong>，逐级向上追溯到可信根 CA，同时检查有效期、域名、吊销列表。</li>
+      <li><strong>三个随机数</strong>：Client Random + Server Random + Pre-Master Secret 共同派生 Master Secret，保证每次会话密钥不同且双方都参与随机性。</li>
+      <li><strong>前向保密</strong>：ECDHE/DHE 用临时密钥，<strong>私钥不落盘</strong>；RSA 密钥交换无前向保密。CS408 常考 ECDHE 的 PFS 特性。</li>
+      <li><strong>Finished 消息</strong>：握手最后用会话密钥加密的握手摘要，<strong>验证握手完整性</strong>，防止握手过程被中间人篡改。</li>
+      <li><strong>Change Cipher Spec</strong>：通知对端"后续消息改用协商好的对称加密"，本身不加密。</li>
+      <li><strong>HTTPS = HTTP over TLS</strong>，端口 443；HTTP 端口 80。HTTPS 既要加密也要身份认证。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Vue 3 全量生产构建（含模板编译器） -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<!-- GSAP 动画库 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+  const { createApp, ref, reactive, computed, onMounted, nextTick, watch } = Vue;
+
+  createApp({
+    setup() {
+      // ===== 握手步骤数据（TLS 1.2 ECDHE-RSA） =====
+      // dir: c2s=客户端→服务端, s2c=服务端→客户端, both=双方本地计算
+      // type 决定配色: hello/cert/key/done/compute/finished
+      // crypto: 加密类型标签
+      // keys: 该步激活的密钥派生组件
+      const steps = [
+        {
+          id: 1, name: 'Client Hello', dir: 'c2s', type: 'hello', crypto: '明文', icon: '📄',
+          short: 'Client Hello',
+          stateFrom: '发起连接', stateTo: '等待',
+          detail: '客户端 → 服务端：发送 Client Random（32 字节随机数）、支持的加密套件列表（如 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256）、TLS 版本（1.2）。此消息为明文传输，携带客户端支持的算法清单供服务端选择。',
+          keys: ['clientRandom']
+        },
+        {
+          id: 2, name: 'Server Hello', dir: 's2c', type: 'hello', crypto: '明文', icon: '📄',
+          short: 'Server Hello',
+          stateFrom: '处理中', stateTo: '选择算法',
+          detail: '服务端 → 客户端：返回 Server Random（32 字节随机数）、从客户端列表中选定的加密套件、确定的 TLS 版本。此消息仍为明文，此时双方已就算法达成一致。',
+          keys: ['serverRandom']
+        },
+        {
+          id: 3, name: 'Certificate', dir: 's2c', type: 'cert', crypto: '签名验证', icon: '📜',
+          short: 'Certificate',
+          stateFrom: '处理中', stateTo: '发证书',
+          detail: '服务端 → 客户端：发送证书链（服务器证书 + 中间 CA 证书）。客户端验证：①证书是否过期；②域名是否匹配；③CA 签名链是否可信——逐级用上级 CA 公钥验签，直到可信根 CA。证书中含服务端 RSA 公钥。',
+          keys: []
+        },
+        {
+          id: 4, name: 'Server Key Exchange', dir: 's2c', type: 'key', crypto: '非对称+签名', icon: '🔑',
+          short: 'Server Key Ex',
+          stateFrom: '处理中', stateTo: 'ECDHE参数',
+          detail: '服务端 → 客户端：发送 ECDHE 参数（椭圆曲线参数 + 服务端临时公钥），并用服务端 RSA 私钥对参数签名。客户端用证书中的 RSA 公钥验签，确保参数未被篡改。\n注：仅 ECDHE/DHE 密钥交换需要此步；纯 RSA 密钥交换无此步。ECDHE 提供前向保密（PFS）。',
+          keys: []
+        },
+        {
+          id: 5, name: 'Server Hello Done', dir: 's2c', type: 'done', crypto: '明文', icon: '📄',
+          short: 'Server Hello Done',
+          stateFrom: '处理中', stateTo: '结束Hello',
+          detail: '服务端 → 客户端：通知 Server Hello 阶段结束，可以由客户端开始密钥交换。这是一个空消息，仅作为信号。',
+          keys: []
+        },
+        {
+          id: 6, name: 'Client Key Exchange', dir: 'c2s', type: 'key', crypto: '非对称', icon: '🔑',
+          short: 'Client Key Ex',
+          stateFrom: '密钥交换', stateTo: '收公钥',
+          detail: '客户端 → 服务端：发送客户端 ECDHE 临时公钥。双方各自用己方临时私钥 + 对方临时公钥，计算相同的 Pre-Master Secret（ECDHE 共享密钥，不在网络上传输）。\n【对比 RSA 密钥交换】客户端生成 PMS，用服务端 RSA 公钥加密后发送，无前向保密。',
+          keys: ['preMaster']
+        },
+        {
+          id: 7, name: '双方计算 Master Secret', dir: 'both', type: 'compute', crypto: '本地派生', icon: '⚙️',
+          short: '计算 Master Secret',
+          stateFrom: '派生密钥', stateTo: '派生密钥',
+          detail: '双方本地计算（无网络消息）：\nMaster Secret = PRF(Pre-Master Secret, "master secret", Client Random ‖ Server Random)\n再由 Master Secret 派生会话密钥：client_write_key / server_write_key / MAC 密钥 / IV。三个随机数保证每次会话密钥不同。',
+          keys: ['masterSecret', 'sessionKeys']
+        },
+        {
+          id: 8, name: 'Change Cipher Spec + Finished', dir: 'c2s', type: 'finished', crypto: '对称加密', icon: '🔒',
+          short: 'CCS+Finished (C→S)',
+          stateFrom: '切换加密', stateTo: '收摘要',
+          detail: '客户端 → 服务端：\n①Change Cipher Spec：通知服务端后续消息改用协商好的对称加密；\n②Finished：用会话密钥加密的握手摘要（验证整个握手过程完整性，防止中间人篡改）。\n这是第一条加密消息。',
+          keys: []
+        },
+        {
+          id: 9, name: 'Change Cipher Spec + Finished', dir: 's2c', type: 'finished', crypto: '对称加密', icon: '🔒',
+          short: 'CCS+Finished (S→C)',
+          stateFrom: '已加密', stateTo: '切换加密',
+          detail: '服务端 → 客户端：服务端同样发送 Change Cipher Spec + Finished。客户端验证服务端的 Finished 摘要无误后，握手完成，双方进入加密应用数据通信阶段。',
+          keys: []
+        }
+      ];
+
+      // 为每个步骤计算 y 坐标
+      const stepStartY = 80;
+      const stepGap = 50;
+      steps.forEach((s, i) => { s.y = stepStartY + i * stepGap; });
+      const svgH = stepStartY + steps.length * stepGap + 20;
+      // RTT 分隔线位置
+      const rtt1Y = stepStartY + 5 * stepGap - 25; // 305：第5步(280)与第6步(330)之间，1st RTT 结束
+      const rtt2Y = stepStartY + (steps.length - 1) * stepGap + 25; // 505：第9步(480)之后，2nd RTT 结束
+
+      // ===== 响应式状态 =====
+      const current = ref(0);       // 当前步骤序号（0=未开始，1..N）
+      const speed = ref(1);         // 播放速度倍率
+      const playing = ref(false);   // 是否自动播放
+      const packet = ref(null);     // SVG 飞行包引用
+      let autoTimer = null;
+
+      const currentStep = computed(() => current.value > 0 ? steps[current.value - 1] : null);
+
+      // 密钥派生各组件是否已激活
+      const keyOn = computed(() => {
+        const on = { clientRandom: false, serverRandom: false, preMaster: false, masterSecret: false, sessionKeys: false };
+        for (let i = 0; i < current.value; i++) {
+          (steps[i].keys || []).forEach(k => { on[k] = true; });
+        }
+        return on;
+      });
+
+      // 模拟随机数值（展示用）
+      const vals = reactive({
+        clientRandom: '0x9c3f…a1b2',
+        serverRandom: '0x7e2d…4f8a',
+        preMaster:   '0xb8c1…d90e'
+      });
+
+      // 飞行包配色（随当前消息类型）
+      const packetBg = computed(() => {
+        const s = currentStep.value;
+        if (!s) return 'rgba(77,171,247,0.9)';
+        const map = { hello: 'rgba(77,171,247,0.92)', cert: 'rgba(255,215,0,0.92)', key: 'rgba(81,207,102,0.92)', done: 'rgba(173,181,189,0.92)', compute: 'rgba(255,146,43,0.92)', finished: 'rgba(204,93,230,0.92)' };
+        return map[s.type] || 'rgba(77,171,247,0.9)';
+      });
+      const packetStroke = computed(() => {
+        const s = currentStep.value;
+        if (!s) return '#4dabf7';
+        const map = { hello: '#4dabf7', cert: '#ffd700', key: '#51cf66', done: '#adb5bd', compute: '#ff922b', finished: '#cc5de6' };
+        return map[s.type] || '#4dabf7';
+      });
+
+      // 加密标签 class
+      function cryptoTagClass(c) {
+        if (c.includes('对称')) return 'tag-sym';
+        if (c.includes('非对称') || c.includes('签名')) return c.includes('签名') ? 'tag-sign' : 'tag-asym';
+        if (c.includes('本地')) return 'tag-local';
+        return 'tag-plain';
+      }
+
+      // ===== GSAP 动画：飞行包从源端飞到目标端 =====
+      function animatePacket(step) {
+        const el = packet.value;
+        if (!el || !step) return;
+        const dur = 1.3 / speed.value;
+        if (step.dir === 'c2s') {
+          gsap.set(el, { x: 58, y: step.y, opacity: 1, scale: 1 });
+          gsap.to(el, { x: 420, y: step.y, duration: dur, ease: 'power2.inOut' });
+        } else if (step.dir === 's2c') {
+          gsap.set(el, { x: 422, y: step.y, opacity: 1, scale: 1 });
+          gsap.to(el, { x: 60, y: step.y, duration: dur, ease: 'power2.inOut' });
+        } else {
+          // 双方本地计算：包居中脉冲
+          gsap.set(el, { x: 240, y: step.y, opacity: 1, transformOrigin: '50% 50%' });
+          gsap.fromTo(el, { scale: 0.7 }, { scale: 1, duration: dur * 0.7, ease: 'back.out(2)' });
+        }
+      }
+
+      // 单步前进
+      function next() {
+        if (current.value >= steps.length) return;
+        current.value++;
+        nextTick(() => animatePacket(steps[current.value - 1]));
+      }
+      // 单步后退
+      function prev() {
+        if (current.value <= 0) return;
+        current.value--;
+        nextTick(() => {
+          if (current.value > 0) animatePacket(steps[current.value - 1]);
+          else if (packet.value) gsap.set(packet.value, { opacity: 0 });
+        });
+      }
+      // 自动播放
+      function toggleAuto() {
+        if (playing.value) { stopAuto(); return; }
+        if (current.value >= steps.length) current.value = 0;
+        playing.value = true;
+        runAuto();
+      }
+      function runAuto() {
+        if (!playing.value) return;
+        if (current.value >= steps.length) { playing.value = false; return; }
+        current.value++;
+        nextTick(() => {
+          animatePacket(steps[current.value - 1]);
+          const dur = 1.5 / speed.value;
+          autoTimer = setTimeout(runAuto, (dur + 0.6) * 1000);
+        });
+      }
+      function stopAuto() {
+        playing.value = false;
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      }
+      // 重置
+      function reset() {
+        stopAuto();
+        current.value = 0;
+        if (packet.value) gsap.set(packet.value, { opacity: 0 });
+      }
+
+      // 组件挂载后
+      onMounted(() => {
+        if (packet.value) gsap.set(packet.value, { opacity: 0 });
+      });
+
+      return {
+        steps, current, speed, playing, packet, svgH, rtt1Y, rtt2Y,
+        currentStep, keyOn, vals, packetBg, packetStroke,
+        cryptoTagClass, next, prev, toggleAuto, reset
+      };
+    }
+  }).mount('#app');
+</script>
+</body>
+</html>

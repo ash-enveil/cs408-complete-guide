@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KMP 字符串匹配算法可视化</title>
+<!--
+  考点覆盖：
+  1. KMP 完整流程：主串指针 i、模式串指针 j、失配滑动
+  2. next 数组构建（1-indexed，王道约定 next[1]=0）逐字符分析
+  3. nextval 改进版数组（P[j]==P[next[j]] 时继承）展示
+  4. 匹配/失配高亮、模式串滑动轨迹（transform 过渡）
+  5. 暴力匹配并排对比，比较次数 O(n+m) vs O(nm) 统计
+  6. 408 易错点：next 下标从 1 开始、next 是模式串自我匹配、nextval 是 next 改进版
+-->
+<style>
+/* ============ 全局变量与浅色主题 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f1f5f9;
+  --bg-2: #e2e8f0;
+  --panel: #ffffff;
+  --panel-2: #f8fafc;
+  --border: #cbd5e1;
+  --border-2: #94a3b8;
+  --text: #1e293b;
+  --muted: #64748b;
+  --accent: #3b82f6;
+  --accent-2: #8b5cf6;
+  --green: #22c55e;
+  --green-bg: #dcfce7;
+  --red: #ef4444;
+  --red-bg: #fee2e2;
+  --blue-bg: #dbeafe;
+  --yellow: #eab308;
+  --orange: #f59e0b;
+  --cyan: #06b6d4;
+}
+body {
+  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #ecfeff 100%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  min-height: 100vh;
+  padding: 14px;
+  line-height: 1.6;
+}
+.container { max-width: 1180px; margin: 0 auto; }
+
+/* ============ 标题区 ============ */
+.hero { text-align: center; padding: 10px 0 4px; }
+.hero h1 {
+  font-size: 1.7rem; font-weight: 700;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6, #06b6d4);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 4px;
+}
+.hero .subtitle { color: var(--muted); font-size: 0.9rem; }
+
+/* ============ 卡片 ============ */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0;
+  box-shadow: 0 2px 10px rgba(15,23,42,0.06);
+}
+.card h2 {
+  font-size: 1rem; color: #1d4ed8;
+  margin-bottom: 8px; font-weight: 600;
+  border-left: 3px solid var(--accent); padding-left: 8px;
+}
+.card h3 { font-size: 0.9rem; color: var(--accent); margin: 10px 0 6px; font-weight: 600; }
+
+/* ============ 输入区 ============ */
+.input-row {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  align-items: center; justify-content: center;
+}
+.input-row label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.88rem; color: var(--muted);
+}
+.input-row input[type="text"] {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-size: 0.86rem; width: 240px;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+}
+.input-row input[type="text"]:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(59,130,246,0.18);
+}
+button {
+  background: var(--accent); color: #fff; border: none;
+  padding: 7px 14px; border-radius: 6px;
+  font-size: 0.86rem; font-weight: 600;
+  cursor: pointer; transition: background 0.15s, transform 0.08s;
+}
+button:hover:not(:disabled) { background: #2563eb; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+button.secondary:hover:not(:disabled) { background: #e2e8f0; }
+button.success { background: #166534; border: 1px solid #22c55e; color: #dcfce7; }
+button.success:hover:not(:disabled) { background: #14532d; }
+button.danger  { background: #991b1b; border: 1px solid #ef4444; color: #fee2e2; }
+button.danger:hover:not(:disabled)  { background: #7f1d1d; }
+
+.hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+.hint code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; color: #b45309; }
+
+/* ============ 预设 ============ */
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.preset-btn {
+  padding: 5px 10px; font-size: 0.82rem;
+  border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text);
+  transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--accent); background: var(--blue-bg); }
+
+/* ============ 控制区 ============ */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; justify-content: center; margin: 6px 0;
+}
+.controls label { font-size: 0.86rem; color: var(--muted); }
+.speed-wrap { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.84rem; }
+input[type="range"] { accent-color: var(--accent); }
+
+/* ============ 步骤说明 ============ */
+.step-info {
+  background: linear-gradient(90deg, #eff6ff, #f5f3ff);
+  border-left: 4px solid var(--accent);
+  padding: 10px 12px; border-radius: 6px;
+  margin: 10px 0; font-size: 0.92rem;
+  min-height: 56px; color: #1e3a8a; line-height: 1.7;
+}
+.step-info .badge {
+  display: inline-block; padding: 1px 7px;
+  background: var(--accent); color: #fff;
+  border-radius: 4px; font-size: 0.78rem;
+  font-weight: 700; margin-right: 6px;
+}
+.step-info .badge.match { background: var(--green); }
+.step-info .badge.miss  { background: var(--red); }
+.step-info .badge.slide { background: var(--accent-2); }
+.step-info .badge.build { background: var(--orange); }
+.step-info .badge.done  { background: #166534; }
+.step-info code {
+  background: #e0e7ff; padding: 1px 6px;
+  border-radius: 3px; color: #1e40af; font-size: 0.86rem;
+}
+
+/* ============ 字符串可视化 ============ */
+.str-area {
+  position: relative;
+  overflow-x: auto;
+  padding: 8px 4px 12px;
+}
+.str-label {
+  font-size: 0.8rem; color: var(--muted);
+  font-weight: 600; margin-bottom: 4px;
+}
+.str-row {
+  display: inline-flex; gap: 2px;
+  position: relative;
+  white-space: nowrap;
+}
+.pat-row-wrap {
+  position: relative; height: 40px; margin-top: 10px;
+}
+.pat-row {
+  display: inline-flex; gap: 2px;
+  position: absolute; top: 0; left: 0;
+  transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.char-block {
+  width: 28px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  background: #f1f5f9; color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+  font-size: 0.95rem; font-weight: 700;
+  position: relative;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.char-block .idx {
+  position: absolute; top: -13px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.62rem; color: var(--muted);
+  font-weight: 400;
+}
+.char-block.matching { background: var(--green); border-color: #15803d; color: #fff; }
+.char-block.matched  { background: var(--green-bg); border-color: var(--green); color: #15803d; }
+.char-block.mismatch { background: var(--red); border-color: #991b1b; color: #fff; }
+.char-block.current  { border-color: var(--accent); border-width: 2.5px; box-shadow: 0 0 0 2px rgba(59,130,246,0.25); }
+.char-block.slide-from { opacity: 0.35; border-style: dashed; }
+
+/* 指针标签 */
+.pointer {
+  position: absolute; font-size: 0.7rem; font-weight: 700;
+  color: var(--accent); transition: transform 0.45s cubic-bezier(0.4,0,0.2,1);
+  pointer-events: none;
+}
+.pointer.i-ptr { top: -28px; }
+.pointer.j-ptr { bottom: -20px; }
+
+/* ============ next 数组表 ============ */
+.next-table-wrap { overflow-x: auto; }
+table.next-table {
+  border-collapse: collapse; font-size: 0.85rem;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+}
+.next-table th, .next-table td {
+  border: 1px solid var(--border);
+  min-width: 30px; height: 30px;
+  text-align: center; padding: 2px 4px;
+}
+.next-table th { background: #f1f5f9; color: var(--muted); font-weight: 600; }
+.next-table td.cur {
+  background: #fef3c7; border-color: var(--orange);
+  font-weight: 700; color: #b45309;
+  box-shadow: 0 0 0 2px rgba(245,158,11,0.3);
+}
+.next-table td.fill { background: var(--green-bg); color: #15803d; }
+
+/* ============ 对比面板 ============ */
+.cmp-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+@media (max-width: 760px) { .cmp-grid { grid-template-columns: 1fr; } }
+.cmp-panel {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px;
+}
+.cmp-panel h3 { color: var(--accent); margin-top: 0; }
+.cmp-panel.brute h3 { color: var(--red); }
+.stat-box {
+  display: inline-block; padding: 4px 10px; margin: 3px;
+  background: #fff; border: 1px solid var(--border);
+  border-radius: 6px; font-size: 0.82rem; color: var(--muted);
+}
+.stat-box b { color: var(--accent); }
+.cmp-panel.brute .stat-box b { color: var(--red); }
+
+/* ============ 考点提示 ============ */
+.principle { font-size: 0.86rem; color: #334155; }
+.principle strong { color: #1d4ed8; }
+.principle code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; color: #b45309; }
+.principle ul { padding-left: 20px; margin-top: 6px; }
+.principle li { margin: 4px 0; }
+.principle .tip {
+  background: #fffbeb; border-left: 3px solid var(--orange);
+  padding: 6px 10px; margin-top: 8px; border-radius: 4px; color: #92400e;
+}
+.tips-list li b { color: #b91c1c; }
+footer { text-align: center; padding: 14px; color: var(--muted); font-size: 0.8rem; }
+
+/* ============ 移动端 ============ */
+@media (max-width: 640px) {
+  .hero h1 { font-size: 1.3rem; }
+  .card { padding: 10px; }
+  button, .preset-btn { font-size: 0.78rem; padding: 5px 10px; }
+  .input-row input[type="text"] { width: 180px; }
+  .char-block { width: 24px; height: 28px; font-size: 0.85rem; }
+}
+
+/* ============ 多语言代码面板 ============ */
+.code-section { margin-top: 12px; }
+.lang-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.lang-tab { padding: 4px 14px; border-radius: 6px; cursor:pointer; background: #1e293b; color: #94a3b8; border: 1px solid #334155; font-size:0.85rem; }
+.lang-tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+.algo-code-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.algo-code-tab { padding: 4px 12px; border-radius: 6px; cursor:pointer; background: #0f172a; color: #94a3b8; border: 1px solid #334155; font-size:0.8rem; }
+.algo-code-tab.active { background:#1e293b; color:#fff; border-color:#60a5fa; }
+.code-panel { background: #0f172a; border-radius: 8px; padding: 12px 16px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.6; overflow-x: auto; max-height: 320px; overflow-y: auto; white-space: pre; tab-size: 4; color:#e2e8f0; }
+.tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+.tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+.code-inline { background:#1e293b; padding:1px 6px; border-radius:4px; font-family:monospace; font-size:0.85em; color:#86efac; }
+.complexity-badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.78rem; font-weight:700; margin:0 2px; }
+.cb-good { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
+.cb-bad { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; }
+.principle ul { padding-left: 22px; }
+.principle li { margin: 9px 0; line-height: 1.85; }
+.principle .tip { margin-top: 10px; line-height: 1.8; }
+
+</style>
+</head>
+<body>
+<div id="app" class="container">
+  <div class="hero">
+    <h1>KMP 字符串匹配算法可视化</h1>
+    <p class="subtitle">next/nextval 数组构建 · 主串模式串滑动 · 对比暴力匹配</p>
+  </div>
+
+  <!-- 输入与预设 -->
+  <div class="card">
+    <h2>主串与模式串</h2>
+    <div class="input-row">
+      <label>主串 S：
+        <input type="text" v-model="mainStr" placeholder="如 ababcabcacbab">
+      </label>
+      <label>模式串 T：
+        <input type="text" v-model="pattern" placeholder="如 abcac" style="width:140px">
+      </label>
+      <button class="success" @click="reload">载入</button>
+      <button class="danger" @click="resetAll">↺ 重置</button>
+    </div>
+    <div class="preset-row">
+      <button class="preset-btn" @click="setPreset('ababcabcacbab','abcac')">王道经典 S=ababcabcacbab T=abcac</button>
+      <button class="preset-btn" @click="setPreset('ababaababaaababaa','ababaaabab')">综合 S=ababaababaaababaa T=ababaaabab</button>
+      <button class="preset-btn" @click="setPreset('aaaaaaaab','aaaab')">重复字符 S=aaaaaaaab T=aaaab</button>
+      <button class="preset-btn" @click="setPreset('aababcabca','abc')">短模式 S=aababcabca T=abc</button>
+      <button class="preset-btn" @click="setPreset('abcdefg','xyz')">无匹配 S=abcdefg T=xyz</button>
+    </div>
+    <div class="hint">提示：王道 408 约定 <code>next[1]=0</code>，下标从 1 开始；失配时 <code>j = next[j]</code>，<code>j=0</code> 时整体右移一位。</div>
+  </div>
+
+  <!-- 控制区 -->
+  <div class="card">
+    <div class="controls">
+      <button class="success" @click="stepForward" :disabled="phase==='done'">▶ 单步</button>
+      <button class="secondary" @click="toggle">{{ playing ? '⏸ 暂停' : '⏩ 自动播放' }}</button>
+      <button class="danger" @click="resetAll">↺ 重置</button>
+      <div class="speed-wrap">
+        速度：
+        <input type="range" v-model.number="speed" min="200" max="2200" step="100">
+        <span>{{ speed }}ms</span>
+      </div>
+      <span class="stat-box">步骤 <b>{{ stepNo }}</b>/{{ totalSteps }}</span>
+      <span class="stat-box">阶段 <b>{{ phaseLabel }}</b></span>
+    </div>
+    <div class="step-info" v-html="stepBadge + stepDesc"></div>
+  </div>
+
+  <!-- next 数组 -->
+  <div class="card">
+    <h2>next / nextval 数组（1-indexed，逐字符构建）</h2>
+    <div class="next-table-wrap">
+      <table class="next-table">
+        <tr>
+          <th>j</th>
+          <td v-for="(c, i) in patChars" :key="'j'+i" :class="{cur: i+1 === curBuildJ}">{{ i + 1 }}</td>
+        </tr>
+        <tr>
+          <th>T[j]</th>
+          <td v-for="(c, i) in patChars" :key="'p'+i" :class="{cur: i+1 === curBuildJ}">{{ c }}</td>
+        </tr>
+        <tr>
+          <th>next</th>
+          <td v-for="(v, i) in nextDisplay" :key="'n'+i"
+              :class="{cur: i+1 === curBuildJ, fill: phase==='match' || i+1 < curBuildJ || (i+1===curBuildJ && phase==='build')}">
+            {{ nextCell(i) }}
+          </td>
+        </tr>
+        <tr>
+          <th>nextval</th>
+          <td v-for="(v, i) in nextvalDisplay" :key="'nv'+i"
+              :class="{cur: i+1 === curBuildJ, fill: phase==='match' || i+1 < curBuildJ}">
+            {{ nextvalCell(i) }}
+          </td>
+        </tr>
+      </table>
+    </div>
+    <div class="hint" style="text-align:left;margin-top:8px">
+      <b>构建规则</b>：<code>next[1]=0</code>；对 j&gt;1，<code>next[j]</code> = 模式串 <code>T[1..j-1]</code> 的最长相等前后缀长度 +1。
+      <code>nextval[j]</code>：若 <code>T[j]==T[next[j]]</code> 则 <code>nextval[j]=nextval[next[j]]</code>，否则 <code>=next[j]</code>。
+    </div>
+  </div>
+
+  <!-- KMP 匹配可视化 -->
+  <div class="card">
+    <h2>KMP 匹配过程（模式串自动滑动）</h2>
+    <div class="str-area">
+      <div class="str-label">主串 S（指针 i = {{ curI || '—' }}）</div>
+      <div class="str-row">
+        <div v-for="(c, i) in mainChars" :key="'m'+i"
+             class="char-block" :class="mainClass(i)">
+          <span class="idx">{{ i + 1 }}</span>{{ c }}
+        </div>
+        <div v-if="phase==='match' && curI>0" class="pointer i-ptr"
+             :style="{ transform: 'translateX(' + ((curI-1)*30 + 8) + 'px)' }">↓ i</div>
+      </div>
+      <div class="str-label" style="margin-top:14px">模式串 T（指针 j = {{ curJ || '—' }}，offset = {{ curPatOffset || 1 }}）</div>
+      <div class="pat-row-wrap">
+        <div class="pat-row" :style="{ transform: 'translateX(' + ((curPatOffset - 1) * 30) + 'px)' }">
+          <div v-for="(c, i) in patChars" :key="'t'+i"
+               class="char-block" :class="patClass(i)">
+            <span class="idx">{{ i + 1 }}</span>{{ c }}
+          </div>
+          <div v-if="phase==='match' && curJ>0 && currentMatchStep && currentMatchStep.type!=='slide'"
+               class="pointer j-ptr"
+               :style="{ transform: 'translateX(' + ((curJ-1)*30 + 8) + 'px)' }">↑ j</div>
+        </div>
+      </div>
+    </div>
+    <div class="hint">
+      <span class="stat-box">KMP 比较次数 <b>{{ kmpComparisons }}</b></span>
+      <span class="stat-box">复杂度 <b>O(n+m)={{ (mainStr.length + pattern.length) }}</b></span>
+      <span class="stat-box" v-if="kmpMatchPos>0">匹配位置 <b>{{ kmpMatchPos }}</b></span>
+      <span class="stat-box" v-else-if="phase==='done'">结果 <b>未匹配</b></span>
+    </div>
+  </div>
+
+  <!-- 暴力对比 -->
+  <div class="card">
+    <h2>暴力（朴素）匹配对比</h2>
+    <div class="str-area">
+      <div class="str-label">主串 S（指针 = {{ bruteI || '—' }}，起点 base = {{ bruteBase || 1 }}）</div>
+      <div class="str-row">
+        <div v-for="(c, i) in mainChars" :key="'bm'+i"
+             class="char-block" :class="bruteMainClass(i)">
+          <span class="idx">{{ i + 1 }}</span>{{ c }}
+        </div>
+      </div>
+      <div class="str-label" style="margin-top:14px">模式串 T（offset = {{ bruteBase || 1 }}）</div>
+      <div class="pat-row-wrap">
+        <div class="pat-row" :style="{ transform: 'translateX(' + ((bruteBase - 1) * 30) + 'px)' }">
+          <div v-for="(c, i) in patChars" :key="'bt'+i"
+               class="char-block" :class="brutePatClass(i)">
+            <span class="idx">{{ i + 1 }}</span>{{ c }}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hint">
+      <span class="stat-box">暴力比较次数 <b>{{ bruteComparisons }}</b></span>
+      <span class="stat-box">最坏复杂度 <b>O(n·m)={{ mainStr.length * pattern.length }}</b></span>
+      <span class="stat-box" v-if="bruteMatchPos>0">匹配位置 <b>{{ bruteMatchPos }}</b></span>
+    </div>
+  </div>
+
+  <!-- 性能对比 -->
+  <div class="card">
+    <h2>性能对比</h2>
+    <div class="cmp-grid">
+      <div class="cmp-panel">
+        <h3>KMP 算法</h3>
+        <span class="stat-box">比较次数 <b>{{ kmpComparisons }}</b></span>
+        <span class="stat-box">n + m = <b>{{ mainStr.length + pattern.length }}</b></span>
+        <p style="font-size:0.84rem;color:var(--muted);margin-top:8px">
+          失配时利用 next 数组，<b>主串指针不回退</b>，模式串智能滑动，避免重复比较。
+        </p>
+      </div>
+      <div class="cmp-panel brute">
+        <h3>暴力匹配</h3>
+        <span class="stat-box">比较次数 <b>{{ bruteComparisons }}</b></span>
+        <span class="stat-box">n × m = <b>{{ mainStr.length * pattern.length }}</b></span>
+        <p style="font-size:0.84rem;color:var(--muted);margin-top:8px">
+          失配时主串指针回退到起点+1，<b>已匹配部分全部重比</b>，最坏 O(n·m)。
+        </p>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:8px">
+      本例 KMP 节省 <b style="color:#15803d">{{ savedComparisons }}</b> 次比较
+      （效率提升 <b>{{ efficiencyPct }}%</b>）。
+    </div>
+  </div>
+
+  <!-- 考点提示 -->
+  <div class="card">
+    <h2>408 考点提示与易错点</h2>
+    <div class="principle" style="line-height:1.85">
+      <ul>
+        <li>📌 <strong>next 下标从 1 开始</strong>：王道教材约定 <code class="code-inline">next[1]=0</code>（表示模式串整体右移一位、主串指针前进），<code class="code-inline">next[j]</code> 表示 <code class="code-inline">T[1..j-1]</code> 最长相等前后缀长度 +1。</li>
+        <li>🧠 <strong>next 数组本质</strong>：<b>模式串自我匹配</b>的过程——让模式串对自己做字符串匹配，记录每个位置失配后该回退到哪。</li>
+        <li>⚡ <strong>nextval 是 next 的改进</strong>：当 <code class="code-inline">T[j]==T[next[j]]</code> 时回退后仍会失配（同字符），故直接继承 <code class="code-inline">nextval[next[j]]</code>，省去一次多余比较。</li>
+        <li>🚀 <strong>主串不回退</strong>：KMP 的核心——主串指针 <code class="code-inline">i</code> 只增不减，所有"回退"由模式串指针 <code class="code-inline">j</code> 借 next 完成。</li>
+        <li>⏱️ <strong>复杂度</strong>：KMP 预处理 next 为 <span class="complexity-badge cb-good">O(m)</span>，匹配为 <span class="complexity-badge cb-good">O(n)</span>，总计 <span class="complexity-badge cb-good">O(n+m)</span>；暴力匹配最坏 <span class="complexity-badge cb-bad">O(n·m)</span>。</li>
+        <li>📍 <strong>匹配位置</strong>：408 中位置通常 1-indexed，即首个匹配字符在主串中的下标（从 1 数起）。</li>
+      </ul>
+      <div class="tip">⚠️ <b>易错提醒</b>：<code class="code-inline">next[1]</code> 恒为 0、<code class="code-inline">next[2]</code> 恒为 1（只要模式串长度 ≥ 2）；不要把 0-indexed 与 1-indexed 混用。<code class="code-inline">nextval</code> 必须在 next 已知后递推，且要带"同字符继承"判断。</div>
+    </div>
+  </div>
+
+  <footer>CS408 计算机考研复习 · KMP 字符串匹配可视化（Vue 3）</footer>
+</div>
+
+<!-- 算法源码面板（独立于 Vue app） -->
+<div style="max-width:960px;margin:0 auto 20px;">
+<div class="card code-section">
+  <h2>💻 算法源码（C / C++ / Java / Python）</h2>
+  <div class="algo-code-tabs" id="algoCodeTabs">
+    <button class="algo-code-tab active" data-algo="kmp">KMP 算法</button>
+    <button class="algo-code-tab" data-algo="bf">BF 朴素匹配</button>
+  </div>
+  <div class="lang-tabs" id="langTabs">
+    <button class="lang-tab" data-lang="c">C</button>
+    <button class="lang-tab active" data-lang="cpp">C++</button>
+    <button class="lang-tab" data-lang="java">Java</button>
+    <button class="lang-tab" data-lang="py">Python</button>
+  </div>
+  <pre class="code-panel" id="codePanel"></pre>
+</div>
+</div>
+
+<!-- 相关演示导航 -->
+<div style="max-width:960px;margin:0 auto 20px;">
+<div class="card">
+  <h2>🔗 相关演示</h2>
+  <div style="display:flex; gap:16px; flex-wrap:wrap; padding:8px 0;">
+    <a href="17-CRC循环冗余校验.html" style="color:#60a5fa;">CRC循环冗余校验</a>
+    <a href="16-滑动窗口协议.html" style="color:#60a5fa;">滑动窗口协议</a>
+    <a href="03-TCP三次握手四次挥手.html" style="color:#60a5fa;">TCP三次握手四次挥手</a>
+  </div>
+</div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script>
+/* ===================================================================
+ * KMP 字符串匹配可视化（Vue 3 响应式）
+ * - next / nextval 数组构建（1-indexed 王道约定）
+ * - KMP 匹配步骤记录 + 暴力匹配对比
+ * =================================================================== */
+const { createApp, ref, computed, watch } = Vue;
+
+/* ---------- 构建 next 数组（1-indexed） ---------- */
+function buildNext(pattern) {
+  const m = pattern.length;
+  const P = ' ' + pattern;          // P[1..m]
+  const next = new Array(m + 1).fill(0);
+  const buildSteps = [];
+  if (m >= 1) {
+    buildSteps.push({
+      j: 1, k: 0, action: 'init',
+      filled: 1,
+      desc: '<code>next[1] = 0</code>：首字符失配时，模式串整体右移一位、主串指针 i 前进（约定值）。'
+    });
+  }
+  let i = 1, k = 0;
+  while (i < m) {
+    if (k === 0 || P[i] === P[k]) {
+      i++; k++;
+      next[i] = k;
+      buildSteps.push({
+        j: i, k, action: 'extend', filled: i,
+        pi: P[i], pk: P[k], eq: true,
+        desc: `比较 <code>T[${i - 1}]=${P[i - 1]}</code> 与 <code>T[${k - 1}]=${P[k - 1]}</code>${k === 1 ? '（k=0 起点扩展）' : '：相等'}，扩展前后缀，<code>next[${i}]=${k}</code>。`
+      });
+    } else {
+      const oldK = k;
+      k = next[k];
+      buildSteps.push({
+        j: i, k: oldK, action: 'fallback', filled: i,
+        pi: P[i], pk: P[oldK], eq: false,
+        desc: `比较 <code>T[${i}]=${P[i]}</code> 与 <code>T[${oldK}]=${P[oldK]}</code>：失配，k 回退 <code>k = next[${oldK}] = ${next[oldK]}</code>。`
+      });
+    }
+  }
+  return { next, nextval: buildNextval(pattern, next), buildSteps };
+}
+
+/* ---------- 构建 nextval 数组 ---------- */
+function buildNextval(pattern, next) {
+  const m = pattern.length;
+  const P = ' ' + pattern;
+  const nextval = new Array(m + 1).fill(0);
+  nextval[1] = 0;
+  for (let j = 2; j <= m; j++) {
+    if (P[j] === P[next[j]]) {
+      nextval[j] = nextval[next[j]];
+    } else {
+      nextval[j] = next[j];
+    }
+  }
+  return nextval;
+}
+
+/* ---------- KMP 匹配步骤 ---------- */
+function buildKMPMatch(mainStr, pattern, next) {
+  const n = mainStr.length;
+  const m = pattern.length;
+  const S = ' ' + mainStr;         // S[1..n]
+  const P = ' ' + pattern;         // P[1..m]
+  const steps = [];
+  let i = 1, j = 1;
+  let comparisons = 0;
+  let matchPos = -1;
+  while (i <= n && j <= m) {
+    const patOffset = i - j + 1;
+    if (j === 0 || S[i] === P[j]) {
+      const isReal = (j !== 0);
+      if (isReal) comparisons++;
+      steps.push({
+        type: isReal ? 'match' : 'skip',
+        i, j, patOffset, comparisons,
+        matched: isReal,
+        desc: isReal
+          ? `比较 <code>S[${i}]=${S[i]}</code> 与 <code>P[${j}]=${P[j]}</code>：相等，<code>i++ j++</code>。`
+          : `<code>j=0</code>（模式已滑过），整体右移一位：<code>i++ j++</code>。`
+      });
+      i++; j++;
+    } else {
+      comparisons++;
+      const oldJ = j;
+      const oldOffset = i - j + 1;
+      j = next[j];
+      const newOffset = i - j + 1;
+      steps.push({
+        type: 'mismatch', i, j: oldJ, patOffset: oldOffset, comparisons,
+        matched: false, newJ: j, newPatOffset: newOffset,
+        desc: `比较 <code>S[${i}]=${S[i]}</code> 与 <code>P[${oldJ}]=${P[oldJ]}</code>：失配，<code>j = next[${oldJ}] = ${j}</code>。`
+      });
+      steps.push({
+        type: 'slide', i, j: oldJ, newJ: j, patOffset: oldOffset, newPatOffset: newOffset, comparisons,
+        desc: `模式串滑动 <code>${newOffset - oldOffset}</code> 位（offset: ${oldOffset} → ${newOffset}），主串指针 i 不变。`
+      });
+    }
+  }
+  if (j > m) {
+    matchPos = i - m;
+    steps.push({ type: 'done', matchPos, comparisons, desc: `匹配成功！首次匹配位置 = <b>${matchPos}</b>（1-indexed），共比较 ${comparisons} 次。` });
+  } else {
+    steps.push({ type: 'done', matchPos: -1, comparisons, desc: `主串遍历完毕，模式串未完整匹配，匹配失败（共比较 ${comparisons} 次）。` });
+  }
+  return { steps, comparisons, matchPos };
+}
+
+/* ---------- 暴力匹配步骤 ---------- */
+function buildBruteMatch(mainStr, pattern) {
+  const n = mainStr.length;
+  const m = pattern.length;
+  const S = ' ' + mainStr;
+  const P = ' ' + pattern;
+  const steps = [];
+  let comparisons = 0;
+  let matchPos = -1;
+  if (m === 0 || n < m) {
+    steps.push({ type: 'done', matchPos: -1, comparisons: 0, baseI: 1, i: 0, j: 0, matched: false, desc: '主串比模式串短，无法匹配。' });
+    return { steps, comparisons, matchPos };
+  }
+  for (let base = 1; base <= n - m + 1; base++) {
+    let j = 1;
+    while (j <= m) {
+      const ci = base + j - 1;
+      comparisons++;
+      const eq = (S[ci] === P[j]);
+      steps.push({
+        type: eq ? 'match' : 'mismatch',
+        baseI: base, i: ci, j, comparisons, matched: eq,
+        desc: eq
+          ? `比较 <code>S[${ci}]=${S[ci]}</code> 与 <code>P[${j}]=${P[j]}</code>：相等。`
+          : `比较 <code>S[${ci}]=${S[ci]}</code> 与 <code>P[${j}]=${P[j]}</code>：失配，主串回退到 <code>base=${base + 1}</code> 重来。`
+      });
+      if (!eq) break;
+      j++;
+    }
+    if (j > m) {
+      matchPos = base;
+      steps.push({ type: 'done', matchPos, comparisons, baseI: base, i: base + m - 1, j: m, matched: true, desc: `暴力匹配成功！位置 = <b>${base}</b>，共比较 ${comparisons} 次。` });
+      break;
+    }
+  }
+  if (matchPos === -1) {
+    steps.push({ type: 'done', matchPos: -1, comparisons, baseI: n - m + 1, i: n, j: m, matched: false, desc: `所有起点尝试完毕，匹配失败（共比较 ${comparisons} 次）。` });
+  }
+  return { steps, comparisons, matchPos };
+}
+
+/* ---------- Vue 应用 ---------- */
+createApp({
+  setup() {
+    const mainStr = ref('ababcabcacbab');
+    const pattern = ref('abcac');
+    const speed = ref(900);
+    const playing = ref(false);
+    let timer = null;
+
+    // 派生数据：next 数组与构建步骤
+    const nextData = computed(() => buildNext(pattern.value));
+    const kmpMatch = computed(() => buildKMPMatch(mainStr.value, pattern.value, nextData.value.next));
+    const bruteMatch = computed(() => buildBruteMatch(mainStr.value, pattern.value));
+
+    // 步骤指针
+    const buildIdx = ref(0);   // 已执行的构建步骤数
+    const matchIdx = ref(0);   // 已执行的 KMP 匹配步骤数
+    const bruteIdx = ref(0);   // 已执行的暴力步骤数
+
+    const phase = computed(() => {
+      if (buildIdx.value < nextData.value.buildSteps.length) return 'build';
+      if (matchIdx.value < kmpMatch.value.steps.length) return 'match';
+      return 'done';
+    });
+    const phaseLabel = computed(() => ({ build: '构建 next', match: 'KMP 匹配', done: '完成' }[phase.value]));
+
+    const currentBuildStep = computed(() => buildIdx.value > 0 ? nextData.value.buildSteps[buildIdx.value - 1] : null);
+    const currentMatchStep = computed(() => matchIdx.value > 0 ? kmpMatch.value.steps[matchIdx.value - 1] : null);
+    const currentBruteStep = computed(() => bruteIdx.value > 0 ? bruteMatch.value.steps[bruteIdx.value - 1] : null);
+
+    // 字符数组
+    const mainChars = computed(() => mainStr.value.split(''));
+    const patChars = computed(() => pattern.value.split(''));
+
+    // next / nextval 显示（1-indexed，模板按 patChars 长度循环）
+    const nextDisplay = computed(() => nextData.value.next.slice(1));
+    const nextvalDisplay = computed(() => nextData.value.nextval.slice(1));
+    const curBuildJ = computed(() => currentBuildStep.value ? currentBuildStep.value.j : 0);
+    function nextCell(i) {
+      // i 0-based，对应 j=i+1
+      const j = i + 1;
+      if (phase.value === 'match' || phase.value === 'done') return nextDisplay.value[i];
+      // build 阶段：已填充的显示值，未填充显示 '?'
+      if (currentBuildStep.value && j <= currentBuildStep.value.filled) return nextDisplay.value[i];
+      return '?';
+    }
+    function nextvalCell(i) {
+      const j = i + 1;
+      if (phase.value === 'match' || phase.value === 'done') return nextvalDisplay.value[i];
+      if (currentBuildStep.value && j <= currentBuildStep.value.filled) return nextvalDisplay.value[i];
+      return '?';
+    }
+
+    // 当前匹配状态
+    const curI = computed(() => {
+      const s = currentMatchStep.value;
+      if (!s) return 0;
+      return s.i || 0;
+    });
+    const curJ = computed(() => {
+      const s = currentMatchStep.value;
+      if (!s) return 0;
+      if (s.type === 'slide') return s.newJ || 0;
+      return s.j || 0;
+    });
+    const curPatOffset = computed(() => {
+      const s = currentMatchStep.value;
+      if (!s) return 1;
+      if (s.type === 'slide') return s.newPatOffset || 1;
+      return s.patOffset || 1;
+    });
+    const kmpComparisons = computed(() => {
+      const s = currentMatchStep.value;
+      return s ? s.comparisons : 0;
+    });
+    const kmpMatchPos = computed(() => {
+      const s = currentMatchStep.value;
+      if (s && s.type === 'done') return s.matchPos;
+      return 0;
+    });
+
+    // 暴力当前状态
+    const bruteBase = computed(() => {
+      const s = currentBruteStep.value;
+      return s ? (s.baseI || 1) : 1;
+    });
+    const bruteI = computed(() => {
+      const s = currentBruteStep.value;
+      return s ? (s.i || 0) : 0;
+    });
+    const bruteJ = computed(() => {
+      const s = currentBruteStep.value;
+      return s ? (s.j || 0) : 0;
+    });
+    const bruteComparisons = computed(() => {
+      const s = currentBruteStep.value;
+      return s ? s.comparisons : 0;
+    });
+    const bruteMatchPos = computed(() => {
+      const s = currentBruteStep.value;
+      if (s && s.type === 'done') return s.matchPos;
+      return 0;
+    });
+    // KMP 相对暴力节省的比较次数与效率提升百分比
+    const savedComparisons = computed(() => Math.max(0, bruteComparisons.value - kmpComparisons.value));
+    const efficiencyPct = computed(() => {
+      if (bruteComparisons.value === 0) return 0;
+      // 无部分匹配时 KMP 可能略多于暴力，此时效率记为 0（比较次数已如实展示）
+      return Math.max(0, Math.round((1 - kmpComparisons.value / bruteComparisons.value) * 100));
+    });
+
+    // 步骤描述与徽章
+    const stepDesc = computed(() => {
+      if (phase.value === 'build') {
+        return currentBuildStep.value ? currentBuildStep.value.desc : '准备开始构建 <code>next</code> 数组。点击"单步"。';
+      }
+      if (phase.value === 'match') {
+        const s = currentMatchStep.value;
+        if (!s) return '<code>next</code> 数组构建完成，开始 KMP 匹配。';
+        return s.desc;
+      }
+      const s = currentMatchStep.value;
+      return s ? s.desc : '匹配完成。';
+    });
+    const stepBadge = computed(() => {
+      if (phase.value === 'build') return '<span class="badge build">构建</span>';
+      const s = currentMatchStep.value;
+      if (!s) return '<span class="badge">就绪</span>';
+      const m = { match: 'match', skip: 'match', mismatch: 'miss', slide: 'slide', done: 'done' };
+      const lbl = { match: '匹配', skip: '滑过', mismatch: '失配', slide: '滑动', done: '完成' };
+      return `<span class="badge ${m[s.type] || ''}">${lbl[s.type] || ''}</span>`;
+    });
+
+    const totalSteps = computed(() => nextData.value.buildSteps.length + kmpMatch.value.steps.length);
+    const stepNo = computed(() => buildIdx.value + matchIdx.value);
+
+    // ---- 控制 ----
+    function stepForward() {
+      if (phase.value === 'build') {
+        buildIdx.value++;
+      } else if (phase.value === 'match') {
+        matchIdx.value++;
+        // 暴力与 KMP 同步推进（每个 KMP 步对应一个暴力比较步骤）
+        if (bruteIdx.value < bruteMatch.value.steps.length) bruteIdx.value++;
+      } else {
+        stop();
+      }
+    }
+    function start() {
+      if (playing.value) return;
+      playing.value = true;
+      timer = setInterval(() => {
+        if (phase.value === 'done') { stop(); return; }
+        stepForward();
+      }, speed.value);
+    }
+    function stop() {
+      playing.value = false;
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    function toggle() { if (playing.value) stop(); else start(); }
+    function resetAll() {
+      stop();
+      buildIdx.value = 0;
+      matchIdx.value = 0;
+      bruteIdx.value = 0;
+    }
+    function reload() { resetAll(); }
+    function setPreset(s, p) {
+      stop();
+      mainStr.value = s;
+      pattern.value = p;
+      resetAll();
+    }
+    watch([mainStr, pattern], () => resetAll());
+    watch(speed, () => { if (playing.value) { stop(); start(); } });
+
+    // ---- 字符块样式 ----
+    function mainClass(i) {
+      const pos = i + 1;
+      if (phase.value !== 'match') return '';
+      const s = currentMatchStep.value;
+      if (!s) return '';
+      if (s.type === 'done') {
+        if (s.matchPos > 0 && pos >= s.matchPos && pos < s.matchPos + pattern.value.length) return 'matched';
+        return '';
+      }
+      if (pos === s.i) {
+        if (s.type === 'mismatch') return 'mismatch';
+        if (s.type === 'match') return 'matching current';
+        return 'current';
+      }
+      if (s.patOffset && pos >= s.patOffset && pos < s.i && s.type !== 'slide') return 'matched';
+      return '';
+    }
+    function patClass(i) {
+      const pos = i + 1;
+      if (phase.value !== 'match') return '';
+      const s = currentMatchStep.value;
+      if (!s) return '';
+      if (s.type === 'done') return 'matched';
+      if (s.type === 'slide') return '';
+      if (pos === s.j) {
+        if (s.type === 'mismatch') return 'mismatch current';
+        if (s.type === 'match') return 'matching current';
+        return 'current';
+      }
+      if (s.j && pos < s.j) return 'matched';
+      return '';
+    }
+    function bruteMainClass(i) {
+      const pos = i + 1;
+      const s = currentBruteStep.value;
+      if (!s) return '';
+      if (s.type === 'done') {
+        if (s.matchPos > 0 && pos >= s.matchPos && pos < s.matchPos + pattern.value.length) return 'matched';
+        return '';
+      }
+      if (pos === s.i) return s.matched ? 'matching current' : 'mismatch current';
+      if (s.baseI && pos >= s.baseI && pos < s.i) return 'matched';
+      return '';
+    }
+    function brutePatClass(i) {
+      const pos = i + 1;
+      const s = currentBruteStep.value;
+      if (!s) return '';
+      if (s.type === 'done') return 'matched';
+      if (pos === s.j) return s.matched ? 'matching current' : 'mismatch current';
+      if (s.j && pos < s.j) return 'matched';
+      return '';
+    }
+
+    return {
+      mainStr, pattern, speed, playing,
+      mainChars, patChars,
+      nextDisplay, nextvalDisplay, curBuildJ, nextCell, nextvalCell,
+      buildIdx, matchIdx, bruteIdx,
+      phase, phaseLabel, stepDesc, stepBadge, stepNo, totalSteps,
+      curI, curJ, curPatOffset, kmpComparisons, kmpMatchPos,
+      currentMatchStep,
+      bruteBase, bruteI, bruteJ, bruteComparisons, bruteMatchPos,
+      savedComparisons, efficiencyPct,
+      stepForward, toggle, resetAll, reload, setPreset,
+      mainClass, patClass, bruteMainClass, brutePatClass
+    };
+  }
+}).mount('#app');
+</script>
+
+<script>
+/* ===================================================================
+ * 独立多语言代码面板（原生 JS，不接入 Vue，避免与响应式冲突）
+ * =================================================================== */
+(function () {
+  var curLang = 'cpp';
+  var curCodeAlgo = 'kmp';
+
+  var ALGO_CODE = {
+    kmp: {
+      c:  `#include <string.h>
+
+/* 1-indexed：next[1] = 0 */
+void buildNext(char *T, int *next) {
+    int m = strlen(T + 1);      /* T[1..m] */
+    int i = 1, k = 0;
+    next[1] = 0;
+    while (i < m) {
+        if (k == 0 || T[i] == T[k]) {
+            i++; k++;
+            next[i] = k;        /* 扩展前后缀 */
+        } else {
+            k = next[k];        /* 自我回退 */
+        }
+    }
+}
+
+/* 返回首次匹配位置(1-indexed)，未匹配返回 0 */
+int kmpSearch(char *S, char *T) {
+    int n = strlen(S + 1);
+    int m = strlen(T + 1);
+    int next[64];
+    buildNext(T, next);
+    int i = 1, j = 1;
+    while (i <= n && j <= m) {
+        if (j == 0 || S[i] == T[j]) {
+            i++; j++;
+        } else {
+            j = next[j];        /* 主串 i 不回退 */
+        }
+    }
+    if (j > m) return i - m;
+    return 0;
+}`,
+      cpp: `#include <string>
+#include <vector>
+using namespace std;
+
+/* 1-indexed：next[1] = 0 */
+vector<int> buildNext(const string &T) {
+    int m = (int)T.size() - 1;      /* T[1..m] */
+    vector<int> next(m + 1, 0);
+    int i = 1, k = 0;
+    while (i < m) {
+        if (k == 0 || T[i] == T[k]) {
+            i++; k++;
+            next[i] = k;
+        } else {
+            k = next[k];
+        }
+    }
+    return next;
+}
+
+/* 返回首次匹配位置(1-indexed)，未匹配返回 -1 */
+int kmpSearch(const string &S, const string &T) {
+    int n = (int)S.size() - 1, m = (int)T.size() - 1;
+    vector<int> next = buildNext(T);
+    int i = 1, j = 1;
+    while (i <= n && j <= m) {
+        if (j == 0 || S[i] == T[j]) {
+            i++; j++;
+        } else {
+            j = next[j];            /* 主串 i 不回退 */
+        }
+    }
+    return j > m ? i - m : -1;
+}`,
+      java:`public class KMP {
+    /* 1-indexed：next[1] = 0 */
+    static int[] buildNext(char[] T) {
+        int m = T.length - 1;
+        int[] next = new int[m + 1];
+        int i = 1, k = 0;
+        while (i < m) {
+            if (k == 0 || T[i] == T[k]) {
+                i++; k++;
+                next[i] = k;
+            } else {
+                k = next[k];
+            }
+        }
+        return next;
+    }
+
+    /* 返回首次匹配位置(1-indexed)，未匹配返回 -1 */
+    static int kmpSearch(String S, String T) {
+        char[] s = (" " + S).toCharArray();
+        char[] p = (" " + T).toCharArray();
+        int n = S.length(), m = T.length();
+        int[] next = buildNext(p);
+        int i = 1, j = 1;
+        while (i <= n && j <= m) {
+            if (j == 0 || s[i] == p[j]) {
+                i++; j++;
+            } else {
+                j = next[j];        /* 主串 i 不回退 */
+            }
+        }
+        return j > m ? i - m : -1;
+    }
+}`,
+      py:  `# 1-indexed：next[1] = 0（下标 0 占位）
+def build_next(T):
+    m = len(T)
+    P = ' ' + T
+    nxt = [0] * (m + 1)
+    i, k = 1, 0
+    while i < m:
+        if k == 0 or P[i] == P[k]:
+            i += 1
+            k += 1
+            nxt[i] = k
+        else:
+            k = nxt[k]
+    return nxt
+
+# 返回首次匹配位置(1-indexed)，未匹配返回 -1
+def kmp_search(S, T):
+    n, m = len(S), len(T)
+    s = ' ' + S
+    p = ' ' + T
+    nxt = build_next(T)
+    i, j = 1, 1
+    while i <= n and j <= m:
+        if j == 0 or s[i] == p[j]:
+            i += 1
+            j += 1
+        else:
+            j = nxt[j]          # 主串 i 不回退
+    return i - m if j > m else -1`
+    },
+    bf: {
+      c:  `#include <string.h>
+
+/* 朴素(暴力)匹配：双重循环
+ * 失配时主串回退到 base+1，模式串 j 归零 */
+int bfSearch(char *S, char *T) {
+    int n = strlen(S + 1);
+    int m = strlen(T + 1);
+    int base, j;
+    for (base = 1; base <= n - m + 1; base++) {
+        j = 1;
+        while (j <= m && S[base + j - 1] == T[j]) {
+            j++;
+        }
+        if (j > m) return base;    /* 匹配成功(1-indexed) */
+    }
+    return 0;                       /* 未匹配 */
+}`,
+      cpp: `#include <string>
+using namespace std;
+
+/* 朴素(暴力)匹配：双重循环
+ * 失配时主串回退到 base+1，模式串 j 归零 */
+int bfSearch(const string &S, const string &T) {
+    int n = (int)S.size() - 1, m = (int)T.size() - 1;
+    for (int base = 1; base <= n - m + 1; base++) {
+        int j = 1;
+        while (j <= m && S[base + j - 1] == T[j]) {
+            j++;
+        }
+        if (j > m) return base;     /* 匹配成功(1-indexed) */
+    }
+    return -1;                      /* 未匹配 */
+}`,
+      java:`public class BF {
+    /* 朴素(暴力)匹配：双重循环
+     * 失配时主串回退到 base+1，模式串 j 归零 */
+    static int bfSearch(String S, String T) {
+        char[] s = (" " + S).toCharArray();
+        char[] p = (" " + T).toCharArray();
+        int n = S.length(), m = T.length();
+        for (int base = 1; base <= n - m + 1; base++) {
+            int j = 1;
+            while (j <= m && s[base + j - 1] == p[j]) {
+                j++;
+            }
+            if (j > m) return base;     /* 匹配成功 */
+        }
+        return -1;                      /* 未匹配 */
+    }
+}`,
+      py:  `# 朴素(暴力)匹配：双重循环
+# 失配时主串回退到 base+1，模式串 j 归零
+def bf_search(S, T):
+    n, m = len(S), len(T)
+    s = ' ' + S
+    p = ' ' + T
+    for base in range(1, n - m + 2):
+        j = 1
+        while j <= m and s[base + j - 1] == p[j]:
+            j += 1
+        if j > m:
+            return base             # 匹配成功，返回 1-indexed 位置
+    return -1                       # 未匹配`
+    }
+  };
+
+  function highlightCode(src) {
+    var s = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|^#[^\n]*|#[^\n]*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(\d+)\b|\b(int|char|void|return|if|else|while|for|do|break|continue|switch|case|const|static|class|public|private|protected|new|delete|this|true|false|null|typedef|struct|enum|namespace|using|template|typename|inline|virtual|override|final|def|import|from|lambda|None|self|print|range|len|include|define)\b/gm;
+    return s.replace(re, function (m, com, str, num, kw) {
+      if (com)  return '<span class="tok-com">'  + com  + '</span>';
+      if (str)  return '<span class="tok-str">'  + str  + '</span>';
+      if (num)  return '<span class="tok-num">'  + num  + '</span>';
+      if (kw)   return '<span class="tok-kw">'   + kw   + '</span>';
+      return m;
+    });
+  }
+
+  function renderCode() {
+    var panel = document.getElementById('codePanel');
+    if (!panel) return;
+    var src = ALGO_CODE[curCodeAlgo][curLang];
+    panel.innerHTML = highlightCode(src);
+  }
+
+  function bindTabs() {
+    var langBox = document.getElementById('langTabs');
+    var algoBox = document.getElementById('algoCodeTabs');
+    langBox.addEventListener('click', function (e) {
+      var btn = e.target.closest('.lang-tab');
+      if (!btn) return;
+      curLang = btn.getAttribute('data-lang');
+      langBox.querySelectorAll('.lang-tab').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderCode();
+    });
+    algoBox.addEventListener('click', function (e) {
+      var btn = e.target.closest('.algo-code-tab');
+      if (!btn) return;
+      curCodeAlgo = btn.getAttribute('data-algo');
+      algoBox.querySelectorAll('.algo-code-tab').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderCode();
+    });
+  }
+
+  function init() { bindTabs(); renderCode(); }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

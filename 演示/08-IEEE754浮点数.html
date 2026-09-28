@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IEEE 754 浮点数表示可视化</title>
+<style>
+/* ============ 全局样式与深色背景 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+header {
+  text-align: center;
+  padding: 18px 8px 8px;
+}
+header h1 {
+  font-size: 1.6rem;
+  background: linear-gradient(90deg, #f87171, #60a5fa, #4ade80);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+header p {
+  color: #94a3b8;
+  font-size: 0.92rem;
+  margin-top: 4px;
+}
+
+/* ============ 卡片区块 ============ */
+.card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.card h2 {
+  font-size: 1.02rem;
+  color: #93c5fd;
+  margin-bottom: 10px;
+  border-left: 3px solid #60a5fa;
+  padding-left: 8px;
+}
+
+/* ============ 精度切换 ============ */
+.precision-tabs {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.precision-tabs button {
+  background: #0f172a;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+  padding: 8px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: all 0.2s;
+}
+.precision-tabs button.active {
+  background: #1e40af;
+  border-color: #3b82f6;
+  color: #fff;
+}
+
+/* ============ 输入区 ============ */
+.input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.input-row label { color: #cbd5e1; font-size: 0.92rem; }
+.input-row input[type="text"] {
+  background: #0b1220;
+  border: 1px solid #475569;
+  color: #fde68a;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  width: 200px;
+}
+.input-row input[type="text"].binary {
+  width: 340px;
+  letter-spacing: 1px;
+}
+.input-row button {
+  background: #1e40af;
+  border: 1px solid #3b82f6;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.input-row button:hover { background: #2563eb; }
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.preset-row button {
+  background: #334155;
+  border: 1px solid #475569;
+  color: #cbd5e1;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.preset-row button:hover { background: #475569; }
+
+/* ============ 二进制位显示 ============ */
+.bits-container {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 8px 2px;
+  gap: 2px;
+  justify-content: flex-start;
+  background: #0b1220;
+  border-radius: 8px;
+  border: 1px solid #1e293b;
+  min-height: 64px;
+}
+.bit-cell {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-weight: bold;
+  font-size: 0.95rem;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  color: #fff;
+  position: relative;
+  cursor: help;
+  transition: transform 0.15s;
+  user-select: none;
+}
+.bit-cell:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+}
+.bit-sign { background: #dc2626; }     /* 红 - 符号位 */
+.bit-exp { background: #2563eb; }      /* 蓝 - 阶码 */
+.bit-mant { background: #16a34a; }    /* 绿 - 尾数 */
+.bit-cell .bit-tip {
+  position: absolute;
+  bottom: 105%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 10;
+}
+.bit-cell:hover .bit-tip { opacity: 1; }
+
+.section-labels {
+  display: flex;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.section-label {
+  text-align: center;
+  border-radius: 3px;
+  padding: 3px 0;
+  font-weight: bold;
+}
+.section-label.sign { background: #7f1d1d; color: #fecaca; }
+.section-label.exp { background: #1e3a8a; color: #bfdbfe; }
+.section-label.mant { background: #14532d; color: #bbf7d0; }
+
+.hex-display {
+  margin-top: 10px;
+  text-align: center;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  font-size: 0.95rem;
+  color: #fde68a;
+  word-break: break-all;
+}
+
+/* ============ 详细步骤 ============ */
+.steps-list {
+  list-style: none;
+  padding: 0;
+}
+.steps-list li {
+  background: #0b1220;
+  border-left: 3px solid #60a5fa;
+  padding: 8px 12px;
+  margin: 6px 0;
+  border-radius: 4px;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+.steps-list li.step-sign { border-left-color: #ef4444; }
+.steps-list li.step-int  { border-left-color: #3b82f6; }
+.steps-list li.step-frac { border-left-color: #a78bfa; }
+.steps-list li.step-norm { border-left-color: #f59e0b; }
+.steps-list li.step-exp  { border-left-color: #06b6d4; }
+.steps-list li.step-mant { border-left-color: #22c55e; }
+.steps-list li.step-final{ border-left-color: #ec4899; }
+.steps-list li strong { color: #93c5fd; }
+.steps-list li code {
+  background: #1e293b;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: #fbbf24;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+}
+.steps-list .formula {
+  color: #fde047;
+  font-weight: bold;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+}
+
+/* ============ 特殊值与范围 ============ */
+.special-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.special-item {
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 0.85rem;
+}
+.special-item strong { color: #fbbf24; }
+.special-item code {
+  color: #4ade80;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+}
+.range-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.range-table th, .range-table td {
+  border: 1px solid #334155;
+  padding: 6px 8px;
+  text-align: left;
+}
+.range-table th { background: #0f172a; color: #93c5fd; }
+.range-table code { color: #fbbf24; }
+
+footer {
+  text-align: center;
+  color: #64748b;
+  font-size: 0.8rem;
+  padding: 16px 0 8px;
+}
+
+@media (max-width: 600px) {
+  header h1 { font-size: 1.25rem; }
+  .container { padding: 8px; }
+  .card { padding: 10px; }
+  .bit-cell { width: 20px; height: 30px; font-size: 0.85rem; }
+  .input-row input[type="text"] { width: 100%; }
+  .input-row input[type="text"].binary { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>IEEE 754 浮点数表示可视化</h1>
+    <p>CS408 计算机组成原理 · 浮点数编码 · 单精度 / 双精度</p>
+  </header>
+
+  <!-- 精度切换 -->
+  <div class="card">
+    <div class="precision-tabs">
+      <button id="tabSingle" class="active">单精度（32 位）</button>
+      <button id="tabDouble">双精度（64 位）</button>
+    </div>
+    <div class="input-row">
+      <label for="decInput">十进制输入：</label>
+      <input type="text" id="decInput" value="-12.625" placeholder="如 -12.625">
+      <button id="btnConvert">转换为 IEEE 754</button>
+    </div>
+    <div class="preset-row">
+      <button data-val="-12.625">-12.625</button>
+      <button data-val="0.1">0.1（无限循环）</button>
+      <button data-val="0.15625">0.15625</button>
+      <button data-val="1.0">1.0</button>
+      <button data-val="-0.0">-0.0</button>
+      <button data-val="0">0</button>
+      <button data-val="2.5">2.5</button>
+    </div>
+  </div>
+
+  <!-- 二进制位显示 -->
+  <div class="card">
+    <h2>IEEE 754 二进制位表示</h2>
+    <div class="bits-container" id="bitsContainer"></div>
+    <div class="section-labels" id="sectionLabels"></div>
+    <div class="hex-display" id="hexDisplay">十六进制：—</div>
+  </div>
+
+  <!-- 详细步骤 -->
+  <div class="card">
+    <h2>转换详细步骤</h2>
+    <ol class="steps-list" id="stepsList">
+      <li>请在上方输入十进制数并点击【转换为 IEEE 754】。</li>
+    </ol>
+  </div>
+
+  <!-- 反向转换 -->
+  <div class="card">
+    <h2>反向转换：二进制 → 十进制</h2>
+    <div class="input-row">
+      <label for="binInput">二进制（32/64 位）：</label>
+      <input type="text" id="binInput" class="binary" placeholder="如 11000001010010100000000000000000">
+      <button id="btnReverse">反推十进制</button>
+    </div>
+    <div id="reverseResult" style="background:#0b1220;border-left:4px solid #22c55e;padding:10px;border-radius:6px;min-height:40px;color:#bbf7d0;font-family:'JetBrains Mono',monospace;">
+      等待输入二进制位串...
+    </div>
+  </div>
+
+  <!-- 范围与特殊值 -->
+  <div class="card">
+    <h2>数值范围与特殊值</h2>
+    <table class="range-table">
+      <thead>
+        <tr><th>类型</th><th>位数</th><th>阶码范围</th><th>数值范围（绝对值）</th><th>偏移量</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>单精度</td>
+          <td>32</td>
+          <td>1 ~ 254</td>
+          <td>≈ 1.18×10⁻³⁸ ~ 3.4×10³⁸</td>
+          <td>127</td>
+        </tr>
+        <tr>
+          <td>双精度</td>
+          <td>64</td>
+          <td>1 ~ 2046</td>
+          <td>≈ 2.23×10⁻³⁰⁸ ~ 1.7×10³⁰⁸</td>
+          <td>1023</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 style="margin-top:14px;">特殊值说明</h2>
+    <div class="special-grid">
+      <div class="special-item"><strong>零值（0）</strong><br>阶码全 0、尾数全 0；<code>±0</code> 由符号位区分。</div>
+      <div class="special-item"><strong>非规格化数</strong><br>阶码全 0、尾数非 0；隐含位为 <code>0</code>，指数 = <code>1 - 偏移量</code>。</div>
+      <div class="special-item"><strong>无穷大 ∞</strong><br>阶码全 1、尾数全 0；<code>±∞</code> 由符号位区分。</div>
+      <div class="special-item"><strong>NaN（非数）</strong><br>阶码全 1、尾数非 0；用于表示非法运算。</div>
+      <div class="special-item"><strong>规格化数</strong><br>阶码非 0 且非全 1；隐含位为 <code>1</code>，指数 = <code>阶码 - 偏移量</code>。</div>
+      <div class="special-item"><strong>隐含位</strong><br>规格化数最高位 1 不存储；<code>1.尾数 × 2^(E-bias)</code>。</div>
+    </div>
+  </div>
+
+  <footer>CS408 计算机考研复习 · IEEE 754 浮点数表示可视化演示</footer>
+</div>
+
+<script>
+/* ============================================================
+ * IEEE 754 浮点数表示可视化
+ * 自包含 JS，无外部依赖
+ * ============================================================ */
+
+/* ---- 全局配置：精度参数 ---- */
+let isDouble = false;  // 默认单精度
+const CONFIG = {
+  single: { expBits: 8,  mantBits: 23, bias: 127,  total: 32 },
+  double: { expBits: 11, mantBits: 52, bias: 1023, total: 64 }
+};
+function cfg() { return isDouble ? CONFIG.double : CONFIG.single; }
+
+/* ---- DOM 引用 ---- */
+const tabSingle = document.getElementById('tabSingle');
+const tabDouble = document.getElementById('tabDouble');
+const decInput = document.getElementById('decInput');
+const btnConvert = document.getElementById('btnConvert');
+const bitsContainer = document.getElementById('bitsContainer');
+const sectionLabels = document.getElementById('sectionLabels');
+const hexDisplay = document.getElementById('hexDisplay');
+const stepsList = document.getElementById('stepsList');
+const binInput = document.getElementById('binInput');
+const btnReverse = document.getElementById('btnReverse');
+const reverseResult = document.getElementById('reverseResult');
+
+/* ============================================================
+ * 工具函数
+ * ============================================================ */
+
+// 判断十进制字符串是否全为 0
+function isAllZeroStr(s) {
+  return /^[0-]*$/.test(s) || /^0*$/.test(s);
+}
+
+// 大整数部分（字符串）转二进制字符串（除 2 取余法）
+// 返回 { bin: '1010', steps: [...] }
+function intStrToBinary(intStr) {
+  intStr = intStr.replace(/^0+/, '') || '0';
+  if (intStr === '0') return { bin: '0', steps: ['0 ÷ 2 = 0 余 0 → 最低位 0'] };
+  let steps = [];
+  let bin = '';
+  let num = BigInt(intStr);
+  while (num > 0n) {
+    const rem = num % 2n;
+    const quotient = num / 2n;
+    steps.push(num.toString() + ' ÷ 2 = ' + quotient.toString() + ' 余 ' + rem.toString());
+    bin = rem.toString() + bin;
+    num = quotient;
+  }
+  return { bin, steps };
+}
+
+// 小数部分（字符串，如 "625" 表示 0.625）乘以 2
+// 返回 [整数位(0/1), 新小数字符串]
+function multiplyFracBy2(fracStr) {
+  let carry = 0;
+  let result = '';
+  for (let i = fracStr.length - 1; i >= 0; i--) {
+    const d = parseInt(fracStr[i], 10);
+    const prod = d * 2 + carry;
+    result = (prod % 10).toString() + result;
+    carry = Math.floor(prod / 10);
+  }
+  return [carry, result];
+}
+
+// 小数部分字符串转二进制（乘 2 取整法）
+// 返回 { bin: '101', steps: [...], exact: true/false }
+function fracStrToBinary(fracStr, maxBits) {
+  if (!fracStr || isAllZeroStr(fracStr)) {
+    return { bin: '', steps: [], exact: true };
+  }
+  let bin = '';
+  let steps = [];
+  let remain = fracStr;
+  let exact = false;
+  for (let i = 0; i < maxBits; i++) {
+    if (isAllZeroStr(remain)) {
+      exact = true;
+      break;
+    }
+    const [intBit, newFrac] = multiplyFracBy2(remain);
+    steps.push('0.' + remain + ' × 2 = ' + intBit + '.' + (newFrac || '0').replace(/0+$/, '') + ' → 取整 ' + intBit);
+    bin += intBit;
+    remain = newFrac;
+  }
+  if (!isAllZeroStr(remain)) {
+    exact = false;
+  } else {
+    exact = true;
+  }
+  return { bin, steps, exact };
+}
+
+// 十进制字符串转二进制字符串（整数+小数）
+// 返回 { sign, intBin, fracBin, intSteps, fracSteps, fracExact, numStr }
+function parseDecimalToBinary(decStr) {
+  let sign = 0;
+  let s = decStr.trim();
+  if (s.startsWith('-')) { sign = 1; s = s.slice(1); }
+  else if (s.startsWith('+')) { s = s.slice(1); }
+
+  // 处理科学计数法（如 1e3）
+  const lowerS = s.toLowerCase();
+  if (lowerS.includes('e')) {
+    const num = Number(s);
+    if (!isFinite(num)) {
+      return { error: '输入超出可表示范围或不是合法数字' };
+    }
+    s = num.toString();
+  }
+
+  // 分离整数和小数部分
+  let intPart, fracPart;
+  if (s.includes('.')) {
+    const idx = s.indexOf('.');
+    intPart = s.slice(0, idx);
+    fracPart = s.slice(idx + 1);
+  } else {
+    intPart = s;
+    fracPart = '';
+  }
+  // 处理前导 0
+  intPart = intPart.replace(/^0+/, '') || '0';
+  fracPart = fracPart.replace(/0+$/, '');
+
+  // 全 0
+  if (intPart === '0' && (fracPart === '' || isAllZeroStr(fracPart))) {
+    return { sign, intBin: '0', fracBin: '', intSteps: [], fracSteps: [], fracExact: true, isZero: true };
+  }
+
+  // 整数部分
+  const intResult = intStrToBinary(intPart);
+  // 小数部分（先生成足够多用于规格化）
+  const fracMaxBits = cfg().mantBits + 10;
+  const fracResult = fracStrToBinary(fracPart, fracMaxBits);
+
+  return {
+    sign,
+    intBin: intResult.bin,
+    fracBin: fracResult.bin,
+    intSteps: intResult.steps,
+    fracSteps: fracResult.steps,
+    fracExact: fracResult.exact,
+    isZero: false
+  };
+}
+
+/* ============================================================
+ * 核心：十进制 → IEEE 754
+ * 返回完整的位串与步骤详情
+ * ============================================================ */
+function decimalToIEEE754(decStr) {
+  const c = cfg();
+  const steps = [];
+  const parsed = parseDecimalToBinary(decStr);
+
+  if (parsed.error) {
+    return { error: parsed.error };
+  }
+
+  // 步骤 1：符号位判断
+  steps.push({
+    type: 'sign',
+    text: '<strong>① 符号位判断：</strong>输入数为 ' + (parsed.sign ? '负数' : '正数') +
+          '，故 Sign = <code>' + parsed.sign + '</code>。'
+  });
+
+  // 全 0 特殊处理
+  if (parsed.isZero) {
+    steps.push({
+      type: 'final',
+      text: '<strong>② 数值为 0：</strong>阶码全 0、尾数全 0，符号位决定正零 / 负零。'
+    });
+    const bits = parsed.sign + '0'.repeat(c.expBits) + '0'.repeat(c.mantBits);
+    steps.push({
+      type: 'final',
+      text: '<strong>③ 最终结果：</strong><span class="formula">' + bits + '</span>（十进制：' + (parsed.sign ? '-' : '') + '0）'
+    });
+    return {
+      sign: parsed.sign,
+      exp: 0,
+      expBin: '0'.repeat(c.expBits),
+      mantBin: '0'.repeat(c.mantBits),
+      bits: bits,
+      special: 'zero',
+      steps: steps,
+      decimalValue: parsed.sign ? -0 : 0
+    };
+  }
+
+  // 步骤 2：整数部分二进制
+  steps.push({
+    type: 'int',
+    text: '<strong>② 整数部分转二进制（除 2 取余逆序）：</strong>整数部分 = ' +
+          parsed.intBin + (parsed.intBin === '0' ? '（无整数部分）' : '') +
+          (parsed.intSteps.length > 0 ? '<br>步骤：<br>' + parsed.intSteps.map(s => '　' + s).join('<br>') : '')
+  });
+
+  // 步骤 3：小数部分二进制
+  if (parsed.fracBin !== '') {
+    steps.push({
+      type: 'frac',
+      text: '<strong>③ 小数部分转二进制（乘 2 取整顺序）：</strong>小数部分 = 0.' + parsed.fracBin +
+            (parsed.fracExact ? '（精确表示）' : '（无法精确表示，需舍入）') +
+            '<br>步骤：<br>' + parsed.fracSteps.map(s => '　' + s).join('<br>')
+    });
+  } else {
+    steps.push({
+      type: 'frac',
+      text: '<strong>③ 小数部分转二进制：</strong>无小数部分（小数位 = 空）'
+    });
+  }
+
+  // 组合二进制
+  let intBin = parsed.intBin || '0';
+  let fracBin = parsed.fracBin || '';
+  let fullBin = intBin + '.' + fracBin; // 形如 1100.101
+
+  // 步骤 4：规格化
+  let shift = 0; // 小数点移动位数（正：左移；负：右移）
+  let normalizedBin = '';
+
+  if (intBin !== '0') {
+    // 整数部分非 0：小数点左移 intBin.length - 1 位
+    shift = intBin.length - 1;
+    // 形如 1.xxx.xxx
+    const allDigits = intBin + fracBin;
+    normalizedBin = allDigits.slice(0, 1) + '.' + allDigits.slice(1);
+    steps.push({
+      type: 'norm',
+      text: '<strong>④ 规格化：</strong>二进制 ' + fullBin + ' 小数点左移 ' + shift +
+            ' 位 → <code>1.' + allDigits.slice(1) + '</code> × 2^' + shift +
+            '（隐含最高位 1，不存储入尾数）'
+    });
+  } else {
+    // 整数部分为 0：找第一个 1，小数点右移
+    let firstOneIdx = fracBin.indexOf('1');
+    if (firstOneIdx === -1) {
+      // 应该不会到这里（前面已处理 0）
+      return { error: '输入无效' };
+    }
+    shift = -(firstOneIdx + 1);
+    const rest = fracBin.slice(firstOneIdx + 1);
+    normalizedBin = '1.' + rest;
+    steps.push({
+      type: 'norm',
+      text: '<strong>④ 规格化：</strong>二进制 ' + fullBin + ' 小数点右移 ' + (firstOneIdx + 1) +
+            ' 位 → <code>1.' + rest + '</code> × 2^' + shift +
+            '（隐含最高位 1，不存储入尾数）'
+    });
+  }
+
+  // 步骤 5：阶码 = 移位数 + 偏移量
+  const rawExp = shift + c.bias;
+  const expBin = rawExp.toString(2).padStart(c.expBits, '0');
+
+  if (rawExp <= 0) {
+    // 非规格化
+    steps.push({
+      type: 'exp',
+      text: '<strong>⑤ 阶码计算：</strong>移位数 = ' + shift + '，' +
+            '阶码 = ' + shift + ' + ' + c.bias + ' = ' + rawExp +
+            '（≤ 0，需用非规格化表示，阶码全 0，指数 = 1 - ' + c.bias + '）'
+    });
+  } else if (rawExp >= (1 << c.expBits) - 1) {
+    // 溢出 → 无穷
+    steps.push({
+      type: 'exp',
+      text: '<strong>⑤ 阶码计算：</strong>移位数 = ' + shift + '，' +
+            '阶码 = ' + shift + ' + ' + c.bias + ' = ' + rawExp +
+            '（超过最大阶码 ' + ((1 << c.expBits) - 2) + '，溢出 → ±∞）'
+    });
+  } else {
+    steps.push({
+      type: 'exp',
+      text: '<strong>⑤ 阶码计算：</strong>移位数 = ' + shift + '，' +
+            '阶码 = ' + shift + ' + ' + c.bias + '（偏移量） = ' + rawExp +
+            ' → 二进制 ' + expBin + '（' + c.expBits + ' 位）'
+    });
+  }
+
+  // 步骤 6：尾数（截取或舍入到 mantBits 位）
+  let mantBin = '';
+  const fracAfterOne = normalizedBin.split('.')[1] || '';
+
+  if (rawExp <= 0) {
+    // 非规格化数：尾数需要特殊处理
+    const denormShift = -rawExp + 1; // 隐含位从 1 变 0 需要再右移
+    // 取尾数：从原 fracBin 的相应位置开始
+    let combined = intBin + fracBin;
+    // 非规格化时数值 = 0.xxx × 2^(1-bias)
+    // 简化处理：截取 c.mantBits 位
+    let mantSource = '0'.repeat(denormShift - 1) + combined;
+    mantBin = mantSource.slice(0, c.mantBits).padEnd(c.mantBits, '0');
+    steps.push({
+      type: 'mant',
+      text: '<strong>⑥ 尾数计算：</strong>非规格化数，隐含位为 0。尾数（' + c.mantBits + ' 位） = <code>' + mantBin + '</code>'
+    });
+  } else if (rawExp >= (1 << c.expBits) - 1) {
+    // 溢出 → 无穷
+    mantBin = '0'.repeat(c.mantBits);
+    steps.push({
+      type: 'mant',
+      text: '<strong>⑥ 尾数计算：</strong>数值溢出，尾数全 0 表示无穷大。'
+    });
+  } else {
+    // 规格化数：取小数点后的部分，截断/舍入到 mantBits 位
+    if (fracAfterOne.length >= c.mantBits) {
+      // 需要舍入（这里用就近舍入：观察第 mantBits+1 位及其后）
+      const truncated = fracAfterOne.slice(0, c.mantBits);
+      const remainder = fracAfterOne.slice(c.mantBits);
+      const guardBit = remainder[0] || '0';
+      // 简单舍入：若第 mantBits+1 位为 1，进位（这里仅作示意，实际 IEEE 754 用 round-half-even）
+      let finalMant = truncated;
+      if (guardBit === '1') {
+        // 二进制加 1 进位
+        let arr = finalMant.split('').reverse();
+        let carry = 1;
+        for (let i = 0; i < arr.length && carry; i++) {
+          if (arr[i] === '0') { arr[i] = '1'; carry = 0; }
+          else { arr[i] = '0'; }
+        }
+        finalMant = arr.reverse().join('');
+        // 若进位超出，阶码需 +1（此处简化处理）
+        if (carry) {
+          // 处理罕见情况：略
+        }
+      }
+      mantBin = finalMant;
+      steps.push({
+        type: 'mant',
+        text: '<strong>⑥ 尾数计算：</strong>规格化后小数部分 = ' + fracAfterOne.slice(0, c.mantBits + 4) +
+              (fracAfterOne.length > c.mantBits + 4 ? '...' : '') + '<br>' +
+              '截取前 ' + c.mantBits + ' 位 = <code>' + truncated + '</code>，' +
+              '剩余位 = ' + remainder.slice(0, 8) + (remainder.length > 8 ? '...' : '') +
+              '，保护位 = ' + guardBit + (guardBit === '1' ? '（向最近舍入，进位）' : '（直接截断）') +
+              '<br>最终尾数 = <code>' + mantBin + '</code>'
+      });
+    } else {
+      // 不足补 0
+      mantBin = fracAfterOne.padEnd(c.mantBits, '0');
+      steps.push({
+        type: 'mant',
+        text: '<strong>⑥ 尾数计算：</strong>规格化后小数部分 = ' + fracAfterOne +
+              '，位数不足 ' + c.mantBits + ' 位，末尾补 0<br>最终尾数 = <code>' + mantBin + '</code>'
+      });
+    }
+  }
+
+  // 最终位串
+  let bits;
+  let special = 'normal';
+  if (rawExp <= 0) {
+    bits = parsed.sign + '0'.repeat(c.expBits) + mantBin;
+    special = 'denormal';
+  } else if (rawExp >= (1 << c.expBits) - 1) {
+    bits = parsed.sign + '1'.repeat(c.expBits) + '0'.repeat(c.mantBits);
+    special = 'infinity';
+  } else {
+    bits = parsed.sign + expBin + mantBin;
+    special = 'normal';
+  }
+
+  steps.push({
+    type: 'final',
+    text: '<strong>⑦ 最终 IEEE 754 表示：</strong><br>' +
+          '符号位（红）= ' + parsed.sign + '，阶码（蓝）= ' + expBin + '，尾数（绿）= ' + mantBin + '<br>' +
+          '<span class="formula">' + bits + '</span>'
+  });
+
+  // 十六进制
+  const hex = binaryToHex(bits);
+
+  // 计算十进制回显（仅用于显示实际存储值）
+  let decimalValue = ieee754BitsToDecimal(bits, c);
+
+  return {
+    sign: parsed.sign,
+    exp: rawExp,
+    expBin: expBin,
+    mantBin: mantBin,
+    bits: bits,
+    hex: hex,
+    special: special,
+    steps: steps,
+    decimalValue: decimalValue
+  };
+}
+
+/* ============================================================
+ * 反向转换：IEEE 754 二进制 → 十进制
+ * ============================================================ */
+function ieee754BitsToDecimal(bits, c) {
+  c = c || cfg();
+  if (!bits || bits.length !== c.total) return null;
+  const sign = parseInt(bits[0], 10);
+  const expBin = bits.slice(1, 1 + c.expBits);
+  const mantBin = bits.slice(1 + c.expBits);
+  const expAll1 = expBin.split('').every(b => b === '1');
+  const expAll0 = expBin.split('').every(b => b === '0');
+  const mantAll0 = mantBin.split('').every(b => b === '0');
+
+  if (expAll1) {
+    if (mantAll0) {
+      return { value: sign ? -Infinity : Infinity, special: 'infinity', formula: '阶码全 1，尾数全 0 → ' + (sign ? '-∞' : '+∞') };
+    } else {
+      return { value: NaN, special: 'nan', formula: '阶码全 1，尾数非 0 → NaN' };
+    }
+  }
+
+  let signStr = sign ? '-' : '+';
+
+  if (expAll0) {
+    if (mantAll0) {
+      return { value: sign ? -0 : 0, special: 'zero', formula: '阶码全 0，尾数全 0 → ' + (sign ? '-0' : '+0') };
+    }
+    // 非规格化数：0.mantissa × 2^(1-bias)
+    let mantValue = 0;
+    let frac = 0;
+    for (let i = 0; i < mantBin.length; i++) {
+      if (mantBin[i] === '1') {
+        frac += Math.pow(2, -(i + 1));
+      }
+    }
+    const expVal = 1 - c.bias;
+    const value = (sign ? -1 : 1) * frac * Math.pow(2, expVal);
+    return {
+      value: value,
+      special: 'denormal',
+      formula: '非规格化数：' + signStr + '0.' + mantBin + ' × 2^' + expVal +
+               ' = ' + signStr + frac.toFixed(10).replace(/0+$/, '').replace(/\.$/, '') +
+               ' × 2^' + expVal + ' = ' + value
+    };
+  }
+
+  // 规格化数：1.mantissa × 2^(exp-bias)
+  const exp = parseInt(expBin, 2);
+  const expVal = exp - c.bias;
+  let frac = 0;
+  for (let i = 0; i < mantBin.length; i++) {
+    if (mantBin[i] === '1') {
+      frac += Math.pow(2, -(i + 1));
+    }
+  }
+  const significand = 1 + frac;
+  const value = (sign ? -1 : 1) * significand * Math.pow(2, expVal);
+  return {
+    value: value,
+    special: 'normal',
+    formula: '规格化数：' + signStr + '1.' + mantBin + ' × 2^' + expVal +
+             ' = ' + signStr + significand + ' × 2^' + expVal + ' = ' + value
+  };
+}
+
+/* ============================================================
+ * 二进制 → 十六进制
+ * ============================================================ */
+function binaryToHex(bin) {
+  // 补齐到 4 的倍数
+  const padded = bin.padEnd(Math.ceil(bin.length / 4) * 4, '0');
+  let hex = '';
+  for (let i = 0; i < padded.length; i += 4) {
+    hex += parseInt(padded.slice(i, i + 4), 2).toString(16).toUpperCase();
+  }
+  return '0x' + hex;
+}
+
+/* ============================================================
+ * 渲染：二进制位显示
+ * ============================================================ */
+function renderBits(bits) {
+  bitsContainer.innerHTML = '';
+  const c = cfg();
+  // 计算各段位置
+  // Sign: [0], Exp: [1..1+expBits], Mant: [1+expBits..total]
+  for (let i = 0; i < bits.length; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'bit-cell';
+    let section, meaning;
+    if (i === 0) {
+      section = 'bit-sign';
+      meaning = '符号位 Sign（位 ' + i + '）：' + bits[i] + ' → ' + (bits[i] === '1' ? '负数' : '正数');
+    } else if (i <= c.expBits) {
+      section = 'bit-exp';
+      const bitPos = c.expBits - i; // 阶码位权值
+      meaning = '阶码 Exponent 位 ' + i + '（权值 2^' + bitPos + '）：' + bits[i];
+    } else {
+      section = 'bit-mant';
+      const bitPos = i - c.expBits; // 尾数位序号
+      meaning = '尾数 Mantissa 位 ' + bitPos + '（权值 2^-' + bitPos + '）：' + bits[i];
+    }
+    cell.classList.add(section);
+    cell.textContent = bits[i];
+    const tip = document.createElement('span');
+    tip.className = 'bit-tip';
+    tip.textContent = meaning;
+    cell.appendChild(tip);
+    bitsContainer.appendChild(cell);
+  }
+
+  // 分段标签
+  sectionLabels.innerHTML = '';
+  const signLabel = document.createElement('div');
+  signLabel.className = 'section-label sign';
+  signLabel.textContent = '符号 1 位';
+  signLabel.style.flex = '0 0 24px';
+  sectionLabels.appendChild(signLabel);
+
+  const expLabel = document.createElement('div');
+  expLabel.className = 'section-label exp';
+  expLabel.textContent = '阶码 ' + c.expBits + ' 位';
+  expLabel.style.flex = '0 0 ' + (c.expBits * 26 - 2) + 'px';
+  sectionLabels.appendChild(expLabel);
+
+  const mantLabel = document.createElement('div');
+  mantLabel.className = 'section-label mant';
+  mantLabel.textContent = '尾数 ' + c.mantBits + ' 位（隐含 1）';
+  mantLabel.style.flex = '0 0 ' + (c.mantBits * 26 - 2) + 'px';
+  sectionLabels.appendChild(mantLabel);
+
+  // 十六进制显示
+  hexDisplay.textContent = '十六进制：' + binaryToHex(bits);
+}
+
+/* ============================================================
+ * 渲染：详细步骤
+ * ============================================================ */
+function renderSteps(steps) {
+  stepsList.innerHTML = '';
+  steps.forEach(s => {
+    const li = document.createElement('li');
+    li.classList.add('step-' + s.type);
+    li.innerHTML = s.text;
+    stepsList.appendChild(li);
+  });
+}
+
+/* ============================================================
+ * 渲染：反向转换结果
+ * ============================================================ */
+function renderReverse(result) {
+  if (result.error) {
+    reverseResult.style.borderLeftColor = '#ef4444';
+    reverseResult.style.color = '#fecaca';
+    reverseResult.textContent = '错误：' + result.error;
+    return;
+  }
+  reverseResult.style.borderLeftColor = '#22c55e';
+  reverseResult.style.color = '#bbf7d0';
+  const v = result.value;
+  let displayVal;
+  if (Number.isNaN(v)) displayVal = 'NaN';
+  else if (v === Infinity) displayVal = '+∞（正无穷）';
+  else if (v === -Infinity) displayVal = '-∞（负无穷）';
+  else if (Object.is(v, -0)) displayVal = '-0';
+  else if (Object.is(v, 0)) displayVal = '+0';
+  else displayVal = v.toString();
+  reverseResult.innerHTML =
+    '<strong>类型：</strong>' + (
+      result.special === 'normal' ? '规格化数' :
+      result.special === 'denormal' ? '非规格化数' :
+      result.special === 'zero' ? '零值' :
+      result.special === 'infinity' ? '无穷大' :
+      result.special === 'nan' ? 'NaN（非数）' : '未知'
+    ) + '<br>' +
+    '<strong>计算过程：</strong>' + result.formula + '<br>' +
+    '<strong>最终十进制值：</strong><span style="color:#fde047;font-weight:bold;">' + displayVal + '</span>';
+}
+
+/* ============================================================
+ * 主流程
+ * ============================================================ */
+function doConvert() {
+  const decStr = decInput.value.trim();
+  if (!decStr) {
+    stepsList.innerHTML = '<li style="color:#ef4444;">请输入十进制数</li>';
+    return;
+  }
+  const result = decimalToIEEE754(decStr);
+  if (result.error) {
+    stepsList.innerHTML = '<li style="color:#ef4444;">错误：' + result.error + '</li>';
+    bitsContainer.innerHTML = '';
+    sectionLabels.innerHTML = '';
+    hexDisplay.textContent = '十六进制：—';
+    return;
+  }
+  renderBits(result.bits);
+  renderSteps(result.steps);
+  // 同时填充反向输入框
+  binInput.value = result.bits;
+}
+
+function doReverse() {
+  const bin = binInput.value.trim();
+  if (!bin) {
+    reverseResult.style.borderLeftColor = '#ef4444';
+    reverseResult.style.color = '#fecaca';
+    reverseResult.textContent = '请输入二进制位串';
+    return;
+  }
+  if (!/^[01]+$/.test(bin)) {
+    renderReverse({ error: '只能包含 0 和 1' });
+    return;
+  }
+  const c = cfg();
+  if (bin.length !== c.total) {
+    // 尝试自动判断精度
+    if (bin.length === 32) {
+      isDouble = false;
+      updateTabs();
+    } else if (bin.length === 64) {
+      isDouble = true;
+      updateTabs();
+    } else {
+      renderReverse({ error: '位串长度应为 ' + c.total + ' 位（当前 ' + bin.length + ' 位）' });
+      return;
+    }
+  }
+  const result = ieee754BitsToDecimal(bin);
+  renderReverse(result);
+  // 同时也渲染位串显示
+  renderBits(bin);
+}
+
+/* ============================================================
+ * 精度切换
+ * ============================================================ */
+function updateTabs() {
+  tabSingle.classList.toggle('active', !isDouble);
+  tabDouble.classList.toggle('active', isDouble);
+}
+tabSingle.addEventListener('click', () => {
+  if (!isDouble) return;
+  isDouble = false;
+  updateTabs();
+  doConvert();
+});
+tabDouble.addEventListener('click', () => {
+  if (isDouble) return;
+  isDouble = true;
+  updateTabs();
+  doConvert();
+});
+
+/* ============================================================
+ * 事件绑定
+ * ============================================================ */
+btnConvert.addEventListener('click', doConvert);
+btnReverse.addEventListener('click', doReverse);
+decInput.addEventListener('keydown', e => { if (e.key === 'Enter') doConvert(); });
+binInput.addEventListener('keydown', e => { if (e.key === 'Enter') doReverse(); });
+document.querySelectorAll('.preset-row button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    decInput.value = btn.dataset.val;
+    doConvert();
+  });
+});
+
+/* ============================================================
+ * 初始化
+ * ============================================================ */
+doConvert();
+</script>
+</body>
+</html>

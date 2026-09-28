@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCP 三次握手与四次挥手可视化</title>
+<style>
+  /* 全局样式：深色背景，居中布局 */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #e8e8e8;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    color: #f0f0f0;
+    margin-bottom: 20px;
+    font-size: 1.8em;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  /* 主体两栏布局 */
+  .container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .panel {
+    flex: 1;
+    min-width: 320px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .panel h2 {
+    text-align: center;
+    color: #ffd700;
+    margin-bottom: 14px;
+    font-size: 1.25em;
+    border-bottom: 1px solid rgba(255,215,0,0.3);
+    padding-bottom: 8px;
+  }
+
+  /* 时间轴区域 */
+  .timeline-wrap {
+    position: relative;
+    height: 460px;
+    margin: 10px 0;
+    padding: 0 10px;
+  }
+  .timeline-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* 客户端 / 服务器 标签 */
+  .endpoint-label {
+    font-size: 13px;
+    font-weight: bold;
+    text-anchor: middle;
+  }
+  .client-color { fill: #4dabf7; }
+  .server-color { fill: #51cf66; }
+  .axis-line { stroke-width: 2; }
+  .client-axis { stroke: #4dabf7; }
+  .server-axis { stroke: #51cf66; }
+
+  /* 报文箭头线 */
+  .msg-line {
+    stroke: #ff922b;
+    stroke-width: 2;
+    fill: none;
+    transition: all 0.3s;
+  }
+  .msg-line.active {
+    stroke: #ffeb3b;
+    stroke-width: 4;
+    filter: drop-shadow(0 0 6px #ffeb3b);
+  }
+  .msg-label {
+    font-size: 11px;
+    fill: #e8e8e8;
+    text-anchor: middle;
+  }
+  .msg-label.active { fill: #ffeb3b; font-weight: bold; }
+  .state-label {
+    font-size: 10px;
+    fill: #ccc;
+    text-anchor: middle;
+  }
+  .state-label.active { fill: #ffd700; font-weight: bold; }
+
+  /* 控制按钮区 */
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: #4dabf7;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  button:hover { background: #3b8fd9; transform: translateY(-1px); }
+  button:disabled { background: #555; cursor: not-allowed; transform: none; }
+  button.reset { background: #ff6b6b; }
+  button.reset:hover { background: #d9534f; }
+  button.play { background: #51cf66; }
+  button.play:hover { background: #43b04a; }
+
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #ccc;
+    font-size: 13px;
+  }
+  input[type=range] { accent-color: #ff922b; width: 100px; }
+
+  /* 当前步骤说明 */
+  .explanation {
+    background: rgba(255, 146, 43, 0.08);
+    border-left: 3px solid #ff922b;
+    padding: 12px 14px;
+    border-radius: 4px;
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100px;
+  }
+  .explanation .step-title {
+    color: #ff922b;
+    font-weight: bold;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+  .explanation .step-detail { color: #ddd; }
+
+  /* 知识点总览 */
+  .knowledge-box {
+    background: rgba(81, 207, 102, 0.08);
+    border-left: 3px solid #51cf66;
+    padding: 12px 14px;
+    border-radius: 4px;
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #ccc;
+  }
+  .knowledge-box h3 {
+    color: #51cf66;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .knowledge-box strong { color: #ffd700; }
+
+  /* 步骤计数器 */
+  .step-counter {
+    text-align: center;
+    color: #aaa;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  /* 移动端适配 */
+  @media (max-width: 768px) {
+    body { padding: 10px; }
+    h1 { font-size: 1.4em; }
+    .container { flex-direction: column; }
+    .panel { min-width: 100%; padding: 12px; }
+    .timeline-wrap { height: 380px; }
+    .msg-label { font-size: 10px; }
+    button { padding: 6px 12px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+  <h1>TCP 三次握手与四次挥手可视化</h1>
+  <div class="container">
+
+    <!-- ========== 左侧：三次握手 ========== -->
+    <div class="panel">
+      <h2>三次握手建立连接</h2>
+      <div class="step-counter">当前步骤：<span id="hs-step">0</span> / 3</div>
+
+      <!-- SVG 时间轴 -->
+      <div class="timeline-wrap">
+        <svg class="timeline-svg" id="hs-svg" viewBox="0 0 400 460" preserveAspectRatio="xMidYMid meet">
+          <!-- 客户端时间轴 -->
+          <line class="axis-line client-axis" x1="60" y1="40" x2="60" y2="420" />
+          <circle cx="60" cy="40" r="6" fill="#4dabf7" />
+          <text class="endpoint-label client-color" x="60" y="28">客户端 Client</text>
+
+          <!-- 服务器时间轴 -->
+          <line class="axis-line server-axis" x1="340" y1="40" x2="340" y2="420" />
+          <circle cx="340" cy="40" r="6" fill="#51cf66" />
+          <text class="endpoint-label server-color" x="340" y="28">服务器 Server</text>
+
+          <!-- 报文 1: SYN (Client -> Server) -->
+          <g id="hs-msg-1">
+            <line class="msg-line" x1="65" y1="130" x2="335" y2="130" marker-end="url(#arrow)" />
+            <text class="msg-label" x="200" y="118">① SYN seq=x</text>
+            <text class="state-label" x="60" y="125">CLOSED → SYN_SENT</text>
+            <text class="state-label" x="340" y="125">LISTEN</text>
+          </g>
+
+          <!-- 报文 2: SYN+ACK (Server -> Client) -->
+          <g id="hs-msg-2">
+            <line class="msg-line" x1="335" y1="220" x2="65" y2="220" marker-end="url(#arrow)" />
+            <text class="msg-label" x="200" y="208">② SYN+ACK seq=y, ack=x+1</text>
+            <text class="state-label" x="340" y="215">LISTEN → SYN_RCVD</text>
+          </g>
+
+          <!-- 报文 3: ACK (Client -> Server) -->
+          <g id="hs-msg-3">
+            <line class="msg-line" x1="65" y1="310" x2="335" y2="310" marker-end="url(#arrow)" />
+            <text class="msg-label" x="200" y="298">③ ACK seq=x+1, ack=y+1</text>
+            <text class="state-label" x="60" y="305">SYN_SENT → ESTABLISHED</text>
+            <text class="state-label" x="340" y="325">SYN_RCVD → ESTABLISHED</text>
+          </g>
+
+          <!-- 终态提示 -->
+          <text class="state-label" x="60" y="445" style="fill:#51cf66;font-weight:bold;">ESTABLISHED</text>
+          <text class="state-label" x="340" y="445" style="fill:#51cf66;font-weight:bold;">ESTABLISHED</text>
+
+          <!-- 箭头标记定义 -->
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#ff922b" />
+            </marker>
+          </defs>
+        </svg>
+      </div>
+
+      <!-- 控制按钮 -->
+      <div class="controls">
+        <button class="play" id="hs-play">自动播放</button>
+        <button id="hs-next">下一步</button>
+        <button class="reset" id="hs-reset">重置</button>
+        <div class="speed-control">
+          速度：<input type="range" id="hs-speed" min="500" max="3000" step="100" value="1500" />
+        </div>
+      </div>
+
+      <!-- 当前步骤说明 -->
+      <div class="explanation" id="hs-explain">
+        <div class="step-title">点击「下一步」开始演示</div>
+        <div class="step-detail">三次握手用于在客户端和服务器之间建立可靠的 TCP 连接，确保双方发送和接收能力均正常。</div>
+      </div>
+
+      <!-- 知识点 -->
+      <div class="knowledge-box">
+        <h3>为什么是「三次」握手？</h3>
+        防止<strong>已失效的连接请求</strong>突然到达服务器，造成资源浪费。
+        若仅两次握手，服务器收到失效 SYN 后会立刻分配资源并保持连接，
+        而客户端并不想建立连接，资源一直被占用直至超时。
+        加入第三次握手，服务器只有收到客户端的 ACK 才真正建立连接，
+        从而避免无效请求带来的资源浪费。
+      </div>
+    </div>
+
+    <!-- ========== 右侧：四次挥手 ========== -->
+    <div class="panel">
+      <h2>四次挥手释放连接</h2>
+      <div class="step-counter">当前步骤：<span id="wf-step">0</span> / 4</div>
+
+      <div class="timeline-wrap">
+        <svg class="timeline-svg" id="wf-svg" viewBox="0 0 400 460" preserveAspectRatio="xMidYMid meet">
+          <!-- 客户端时间轴 -->
+          <line class="axis-line client-axis" x1="60" y1="40" x2="60" y2="420" />
+          <circle cx="60" cy="40" r="6" fill="#4dabf7" />
+          <text class="endpoint-label client-color" x="60" y="28">主动方 Client</text>
+
+          <!-- 服务器时间轴 -->
+          <line class="axis-line server-axis" x1="340" y1="40" x2="340" y2="420" />
+          <circle cx="340" cy="40" r="6" fill="#51cf66" />
+          <text class="endpoint-label server-color" x="340" y="28">被动方 Server</text>
+
+          <!-- 报文 1: FIN (Client -> Server) -->
+          <g id="wf-msg-1">
+            <line class="msg-line" x1="65" y1="100" x2="335" y2="100" marker-end="url(#arrow-wf)" />
+            <text class="msg-label" x="200" y="88">① FIN seq=u</text>
+            <text class="state-label" x="60" y="95">ESTABLISHED → FIN_WAIT_1</text>
+            <text class="state-label" x="340" y="95">ESTABLISHED</text>
+          </g>
+
+          <!-- 报文 2: ACK (Server -> Client) -->
+          <g id="wf-msg-2">
+            <line class="msg-line" x1="335" y1="180" x2="65" y2="180" marker-end="url(#arrow-wf)" />
+            <text class="msg-label" x="200" y="168">② ACK seq=v, ack=u+1</text>
+            <text class="state-label" x="60" y="175">FIN_WAIT_1 → FIN_WAIT_2</text>
+            <text class="state-label" x="340" y="175">ESTABLISHED → CLOSE_WAIT</text>
+          </g>
+
+          <!-- 报文 3: FIN (Server -> Client) -->
+          <g id="wf-msg-3">
+            <line class="msg-line" x1="335" y1="260" x2="65" y2="260" marker-end="url(#arrow-wf)" />
+            <text class="msg-label" x="200" y="248">③ FIN seq=w, ack=u+1</text>
+            <text class="state-label" x="340" y="255">CLOSE_WAIT → LAST_ACK</text>
+          </g>
+
+          <!-- 报文 4: ACK (Client -> Server) -->
+          <g id="wf-msg-4">
+            <line class="msg-line" x1="65" y1="340" x2="335" y2="340" marker-end="url(#arrow-wf)" />
+            <text class="msg-label" x="200" y="328">④ ACK seq=u+1, ack=w+1</text>
+            <text class="state-label" x="60" y="335">FIN_WAIT_2 → TIME_WAIT</text>
+            <text class="state-label" x="340" y="355">LAST_ACK → CLOSED</text>
+          </g>
+
+          <!-- TIME_WAIT 2MSL 等待提示 -->
+          <text class="state-label" x="60" y="420" style="fill:#ff922b;font-weight:bold;">等待 2MSL → CLOSED</text>
+          <text class="state-label" x="340" y="420" style="fill:#51cf66;font-weight:bold;">CLOSED</text>
+
+          <defs>
+            <marker id="arrow-wf" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#ff922b" />
+            </marker>
+          </defs>
+        </svg>
+      </div>
+
+      <!-- 控制按钮 -->
+      <div class="controls">
+        <button class="play" id="wf-play">自动播放</button>
+        <button id="wf-next">下一步</button>
+        <button class="reset" id="wf-reset">重置</button>
+        <div class="speed-control">
+          速度：<input type="range" id="wf-speed" min="500" max="3000" step="100" value="1500" />
+        </div>
+      </div>
+
+      <!-- 当前步骤说明 -->
+      <div class="explanation" id="wf-explain">
+        <div class="step-title">点击「下一步」开始演示</div>
+        <div class="step-detail">四次挥手用于在双方完成数据传输后，安全地释放 TCP 连接。</div>
+      </div>
+
+      <!-- 知识点 -->
+      <div class="knowledge-box">
+        <h3>为什么挥手要「四次」？</h3>
+        TCP 是<strong>全双工</strong>通信，两个方向需要独立关闭。
+        当被动方收到主动方的 FIN 后，可能还有未发完的数据，
+        因此先回 ACK（此时进入半关闭状态 <strong>CLOSE_WAIT</strong>），
+        待数据发完后再发自己的 FIN。<br><br>
+        <h3>为什么 TIME_WAIT 要等 2MSL？</h3>
+        ① 保证最后一个 ACK 能到达被动方，若丢失则被动方会重发 FIN，主动方还能重发 ACK；
+        ② 防止本次连接中的<strong>残留报文</strong>到达下一条复用同一四元组的新连接，2MSL 后所有报文都会在网络中消亡。
+      </div>
+    </div>
+
+  </div>
+
+<script>
+/* =================================================================
+ * TCP 三次握手与四次挥手可视化 逻辑脚本
+ * 依赖：纯原生 JS，无外部库
+ * ================================================================= */
+
+// 三次握手步骤数据
+const handshakeSteps = [
+  {
+    title: '① 第一次握手：客户端发送 SYN',
+    detail: '客户端进入 SYN_SENT 状态，发送 SYN=1, seq=x，请求建立连接。',
+    msgId: 'hs-msg-1'
+  },
+  {
+    title: '② 第二次握手：服务器回复 SYN+ACK',
+    detail: '服务器收到 SYN 后进入 SYN_RCVD，回 SYN=1, ACK=1, seq=y, ack=x+1，表示同意建立连接。',
+    msgId: 'hs-msg-2'
+  },
+  {
+    title: '③ 第三次握手：客户端发送 ACK',
+    detail: '客户端收到 SYN+ACK 后进入 ESTABLISHED，回 ACK=1, seq=x+1, ack=y+1。服务器收到后也进入 ESTABLISHED，连接建立完成。',
+    msgId: 'hs-msg-3'
+  }
+];
+
+// 四次挥手步骤数据
+const waveSteps = [
+  {
+    title: '① 第一次挥手：主动方发送 FIN',
+    detail: '主动方（通常为客户端）数据发送完毕，发 FIN=1, seq=u，进入 FIN_WAIT_1 状态，表示不再发送数据。',
+    msgId: 'wf-msg-1'
+  },
+  {
+    title: '② 第二次挥手：被动方回复 ACK（半关闭）',
+    detail: '被动方收到 FIN 后回 ACK=1, ack=u+1，进入 CLOSE_WAIT；主动方进入 FIN_WAIT_2，此时处于「半关闭」状态——主动方不再发数据，被动方仍可发。',
+    msgId: 'wf-msg-2'
+  },
+  {
+    title: '③ 第三次挥手：被动方发送 FIN',
+    detail: '被动方数据也发完时，发 FIN=1, seq=w, ack=u+1，进入 LAST_ACK，请求关闭另一方向。',
+    msgId: 'wf-msg-3'
+  },
+  {
+    title: '④ 第四次挥手：主动方回复 ACK 并进入 TIME_WAIT',
+    detail: '主动方回 ACK=1, ack=w+1，进入 TIME_WAIT，等待 2MSL 后进入 CLOSED；被动方收到 ACK 后立即进入 CLOSED，连接完全释放。',
+    msgId: 'wf-msg-4'
+  }
+];
+
+/**
+ * 通用可视化控制器工厂函数
+ * @param {string} svgId - SVG 元素 ID
+ * @param {string} stepId - 步骤计数显示元素 ID
+ * @param {string} explainId - 说明区域元素 ID
+ * @param {Array} steps - 步骤数据数组
+ */
+function createVisualizer(svgId, stepId, explainId, steps) {
+  let currentStep = 0;        // 当前已执行到的步骤数
+  let autoPlayTimer = null;  // 自动播放定时器
+  let speed = 1500;          // 默认速度
+
+  const svg = document.getElementById(svgId);
+  const stepEl = document.getElementById(stepId);
+  const explainEl = document.getElementById(explainId);
+
+  /**
+   * 高亮指定步骤的报文
+   * @param {number} idx - 步骤索引（从 0 开始）
+   */
+  function highlightStep(idx) {
+    // 先清除所有高亮
+    steps.forEach(s => {
+      const g = document.getElementById(s.msgId);
+      if (!g) return;
+      g.querySelectorAll('.msg-line').forEach(l => l.classList.remove('active'));
+      g.querySelectorAll('.msg-label').forEach(l => l.classList.remove('active'));
+      g.querySelectorAll('.state-label').forEach(l => l.classList.remove('active'));
+    });
+    // 高亮 0..idx
+    for (let i = 0; i <= idx; i++) {
+      const g = document.getElementById(steps[i].msgId);
+      if (!g) continue;
+      // 仅当前步骤才加 active 高亮，已执行的步骤恢复普通橙色
+      if (i === idx) {
+        g.querySelectorAll('.msg-line').forEach(l => l.classList.add('active'));
+        g.querySelectorAll('.msg-label').forEach(l => l.classList.add('active'));
+        g.querySelectorAll('.state-label').forEach(l => l.classList.add('active'));
+      }
+    }
+  }
+
+  /** 更新说明文本 */
+  function updateExplain(idx) {
+    if (idx < 0 || idx >= steps.length) {
+      explainEl.innerHTML = '<div class="step-title">演示已完成</div><div class="step-detail">连接建立/释放流程结束。点击「重置」可重新演示。</div>';
+      return;
+    }
+    const s = steps[idx];
+    explainEl.innerHTML = `<div class="step-title">${s.title}</div><div class="step-detail">${s.detail}</div>`;
+  }
+
+  /** 更新步骤计数 */
+  function updateStepCounter() {
+    stepEl.textContent = currentStep;
+  }
+
+  /** 执行下一步 */
+  function next() {
+    if (currentStep >= steps.length) return; // 已完成
+    highlightStep(currentStep);
+    updateExplain(currentStep);
+    currentStep++;
+    updateStepCounter();
+  }
+
+  /** 重置 */
+  function reset() {
+    stopAutoPlay();
+    currentStep = 0;
+    steps.forEach(s => {
+      const g = document.getElementById(s.msgId);
+      if (!g) return;
+      g.querySelectorAll('.msg-line').forEach(l => l.classList.remove('active'));
+      g.querySelectorAll('.msg-label').forEach(l => l.classList.remove('active'));
+      g.querySelectorAll('.state-label').forEach(l => l.classList.remove('active'));
+    });
+    updateStepCounter();
+    explainEl.innerHTML = '<div class="step-title">点击「下一步」开始演示</div><div class="step-detail">' +
+      (svgId === 'hs-svg' ? '三次握手用于在客户端和服务器之间建立可靠的 TCP 连接，确保双方发送和接收能力均正常。' : '四次挥手用于在双方完成数据传输后，安全地释放 TCP 连接。') +
+      '</div>';
+  }
+
+  /** 开始自动播放 */
+  function startAutoPlay() {
+    if (autoPlayTimer) return;
+    if (currentStep >= steps.length) reset();
+    autoPlayTimer = setInterval(() => {
+      if (currentStep >= steps.length) {
+        stopAutoPlay();
+        return;
+      }
+      next();
+    }, speed);
+  }
+
+  /** 停止自动播放 */
+  function stopAutoPlay() {
+    if (autoPlayTimer) {
+      clearInterval(autoPlayTimer);
+      autoPlayTimer = null;
+    }
+  }
+
+  /** 设置速度 */
+  function setSpeed(newSpeed) {
+    speed = newSpeed;
+    if (autoPlayTimer) {
+      stopAutoPlay();
+      startAutoPlay();
+    }
+  }
+
+  /** 是否正在自动播放 */
+  function isPlaying() { return autoPlayTimer !== null; }
+
+  return {
+    next, reset, startAutoPlay, stopAutoPlay, setSpeed, isPlaying,
+    get currentStep() { return currentStep; },
+    get total() { return steps.length; }
+  };
+}
+
+// ====== 初始化三次握手可视化 ======
+const hsViz = createVisualizer('hs-svg', 'hs-step', 'hs-explain', handshakeSteps);
+document.getElementById('hs-next').addEventListener('click', () => {
+  if (hsViz.isPlaying()) hsViz.stopAutoPlay();
+  hsViz.next();
+});
+document.getElementById('hs-reset').addEventListener('click', () => hsViz.reset());
+document.getElementById('hs-play').addEventListener('click', (e) => {
+  if (hsViz.isPlaying()) {
+    hsViz.stopAutoPlay();
+    e.target.textContent = '自动播放';
+  } else {
+    hsViz.startAutoPlay();
+    e.target.textContent = '暂停';
+  }
+});
+document.getElementById('hs-speed').addEventListener('input', (e) => {
+  hsViz.setSpeed(parseInt(e.target.value));
+});
+
+// ====== 初始化四次挥手可视化 ======
+const wfViz = createVisualizer('wf-svg', 'wf-step', 'wf-explain', waveSteps);
+document.getElementById('wf-next').addEventListener('click', () => {
+  if (wfViz.isPlaying()) wfViz.stopAutoPlay();
+  wfViz.next();
+});
+document.getElementById('wf-reset').addEventListener('click', () => wfViz.reset());
+document.getElementById('wf-play').addEventListener('click', (e) => {
+  if (wfViz.isPlaying()) {
+    wfViz.stopAutoPlay();
+    e.target.textContent = '自动播放';
+  } else {
+    wfViz.startAutoPlay();
+    e.target.textContent = '暂停';
+  }
+});
+document.getElementById('wf-speed').addEventListener('input', (e) => {
+  wfViz.setSpeed(parseInt(e.target.value));
+});
+</script>
+</body>
+</html>

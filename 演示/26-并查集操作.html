@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<!--
+  考点覆盖：
+  1. 并查集三种操作：MakeSet（建集合）/ Find（查找代表元素根）/ Union（合并集合）
+  2. 路径压缩：Find 时把路径上节点直接指向根
+  3. 按秩合并（Union by Rank）：按树高度合并，矮树挂到高树下
+  4. 按大小合并（Union by Size）：按集合大小合并，小树挂到大树下
+  5. 三种策略对比：朴素 Union / 按秩合并 / 按秩+路径压缩 的比较次数与树高
+  6. 树（森林）结构可视化：D3 力导向布局
+  7. 自定义操作序列输入与逐步执行
+  8. 性能统计：Find 比较次数，对比有无路径压缩效率
+  9. 复杂度结论：近似 O(α(n))，α 为反阿克曼函数
+  技术栈：D3.js v7 力导向图（纯原生 JS 控制，无 Vue）
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>并查集操作可视化（MakeSet / Find / Union）</title>
+<style>
+  /* 全局样式：深色背景 */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(ellipse at top, #1a1a2e 0%, #0f0f1e 100%);
+    color: #e8e8e8;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  h1 {
+    text-align: center; color: #f0f0f0; margin-bottom: 4px;
+    font-size: 1.7em; text-shadow: 0 2px 8px rgba(77,171,247,0.4);
+  }
+  .subtitle { text-align: center; color: #888; font-size: 12px; margin-bottom: 14px; }
+  /* 主体两栏布局 */
+  .container {
+    display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px;
+    max-width: 1400px; margin: 0 auto;
+  }
+  .panel {
+    background: rgba(255,255,255,0.035); border-radius: 12px; padding: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .panel h2 {
+    text-align: center; color: #ffd700; margin-bottom: 10px;
+    font-size: 1.1em; border-bottom: 1px solid rgba(255,215,0,0.25); padding-bottom: 6px;
+  }
+  /* 模式选择条 */
+  .mode-bar { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .mode-btn {
+    background: #2a2a3e; color: #ccc; border: 1px solid #444;
+    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; transition: all .2s;
+  }
+  .mode-btn:hover { background: #3a3a4e; }
+  .mode-btn.active {
+    background: #4dabf7; color: #fff; border-color: #4dabf7;
+    box-shadow: 0 0 8px rgba(77,171,247,0.5);
+  }
+  /* D3 SVG 画布 */
+  .viz-wrap { position: relative; width: 100%; }
+  .viz-svg { width: 100%; height: 460px; display: block; background: rgba(0,0,0,0.25); border-radius: 8px; }
+  .node-circle { stroke: #fff; stroke-width: 2; cursor: pointer; transition: r .25s; }
+  .node-label { fill: #fff; text-anchor: middle; dominant-baseline: central; font-size: 12px; font-weight: bold; pointer-events: none; }
+  .node-star { fill: #ffd700; text-anchor: middle; font-size: 12px; pointer-events: none; }
+  .link-line { stroke: #888; stroke-width: 2; fill: none; opacity: 0.65; }
+  .link-line.find-path { stroke: #ff922b; stroke-width: 4; opacity: 1; filter: drop-shadow(0 0 6px #ff922b); }
+  .node-find-path { stroke: #ff922b !important; stroke-width: 3.5 !important; }
+  /* 控制按钮 */
+  .controls { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
+  button {
+    background: #4dabf7; color: #fff; border: none; padding: 8px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 13px; transition: all .2s;
+  }
+  button:hover:not(:disabled) { background: #3b8fd9; transform: translateY(-1px); }
+  button:disabled { background: #444; cursor: not-allowed; opacity: .6; }
+  button.reset { background: #ff6b6b; }
+  button.reset:hover { background: #d9534f; }
+  button.play { background: #51cf66; }
+  button.play:hover { background: #43b04a; }
+  button.play.playing { background: #ff922b; }
+  .speed-control { display: flex; align-items: center; gap: 6px; color: #ccc; font-size: 12px; }
+  input[type=range] { accent-color: #ff922b; width: 90px; cursor: pointer; }
+  input[type=text] {
+    background: #1a1a2e; color: #e8e8e8; border: 1px solid #444;
+    padding: 6px 8px; border-radius: 5px; font-size: 12px; width: 100%; font-family: monospace;
+  }
+  input[type=text]:focus { outline: none; border-color: #4dabf7; }
+  /* 自定义序列输入区 */
+  .seq-box { background: rgba(0,0,0,0.25); border-radius: 6px; padding: 10px; margin-top: 10px; }
+  .seq-box label { color: #4dabf7; font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; }
+  .seq-input-row { display: flex; gap: 6px; }
+  .seq-input-row input { flex: 1; }
+  .seq-hint { color: #777; font-size: 10.5px; margin-top: 5px; line-height: 1.5; }
+  .seq-hint code { color: #ffd700; background: rgba(255,215,0,0.1); padding: 0 3px; border-radius: 2px; }
+  /* 操作日志 */
+  .log-box {
+    background: rgba(0,0,0,0.3); border-radius: 6px; padding: 8px;
+    max-height: 200px; overflow-y: auto; font-size: 11.5px; line-height: 1.55;
+  }
+  .log-box::-webkit-scrollbar { width: 6px; }
+  .log-box::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  .log-entry { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,0.04); color: #ccc; }
+  .op-mk { color: #4dabf7; font-weight: bold; }
+  .op-fd { color: #ff922b; font-weight: bold; }
+  .op-un { color: #51cf66; font-weight: bold; }
+  .op-cmp { color: #ffd700; font-weight: bold; }
+  /* 性能统计 */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 8px 0; }
+  .stat-card {
+    background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px; padding: 8px 6px; text-align: center;
+  }
+  .stat-card .stat-val { color: #ffd700; font-size: 20px; font-weight: bold; }
+  .stat-card .stat-name { color: #888; font-size: 10.5px; margin-top: 2px; }
+  /* 三策略对比表 */
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+  .cmp-table th, .cmp-table td { padding: 6px 5px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .cmp-table th { color: #4dabf7; font-weight: bold; }
+  .cmp-table td.best { color: #69db7c; font-weight: bold; }
+  .cmp-table td.worst { color: #ff8787; }
+  /* 子节标题 */
+  .sub-box {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 10px 11px; margin-bottom: 10px;
+  }
+  .sub-box h3 { color: #4dabf7; font-size: 12.5px; margin-bottom: 6px; border-bottom: 1px solid rgba(77,171,247,0.2); padding-bottom: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #ccc; }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+  /* 考点提示 */
+  .tips {
+    max-width: 1400px; margin: 14px auto 0;
+    background: rgba(204,93,230,0.07); border-left: 3px solid #cc5de6;
+    padding: 11px 14px; border-radius: 4px; font-size: 12px; line-height: 1.75;
+  }
+  .tips h3 { color: #cc5de6; margin-bottom: 5px; font-size: 13px; }
+  .tips ul { list-style: none; }
+  .tips li { color: #ccc; padding-left: 16px; position: relative; }
+  .tips li::before { content: "▸"; color: #cc5de6; position: absolute; left: 2px; }
+  .tips strong { color: #ffd700; }
+  /* 当前操作说明 */
+  .explanation {
+    background: rgba(255,146,43,0.08); border-left: 3px solid #ff922b;
+    padding: 10px 12px; border-radius: 4px; margin-top: 8px; font-size: 12px;
+    line-height: 1.6; min-height: 56px;
+  }
+  .explanation .step-title { color: #ff922b; font-weight: bold; margin-bottom: 3px; font-size: 13px; }
+  .explanation .step-detail { color: #ddd; }
+  /* 移动端适配 */
+  @media (max-width: 900px) {
+    .container { grid-template-columns: 1fr; }
+    h1 { font-size: 1.35em; }
+    .panel { padding: 12px; }
+    .viz-svg { height: 360px; }
+    button { padding: 6px 11px; font-size: 12px; }
+  }
+
+  /* ===== 多语言代码面板 ===== */
+  .code-section { margin-top: 12px; }
+  .lang-tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .lang-tab { padding: 4px 14px; border-radius: 6px; cursor:pointer; background: #1e293b; color: #94a3b8; border: 1px solid #334155; font-size:0.85rem; }
+  .lang-tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .code-panel { background: #0f172a; border-radius: 8px; padding: 12px 16px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.6; overflow-x: auto; max-height: 320px; overflow-y: auto; white-space: pre; tab-size: 4; }
+  .tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+  .tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+  /* ===== 知识点排版：徽章 / 内联代码 / 分组卡片 ===== */
+  .badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:0.75rem; background:#1e293b; color:#fbbf24; border:1px solid #334155; }
+  .code-inline { background:#1e293b; padding:1px 6px; border-radius:4px; font-family:monospace; font-size:0.85em; color:#86efac; }
+  .tip-group { margin-bottom: 10px; background: rgba(255,255,255,0.03); border-radius: 6px; padding: 8px 12px; }
+  .tip-group:last-child { margin-bottom: 0; }
+  .tip-group-title { color:#f0abfc; font-size:12px; font-weight:bold; margin-bottom:5px; border-left:3px solid #cc5de6; padding-left:7px; }
+</style>
+</head>
+<body>
+<div>
+  <h1>并查集操作可视化</h1>
+  <div class="subtitle">MakeSet · Find · Union · 路径压缩 · 按秩/按大小合并</div>
+
+  <div class="container">
+    <!-- ============ 左侧：森林可视化 + 控制 ============ -->
+    <div class="panel">
+      <h2>森林结构（D3 力导向）</h2>
+
+      <!-- 策略模式选择 -->
+      <div class="mode-bar" id="mode-bar">
+        <button class="mode-btn" data-mode="naive">朴素 Union</button>
+        <button class="mode-btn" data-mode="rank">按秩合并</button>
+        <button class="mode-btn" data-mode="size">按大小合并</button>
+        <button class="mode-btn active" data-mode="rankpc">按秩+路径压缩</button>
+      </div>
+
+      <!-- D3 画布 -->
+      <div class="viz-wrap">
+        <svg class="viz-svg" id="viz-svg"></svg>
+      </div>
+
+      <!-- 控制按钮 -->
+      <div class="controls" id="controls">
+        <button id="btn-prev">◀ 上一步</button>
+        <button class="play" id="btn-play">▶ 自动播放</button>
+        <button id="btn-next">下一步 ▶</button>
+        <button class="reset" id="btn-reset">↺ 重置</button>
+        <div class="speed-control">
+          速度
+          <input type="range" id="speed-range" min="0.25" max="2" step="0.25" value="1">
+          <span id="speed-label" style="color:#ffd700;">1x</span>
+        </div>
+      </div>
+
+      <!-- 当前操作说明 -->
+      <div class="explanation" id="explanation">
+        <div class="step-title">准备执行并查集操作</div>
+        <div class="step-detail">先选择合并策略，输入操作序列，点击「下一步」逐步执行。Find 路径会用橙色高亮，路径压缩后节点直接指向根。</div>
+      </div>
+
+      <!-- 自定义操作序列 -->
+      <div class="seq-box">
+        <label>📝 自定义操作序列</label>
+        <div class="seq-input-row">
+          <input type="text" id="seq-input" placeholder="如：makeset 0-7; union(0,1); union(2,3); find(0); union(1,3); find(0)">
+          <button id="btn-load" style="background:#51cf66;">载入</button>
+          <button id="btn-preset" style="background:#cc5de6;">示例</button>
+        </div>
+        <div class="seq-hint">
+          语法：<code>makeset 0-7</code> 或 <code>makeset 0,1,2</code> 建集；<code>union(a,b)</code> 合并；<code>find(a)</code> 查找。
+          用 <code>;</code> 分隔多步。同一序列会自动在三种策略下对比性能。
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 右侧：日志 + 统计 + 对比 + 图例 ============ -->
+    <div class="panel">
+      <h2>操作日志与性能</h2>
+
+      <!-- 性能统计卡片 -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-val" id="stat-ops">0</div><div class="stat-name">总操作数</div></div>
+        <div class="stat-card"><div class="stat-val" id="stat-cmp" style="color:#ff922b;">0</div><div class="stat-name">Find 比较次数</div></div>
+        <div class="stat-card"><div class="stat-val" id="stat-sets" style="color:#69db7c;">0</div><div class="stat-name">当前集合数</div></div>
+      </div>
+
+      <!-- 操作日志 -->
+      <div class="sub-box">
+        <h3>📋 操作日志</h3>
+        <div class="log-box" id="log-box">
+          <div class="log-entry" style="color:#666;">尚无操作</div>
+        </div>
+      </div>
+
+      <!-- 三策略对比表 -->
+      <div class="sub-box">
+        <h3>⚖ 三策略对比（同一序列）</h3>
+        <table class="cmp-table">
+          <thead>
+            <tr><th>策略</th><th>Find 比较次数</th><th>最大树高</th><th>评价</th></tr>
+          </thead>
+          <tbody id="cmp-tbody">
+            <tr><td colspan="4" style="color:#666;">载入序列后显示对比</td></tr>
+          </tbody>
+        </table>
+        <div style="font-size:10.5px;color:#888;margin-top:6px;line-height:1.5;">
+          按秩+路径压缩后，单次 Find/Union 均摊复杂度近 <span style="color:#ffd700;">O(α(n))</span>，α 为反阿克曼函数，n&lt;10^80 时 α&lt;5，可视为常数。
+        </div>
+      </div>
+
+      <!-- 图例 -->
+      <div class="sub-box">
+        <h3>🎨 图例</h3>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#4dabf7;"></span>集合 A</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#51cf66;"></span>集合 B</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ffd700;"></span>集合 C</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#cc5de6;"></span>集合 D</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ff922b;box-shadow:0 0 6px #ff922b;"></span>Find 路径</div>
+        </div>
+        <div style="font-size:11px;color:#ccc;margin-top:7px;line-height:1.6;">
+          ★ 表示根节点（集合代表元素）；同色属同一集合；箭头指向父节点。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 考点提示 -->
+  <div class="tips">
+    <h3>📌 考点提示（易错点）</h3>
+    <div class="tip-group">
+      <div class="tip-group-title">📊 复杂度</div>
+      <ul>
+        <li><span class="badge">均摊 O(α(n))</span> 并查集带<strong>路径压缩 + 按秩合并</strong>时，单次操作均摊复杂度近似 O(α(n))；α 是<strong>反阿克曼函数</strong>，增长极慢（n &lt; 10<sup>80</sup> 时 α &lt; 5），实际可视为 <code class="code-inline">O(1)</code>。</li>
+      </ul>
+    </div>
+    <div class="tip-group">
+      <div class="tip-group-title">💡 核心操作</div>
+      <ul>
+        <li>初始：<code class="code-inline">MakeSet(x)</code> 令 <code class="code-inline">parent[x]=x</code>、<code class="code-inline">rank[x]=0</code>、<code class="code-inline">size[x]=1</code>，每个元素自成单节点集合。</li>
+        <li>Union 三步：① <code class="code-inline">Find(a)</code> 找根 ra；② <code class="code-inline">Find(b)</code> 找根 rb；③ 若 ra≠rb，按策略把一棵树挂到另一棵根下。</li>
+        <li>Find 不是找最小值：<code class="code-inline">Find(x)</code> 返回 x 所在集合的<strong>代表元素（根）</strong>；判连通用 <code class="code-inline">Find(a)==Find(b)</code>，这等价于在<strong>无向图</strong>上判断两点是否连通。</li>
+      </ul>
+    </div>
+    <div class="tip-group">
+      <div class="tip-group-title">⚠️ 易错点</div>
+      <ul>
+        <li>路径压缩不改变 rank：路径压缩后节点直接指向根，但<strong>节点的 rank 不随之更新</strong>；rank 只增不减，仅作为按秩合并的启发式上界。</li>
+        <li>按秩合并 ≠ 按大小合并：<strong>按秩合并按"树高度"（rank 近似树高）</strong>；<strong>按大小合并按"集合节点数"</strong>。两者都把小树挂到大树下，但依据不同。</li>
+        <li>路径压缩类型：有"完全压缩"（全指向根）与"隔代压缩"（指向祖父）。CS408 一般考查完全压缩思想。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 算法源码面板 -->
+  <div class="panel code-section" style="max-width:960px;margin:12px auto 0;">
+    <h2 style="color:#60a5fa;margin-bottom:10px;">💻 并查集算法源码（C / C++ / Java / Python）</h2>
+    <div class="lang-tabs" id="langTabs">
+      <button class="lang-tab" data-lang="c">C</button>
+      <button class="lang-tab active" data-lang="cpp">C++</button>
+      <button class="lang-tab" data-lang="java">Java</button>
+      <button class="lang-tab" data-lang="py">Python</button>
+    </div>
+    <pre class="code-panel" id="codePanel"></pre>
+    <div style="margin-top:8px;font-size:0.8rem;color:#94a3b8;">
+      以上为「路径压缩 + 按秩合并」完整版实现，包含 MakeSet / Find / Union 三个核心操作。
+    </div>
+  </div>
+
+  <!-- 相关演示 -->
+  <div class="panel" style="max-width:960px;margin:12px auto 0;">
+    <h2 style="color:#60a5fa;margin-bottom:10px;">🔗 相关演示</h2>
+    <div style="display:flex; gap:16px; flex-wrap:wrap; padding:8px 0;">
+      <a href="07-Dijkstra最短路径.html" style="color:#60a5fa;">Dijkstra最短路径</a>
+      <a href="13-拓扑排序与关键路径.html" style="color:#60a5fa;">拓扑排序与关键路径</a>
+      <a href="12-哈夫曼树构建.html" style="color:#60a5fa;">哈夫曼树构建</a>
+    </div>
+  </div>
+</div>
+
+<!-- D3.js v7 -->
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+/* ====================================================================
+ * 并查集数据结构类（支持四种模式）
+ * mode: 'naive' 朴素(根2挂根1) | 'rank' 按秩 | 'size' 按大小 | 'rankpc' 按秩+路径压缩
+ * ==================================================================== */
+class UnionFind {
+  constructor(mode) {
+    this.mode = mode;
+    this.parent = {};   // 父指针
+    this.rank = {};     // 秩（近似树高，只增不减）
+    this.size = {};     // 子树节点数
+    this.comparisons = 0; // 累计 Find 比较次数（向上跳次数）
+    this.elements = [];   // 所有元素列表（按插入顺序）
+  }
+  // 是否启用路径压缩
+  get pathCompress() { return this.mode === 'rankpc'; }
+
+  // MakeSet：建立单元素集合
+  makeSet(x) {
+    if (!(x in this.parent)) {
+      this.parent[x] = x;
+      this.rank[x] = 0;
+      this.size[x] = 1;
+      this.elements.push(x);
+    }
+  }
+
+  // Find：查找代表元素（根），返回 {root, path, cmp}
+  find(x) {
+    let root = x;
+    let cmp = 0;
+    const path = [x];
+    // 向上找根
+    while (this.parent[root] !== root) {
+      root = this.parent[root];
+      path.push(root);
+      cmp++;
+    }
+    this.comparisons += cmp;
+    // 路径压缩：路径上所有节点直接指向根
+    if (this.pathCompress) {
+      for (const n of path) {
+        if (n !== root) this.parent[n] = root;
+      }
+    }
+    return { root, path, cmp };
+  }
+
+  // Union：合并 a、b 所在集合，返回详细信息
+  union(a, b) {
+    const fa = this.find(a);
+    const fb = this.find(b);
+    const cmp = fa.cmp + fb.cmp;
+    if (fa.root === fb.root) return { ra: fa.root, rb: fb.root, same: true, cmp };
+    let ra = fa.root, rb = fb.root;
+    let newRoot, attached;
+    if (this.mode === 'naive') {
+      // 朴素：rb 挂到 ra 下
+      this.parent[rb] = ra;
+      newRoot = ra; attached = rb;
+    } else if (this.mode === 'size') {
+      // 按大小：小树挂到大树
+      if (this.size[ra] < this.size[rb]) { const t = ra; ra = rb; rb = t; }
+      this.parent[rb] = ra;
+      this.size[ra] += this.size[rb];
+      newRoot = ra; attached = rb;
+    } else {
+      // 'rank' 或 'rankpc'：按秩合并
+      if (this.rank[ra] < this.rank[rb]) { const t = ra; ra = rb; rb = t; }
+      this.parent[rb] = ra;
+      if (this.rank[ra] === this.rank[rb]) this.rank[ra]++;
+      newRoot = ra; attached = rb;
+    }
+    return { ra: fa.root, rb: fb.root, same: false, newRoot, attached, cmp };
+  }
+
+  // 当前集合数（根的数量）
+  setCount() {
+    let c = 0;
+    for (const x of this.elements) if (this.parent[x] === x) c++;
+    return c;
+  }
+  // 最大树高（从根向下 DFS）
+  maxHeight() {
+    const childMap = {};
+    for (const x of this.elements) {
+      if (this.parent[x] !== x) {
+        const p = this.parent[x];
+        if (!childMap[p]) childMap[p] = [];
+        childMap[p].push(x);
+      }
+    }
+    const roots = this.elements.filter(x => this.parent[x] === x);
+    let maxH = 0;
+    const dfs = (node, d) => {
+      if (d > maxH) maxH = d;
+      for (const c of (childMap[node] || [])) dfs(c, d + 1);
+    };
+    for (const r of roots) dfs(r, 0);
+    return maxH;
+  }
+}
+
+/* ====================================================================
+ * 全局应用状态
+ * ==================================================================== */
+const state = {
+  mode: 'rankpc',
+  uf: new UnionFind('rankpc'),
+  ops: [],
+  opIdx: 0,
+  speed: 1,
+  playing: false,
+  log: [],
+  totalCmp: 0,
+  findPathNodes: [],  // 当前 Find 高亮路径节点（数值数组）
+  autoTimer: null
+};
+
+/* ====================================================================
+ * 操作序列解析：makeset 0-7 / makeset 0,1,2 / union(a,b) / find(a)
+ * ==================================================================== */
+function parseSequence(text) {
+  const ops = [];
+  const parts = text.split(/[;\n]/).map(s => s.trim()).filter(Boolean);
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    // makeset
+    const mk = lower.match(/^makeset\s+(.+)$/);
+    if (mk) {
+      const args = mk[1];
+      const ids = [];
+      if (args.includes('-')) {
+        const segs = args.split('-').map(n => parseInt(n.trim(), 10));
+        if (segs.length === 2 && !isNaN(segs[0]) && !isNaN(segs[1])) {
+          for (let i = segs[0]; i <= segs[1]; i++) ids.push(i);
+        }
+      } else {
+        args.split(',').forEach(a => {
+          const n = parseInt(a.trim(), 10);
+          if (!isNaN(n)) ids.push(n);
+        });
+      }
+      if (ids.length) ops.push({ type: 'makeset', ids });
+      continue;
+    }
+    // union(a,b)
+    const un = lower.match(/^union\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+    if (un) { ops.push({ type: 'union', a: parseInt(un[1], 10), b: parseInt(un[2], 10) }); continue; }
+    // find(a)
+    const fd = lower.match(/^find\s*\(\s*(\d+)\s*\)$/);
+    if (fd) { ops.push({ type: 'find', a: parseInt(fd[1], 10) }); continue; }
+  }
+  // 补 title
+  ops.forEach(o => {
+    if (o.type === 'makeset') o.title = `MakeSet(${o.ids.join(',')})`;
+    else if (o.type === 'union') o.title = `Union(${o.a}, ${o.b})`;
+    else if (o.type === 'find') o.title = `Find(${o.a})`;
+  });
+  return ops;
+}
+
+/* ====================================================================
+ * 三策略对比：对同一序列在 naive/rank/rankpc 下重跑
+ * ==================================================================== */
+function compareStrategies(ops) {
+  const modes = [
+    { key: 'naive',  name: '朴素 Union' },
+    { key: 'rank',   name: '按秩合并' },
+    { key: 'rankpc', name: '按秩+路径压缩' }
+  ];
+  return modes.map(m => {
+    const uf = new UnionFind(m.key);
+    for (const op of ops) {
+      if (op.type === 'makeset') op.ids.forEach(id => uf.makeSet(id));
+      else if (op.type === 'union') uf.union(op.a, op.b);
+      else if (op.type === 'find') uf.find(op.a);
+    }
+    let note, noteClass;
+    if (m.key === 'naive') { note = '最差'; noteClass = 'worst'; }
+    else if (m.key === 'rank') { note = '较优'; noteClass = ''; }
+    else { note = '最优'; noteClass = 'best'; }
+    return { name: m.name, cmp: uf.comparisons, height: uf.maxHeight(), note, noteClass };
+  });
+}
+
+/* ====================================================================
+ * D3 力导向图渲染
+ * ==================================================================== */
+const svgEl = d3.select('#viz-svg');
+let visW = Math.max(svgEl.node().clientWidth || 600, 300);
+const visH = 460;
+svgEl.attr('viewBox', `0 0 ${visW} ${visH}`).attr('preserveAspectRatio', 'xMidYMid meet');
+
+// 调色板：按根 id 分配颜色
+const colorScale = d3.scaleOrdinal()
+  .range(['#4dabf7', '#51cf66', '#ffd700', '#cc5de6', '#ff922b', '#20c997', '#e64980', '#94d82d']);
+
+// 箭头标记
+const defs = svgEl.append('defs');
+defs.append('marker').attr('id', 'arrow').attr('viewBox', '0 -5 10 10')
+  .attr('refX', 18).attr('refY', 0).attr('markerWidth', 7).attr('markerHeight', 7).attr('orient', 'auto')
+  .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#888');
+
+const gLinks = svgEl.append('g').attr('class', 'links');
+const gNodes = svgEl.append('g').attr('class', 'nodes');
+
+let simulation = d3.forceSimulation()
+  .force('link', d3.forceLink().id(d => d.id).distance(55).strength(0.7))
+  .force('charge', d3.forceManyBody().strength(-260))
+  .force('center', d3.forceCenter(visW / 2, visH / 2))
+  .force('collide', d3.forceCollide(30));
+
+simulation.on('tick', ticked);
+
+function ticked() {
+  gLinks.selectAll('line')
+    .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+    .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+  gNodes.selectAll('g.node')
+    .attr('transform', d => `translate(${d.x},${d.y})`);
+}
+
+// 渲染当前森林
+function render(highlightPath) {
+  const uf = state.uf;
+  // 节点数据（含根归属，触发路径压缩后的状态）
+  const nodeData = uf.elements.map(id => {
+    const root = uf.find(id).root;
+    return {
+      id: String(id),
+      root: root,
+      isRoot: uf.parent[id] === id,
+      rank: uf.rank[id] || 0,
+      size: uf.size[id] || 1
+    };
+  });
+  // 边数据：每个非根节点 -> 父节点
+  const linkData = uf.elements
+    .filter(id => uf.parent[id] !== id)
+    .map(id => ({ source: String(id), target: String(uf.parent[id]), id: String(id) }));
+
+  // 高亮集合
+  const hlNodes = new Set((highlightPath || []).map(String));
+  const hlEdges = new Set();
+  if (highlightPath && highlightPath.length > 1) {
+    for (let i = 0; i < highlightPath.length - 1; i++) {
+      hlEdges.add(String(highlightPath[i]));
+    }
+  }
+
+  // ---- 绑定边 ----
+  const linkSel = gLinks.selectAll('line').data(linkData, d => d.id);
+  linkSel.exit().remove();
+  const linkEnter = linkSel.enter().append('line')
+    .attr('class', 'link-line')
+    .attr('marker-end', 'url(#arrow)');
+  linkEnter.merge(linkSel)
+    .classed('find-path', d => hlEdges.has(d.id));
+
+  // ---- 绑定节点 ----
+  const nodeSel = gNodes.selectAll('g.node').data(nodeData, d => d.id);
+  nodeSel.exit().remove();
+  const nodeEnter = nodeSel.enter().append('g').attr('class', 'node');
+  nodeEnter.append('circle').attr('class', 'node-circle');
+  nodeEnter.append('text').attr('class', 'node-label');
+  nodeEnter.append('text').attr('class', 'node-star');
+
+  const allNodes = nodeEnter.merge(nodeSel);
+  allNodes.select('circle.node-circle')
+    .attr('r', d => d.isRoot ? 18 : 13)
+    .attr('fill', d => colorScale(d.root))
+    .classed('node-find-path', d => hlNodes.has(d.id));
+  allNodes.select('text.node-label')
+    .attr('x', 0).attr('y', 1)
+    .text(d => d.id);
+  allNodes.select('text.node-star')
+    .attr('x', 0).attr('y', -26)
+    .text(d => d.isRoot ? '★' : '');
+
+  // ---- 力仿真更新 ----
+  simulation.nodes(nodeData);
+  simulation.force('link').links(linkData);
+  simulation.alpha(0.9).restart();
+}
+
+/* ====================================================================
+ * 操作执行与 UI 更新
+ * ==================================================================== */
+function execOp(op) {
+  const uf = state.uf;
+  let detail = '', tag = 'mk', cmp;
+  if (op.type === 'makeset') {
+    op.ids.forEach(id => uf.makeSet(id));
+    detail = `为元素 ${op.ids.join(', ')} 各自建立单节点集合（parent=自身, rank=0, size=1）。`;
+    tag = 'mk';
+  } else if (op.type === 'union') {
+    const res = uf.union(op.a, op.b);
+    cmp = res.cmp;
+    if (res.same) {
+      detail = `Find(${op.a}) 与 Find(${op.b}) 根相同（${res.ra}），已在同一集合，不合并。`;
+    } else {
+      let strategy;
+      if (uf.mode === 'naive') strategy = '朴素：根2挂到根1下';
+      else if (uf.mode === 'size') strategy = '按大小：小树挂到大树根下';
+      else strategy = '按秩：矮树挂到高树根下';
+      detail = `${strategy}。把 ${res.attached} 挂到 ${res.newRoot} 下，新代表元素为 ${res.newRoot}。`;
+    }
+    tag = 'un';
+  } else if (op.type === 'find') {
+    const res = uf.find(op.a);
+    cmp = res.cmp;
+    detail = `查找路径：${res.path.join(' → ')}，代表元素（根）= ${res.root}。`;
+    if (uf.pathCompress && res.path.length > 2) {
+      detail += ` 路径压缩：路径上节点已直接指向根 ${res.root}。`;
+    }
+    state.findPathNodes = res.path;
+    tag = 'fd';
+  }
+  state.log.push({ tag, text: op.title + ' → ' + detail, cmp });
+  state.totalCmp = uf.comparisons;
+}
+
+// 执行到第 idx 步（从头重建，保证可视化一致）
+function rebuildToIdx(idx) {
+  const mode = state.mode;
+  state.uf = new UnionFind(mode);
+  state.log = [];
+  state.totalCmp = 0;
+  state.findPathNodes = [];
+  for (let i = 0; i < idx && i < state.ops.length; i++) {
+    execOp(state.ops[i]);
+  }
+  // 仅当最后一步是 find 时保留高亮路径
+  if (idx > 0 && state.ops[idx - 1] && state.ops[idx - 1].type !== 'find') {
+    state.findPathNodes = [];
+  }
+  render(state.findPathNodes);
+  refreshUI();
+}
+
+// 刷新右侧 UI
+function refreshUI() {
+  // 操作日志
+  const logBox = document.getElementById('log-box');
+  if (logBox) {
+    logBox.innerHTML = state.log.length === 0
+      ? '<div class="log-entry" style="color:#666;">尚无操作</div>'
+      : state.log.map(e =>
+          '<div class="log-entry"><span class="op-' + e.tag + '">[' + e.tag.toUpperCase() + ']</span> ' + e.text +
+          (e.cmp !== undefined ? ' <span class="op-cmp">（比较 ' + e.cmp + ' 次）</span>' : '') +
+          '</div>'
+        ).join('');
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+  // 统计卡片
+  setText('stat-ops', state.opIdx);
+  setText('stat-cmp', state.totalCmp);
+  setText('stat-sets', state.uf.setCount());
+  // 对比表
+  renderCmpTable();
+  // 当前操作说明
+  renderExplanation();
+  // 控制按钮状态
+  updateControls();
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function renderCmpTable() {
+  const tbody = document.getElementById('cmp-tbody');
+  if (!tbody) return;
+  if (state.ops.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:#666;">载入序列后显示对比</td></tr>';
+    return;
+  }
+  const results = compareStrategies(state.ops);
+  const cmps = results.map(r => r.cmp);
+  const maxCmp = Math.max.apply(null, cmps);
+  const minCmp = Math.min.apply(null, cmps);
+  tbody.innerHTML = results.map(r => {
+    let cmpClass = '';
+    if (r.cmp === maxCmp && maxCmp > 0) cmpClass = 'worst';
+    else if (r.cmp === minCmp && maxCmp > minCmp) cmpClass = 'best';
+    return '<tr><td>' + r.name + '</td>' +
+           '<td class="' + cmpClass + '">' + r.cmp + '</td>' +
+           '<td>' + r.height + '</td>' +
+           '<td class="' + r.noteClass + '">' + r.note + '</td></tr>';
+  }).join('');
+}
+
+function renderExplanation() {
+  const box = document.getElementById('explanation');
+  if (!box) return;
+  if (state.opIdx === 0) {
+    box.innerHTML = '<div class="step-title">准备执行并查集操作</div>' +
+      '<div class="step-detail">先选择合并策略，输入操作序列，点击「下一步」逐步执行。Find 路径会用橙色高亮，路径压缩后节点直接指向根。</div>';
+    return;
+  }
+  const op = state.ops[state.opIdx - 1];
+  const lastLog = state.log[state.log.length - 1];
+  box.innerHTML = '<div class="step-title">' + op.title +
+    '<span style="color:#888;font-weight:normal;font-size:11px;">（第 ' + state.opIdx + '/' + state.ops.length + ' 步）</span></div>' +
+    '<div class="step-detail">' + (lastLog ? lastLog.text.replace(op.title + ' → ', '') : '') + '</div>';
+}
+
+/* ====================================================================
+ * 控制函数
+ * ==================================================================== */
+function setMode(m) {
+  state.mode = m;
+  rebuildToIdx(state.opIdx);
+  // 更新模式按钮高亮
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === m);
+  });
+}
+function nextOp() {
+  if (state.opIdx >= state.ops.length) return;
+  state.opIdx++;
+  rebuildToIdx(state.opIdx);
+}
+function prevOp() {
+  if (state.opIdx <= 0) return;
+  state.opIdx--;
+  rebuildToIdx(state.opIdx);
+}
+function toggleAuto() {
+  if (state.playing) { stopAuto(); return; }
+  if (state.opIdx >= state.ops.length) state.opIdx = 0;
+  state.playing = true;
+  updateControls();
+  runAuto();
+}
+function runAuto() {
+  if (!state.playing) return;
+  if (state.opIdx >= state.ops.length) { state.playing = false; updateControls(); return; }
+  state.opIdx++;
+  rebuildToIdx(state.opIdx);
+  const dur = 1.4 / state.speed;
+  state.autoTimer = setTimeout(runAuto, (dur + 0.5) * 1000);
+}
+function stopAuto() {
+  state.playing = false;
+  if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
+  updateControls();
+}
+function reset() {
+  stopAuto();
+  state.opIdx = 0;
+  rebuildToIdx(0);
+}
+function loadSeq() {
+  stopAuto();
+  const input = document.getElementById('seq-input');
+  const text = input ? input.value : '';
+  const ops = parseSequence(text);
+  if (ops.length === 0) { alert('未识别到合法操作，请检查语法。\n示例：makeset 0-7; union(0,1); find(0)'); return; }
+  state.ops = ops;
+  state.opIdx = 0;
+  rebuildToIdx(0);
+}
+function loadPreset() {
+  const input = document.getElementById('seq-input');
+  if (input) input.value = 'makeset 0-7; union(0,1); union(2,3); union(4,5); union(6,7); find(0); union(1,3); find(0); union(5,7); find(0); union(3,7); find(0)';
+  loadSeq();
+}
+function updateControls() {
+  const prevBtn = document.getElementById('btn-prev');
+  const nextBtn = document.getElementById('btn-next');
+  const playBtn = document.getElementById('btn-play');
+  if (prevBtn) prevBtn.disabled = state.opIdx <= 0;
+  if (nextBtn) nextBtn.disabled = state.opIdx >= state.ops.length;
+  if (playBtn) {
+    playBtn.textContent = state.playing ? '⏸ 暂停' : '▶ 自动播放';
+    playBtn.classList.toggle('playing', state.playing);
+  }
+}
+
+/* ====================================================================
+ * 初始化与事件绑定
+ * ==================================================================== */
+window.addEventListener('DOMContentLoaded', () => {
+  // 模式按钮
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.addEventListener('click', () => setMode(b.dataset.mode));
+  });
+  // 控制按钮
+  const prevBtn = document.getElementById('btn-prev');
+  const nextBtn = document.getElementById('btn-next');
+  const playBtn = document.getElementById('btn-play');
+  const resetBtn = document.getElementById('btn-reset');
+  if (prevBtn) prevBtn.addEventListener('click', prevOp);
+  if (nextBtn) nextBtn.addEventListener('click', nextOp);
+  if (playBtn) playBtn.addEventListener('click', toggleAuto);
+  if (resetBtn) resetBtn.addEventListener('click', reset);
+  // 速度滑块
+  const range = document.getElementById('speed-range');
+  const speedLabel = document.getElementById('speed-label');
+  if (range) range.addEventListener('input', e => {
+    state.speed = parseFloat(e.target.value);
+    if (speedLabel) speedLabel.textContent = state.speed + 'x';
+  });
+  // 序列输入
+  document.getElementById('btn-load').addEventListener('click', loadSeq);
+  document.getElementById('btn-preset').addEventListener('click', loadPreset);
+
+  // 默认载入预设序列
+  loadPreset();
+
+  // 窗口尺寸变化重新居中
+  window.addEventListener('resize', () => {
+    const w = Math.max(svgEl.node().clientWidth || 600, 300);
+    visW = w;
+    simulation.force('center', d3.forceCenter(visW / 2, visH / 2));
+    simulation.alpha(0.3).restart();
+  });
+});
+
+/* ====================================================================
+ * 多语言源码面板：并查集（路径压缩 + 按秩合并）
+ * ==================================================================== */
+let curLang = 'cpp';
+const ALGO_CODE = {
+  dsu: {
+c: `#include <stdio.h>
+#define MAXN 1000
+
+int parent[MAXN];
+int rnk[MAXN];   /* 避免与关键字冲突，用 rnk 表示秩 */
+
+/* 建立单元素集合 */
+void makeSet(int x) {
+    parent[x] = x;
+    rnk[x] = 0;
+}
+
+/* 查找根 + 路径压缩（递归） */
+int find(int x) {
+    if (parent[x] != x)
+        parent[x] = find(parent[x]);
+    return parent[x];
+}
+
+/* 按秩合并 */
+void unionSet(int x, int y) {
+    int rx = find(x), ry = find(y);
+    if (rx == ry) return;
+    if (rnk[rx] < rnk[ry])
+        parent[rx] = ry;
+    else if (rnk[rx] > rnk[ry])
+        parent[ry] = rx;
+    else {
+        parent[ry] = rx;
+        rnk[rx]++;
+    }
+}`,
+
+cpp: `#include <vector>
+using namespace std;
+
+class UnionFind {
+    vector<int> parent;
+    vector<int> rnk;
+public:
+    UnionFind(int n) {
+        parent.resize(n);
+        rnk.assign(n, 0);
+        for (int i = 0; i < n; i++) parent[i] = i;
+    }
+    /* 查找根 + 路径压缩 */
+    int find(int x) {
+        if (parent[x] != x)
+            parent[x] = find(parent[x]);
+        return parent[x];
+    }
+    /* 按秩合并 */
+    void unite(int x, int y) {
+        int rx = find(x), ry = find(y);
+        if (rx == ry) return;
+        if (rnk[rx] < rnk[ry])      parent[rx] = ry;
+        else if (rnk[rx] > rnk[ry]) parent[ry] = rx;
+        else { parent[ry] = rx; rnk[rx]++; }
+    }
+};`,
+
+java: `class UnionFind {
+    private int[] parent;
+    private int[] rank;
+
+    public UnionFind(int n) {
+        parent = new int[n];
+        rank = new int[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+    }
+
+    /* 查找根 + 路径压缩 */
+    public int find(int x) {
+        if (parent[x] != x)
+            parent[x] = find(parent[x]);
+        return parent[x];
+    }
+
+    /* 按秩合并 */
+    public void union(int x, int y) {
+        int rx = find(x), ry = find(y);
+        if (rx == ry) return;
+        if (rank[rx] < rank[ry])       parent[rx] = ry;
+        else if (rank[rx] > rank[ry])  parent[ry] = rx;
+        else { parent[ry] = rx; rank[rx]++; }
+    }
+}`,
+
+py: `class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))
+        self.rank = [0] * n
+
+    def find(self, x):
+        # 查找根 + 路径压缩（递归）
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def union(self, x, y):
+        rx, ry = self.find(x), self.find(y)
+        if rx == ry:
+            return
+        # 按秩合并：矮树挂到高树下
+        if self.rank[rx] < self.rank[ry]:
+            self.parent[rx] = ry
+        elif self.rank[rx] > self.rank[ry]:
+            self.parent[ry] = rx
+        else:
+            self.parent[ry] = rx
+            self.rank[rx] += 1
+`
+  }
+};
+
+/* 极简语法高亮：先把注释/字符串占位保护，再着色关键字/数字，最后还原 */
+function highlightCode(src, lang) {
+  var s = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  var store = [];
+  var comRe = (lang === 'py') ? /(#[^\n]*)/g : /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g;
+  s = s.replace(comRe, function (m) {
+    store.push('<span class="tok-com">' + m + '</span>');
+    return '\x00' + (store.length - 1) + '\x00';
+  });
+  s = s.replace(/(&quot;[^\n]*?&quot;|&#39;[^\n]*?&#39;|"[^"\n]*"|'[^'\n]*')/g, function (m) {
+    store.push('<span class="tok-str">' + m + '</span>');
+    return '\x00' + (store.length - 1) + '\x00';
+  });
+  s = s.replace(/\b(int|char|void|return|if|else|for|while|class|public|private|protected|static|new|def|self|import|package|include|using|namespace|const|struct|break|continue|this|true|false|None|null|template|typename|vector)\b/g,
+    '<span class="tok-kw">$1</span>');
+  s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+  s = s.replace(/\x00(\d+)\x00/g, function (m, i) { return store[+i]; });
+  return s;
+}
+
+function renderCode() {
+  var panel = document.getElementById('codePanel');
+  if (!panel) return;
+  panel.innerHTML = highlightCode(ALGO_CODE.dsu[curLang], curLang);
+}
+
+document.querySelectorAll('#langTabs .lang-tab').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    curLang = btn.dataset.lang;
+    document.querySelectorAll('#langTabs .lang-tab').forEach(function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+    renderCode();
+  });
+});
+
+/* codePanel 元素位于本 script 之前，此时已存在，可直接初始化 */
+renderCode();
+
+</script>
+</body>
+</html>

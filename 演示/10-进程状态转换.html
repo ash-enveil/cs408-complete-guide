@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>进程五状态模型与状态转换可视化</title>
+<style>
+  /* ====== 全局样式：深色背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 0.9rem;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+    border-left: 3px solid #60a5fa;
+    padding-left: 8px;
+    font-weight: bold;
+  }
+  .hint {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    margin-bottom: 8px;
+  }
+  /* ====== SVG 五状态图 ====== */
+  .svg-wrap {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px;
+    overflow-x: auto;
+  }
+  svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  /* 节点样式 */
+  .node { cursor: pointer; transition: filter 0.2s; }
+  .node:hover { filter: brightness(1.2); }
+  .node-new       ellipse { fill: #475569; stroke: #64748b; }
+  .node-ready     ellipse { fill: #065f46; stroke: #10b981; }
+  .node-running   ellipse { fill: #92400e; stroke: #f59e0b; }
+  .node-blocked   ellipse { fill: #7f1d1d; stroke: #ef4444; }
+  .node-exit      ellipse { fill: #0f172a; stroke: #1e293b; }
+  .node text {
+    fill: #fff;
+    font-size: 15px;
+    font-weight: bold;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    pointer-events: none;
+  }
+  .node-exit text { fill: #94a3b8; }
+  /* 转换弧线 */
+  .arc {
+    fill: none;
+    stroke: #475569;
+    stroke-width: 2;
+    cursor: pointer;
+    transition: stroke 0.2s, stroke-width 0.2s;
+  }
+  .arc:hover, .arc.active {
+    stroke: #fbbf24;
+    stroke-width: 3.5;
+  }
+  .arc-label {
+    fill: #cbd5e1;
+    font-size: 11px;
+    text-anchor: middle;
+    pointer-events: none;
+    font-family: "Courier New", monospace;
+  }
+  /* 7 状态小图 */
+  .svg7-wrap {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px;
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  /* ====== 转换详情面板 ====== */
+  .transition-detail {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 120px;
+  }
+  .transition-detail h3 {
+    color: #fbbf24;
+    font-size: 1rem;
+    margin-bottom: 6px;
+  }
+  .transition-detail .section {
+    margin: 6px 0;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .transition-detail .section-label {
+    color: #60a5fa;
+    font-weight: bold;
+    margin-right: 4px;
+  }
+  .transition-detail .tip {
+    background: rgba(239, 68, 68, 0.12);
+    border-left: 3px solid #ef4444;
+    padding: 6px 10px;
+    border-radius: 4px;
+    margin-top: 8px;
+    font-size: 0.82rem;
+    color: #fca5a5;
+  }
+  .transition-detail .tip strong { color: #f87171; }
+  /* ====== 折叠面板 ====== */
+  .collapse-header {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 10px 14px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    color: #cbd5e1;
+    transition: background 0.2s;
+  }
+  .collapse-header:hover { background: #283548; }
+  .collapse-header .arrow { transition: transform 0.3s; }
+  .collapse-header.open .arrow { transform: rotate(180deg); }
+  .collapse-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+  }
+  .collapse-body.open { max-height: 800px; }
+  .collapse-inner { padding: 12px 4px; }
+  /* ====== 模拟器 ====== */
+  .proc-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+  }
+  .proc-table th, .proc-table td {
+    border: 1px solid #334155;
+    padding: 4px 6px;
+    text-align: center;
+  }
+  .proc-table th { background: #1e293b; color: #cbd5e1; }
+  .proc-table td input {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 3px 5px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+    width: 100%;
+    max-width: 90px;
+  }
+  .proc-table td.del-cell { width: 40px; }
+  .btn-del {
+    background: #ef4444;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 3px 8px;
+    cursor: pointer;
+    font-size: 0.78rem;
+  }
+  .btn-del:hover { background: #dc2626; }
+  /* 控制台 */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    margin: 8px 0;
+  }
+  .param-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input[type="range"] { width: 110px; }
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green  { background: #10b981; }
+  .btn.green:hover  { background: #059669; }
+  .btn.orange { background: #f59e0b; }
+  .btn.orange:hover { background: #d97706; }
+  .btn.red    { background: #ef4444; }
+  .btn.red:hover    { background: #dc2626; }
+  .btn.gray   { background: #64748b; }
+  .btn.gray:hover   { background: #475569; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  /* 状态卡片 */
+  .status-cards {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .status-card {
+    border-radius: 8px;
+    padding: 8px 6px;
+    text-align: center;
+    border: 1px solid;
+    min-height: 60px;
+  }
+  .status-card .title { font-size: 0.82rem; font-weight: bold; margin-bottom: 4px; }
+  .status-card .procs { font-size: 0.78rem; font-family: "Courier New", monospace; min-height: 16px; }
+  .status-card.new     { background: rgba(71, 85, 105, 0.3); border-color: #64748b; }
+  .status-card.new .title     { color: #94a3b8; }
+  .status-card.ready   { background: rgba(16, 185, 129, 0.18); border-color: #10b981; }
+  .status-card.ready .title   { color: #34d399; }
+  .status-card.running { background: rgba(245, 158, 11, 0.18); border-color: #f59e0b; }
+  .status-card.running .title { color: #fbbf24; }
+  .status-card.blocked { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; }
+  .status-card.blocked .title { color: #f87171; }
+  .status-card.exit    { background: rgba(15, 23, 42, 0.6); border-color: #1e293b; }
+  .status-card.exit .title    { color: #64748b; }
+  /* Gantt 图 */
+  .gantt-wrap {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px;
+    overflow-x: auto;
+  }
+  .gantt {
+    display: grid;
+    gap: 4px;
+    min-width: max-content;
+  }
+  .gantt-row {
+    display: grid;
+    grid-template-columns: 60px repeat(var(--ticks, 0), 28px);
+    gap: 2px;
+    align-items: center;
+  }
+  .gantt-label {
+    font-family: "Courier New", monospace;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    padding-right: 6px;
+  }
+  .gantt-cell {
+    height: 26px;
+    border-radius: 3px;
+    border: 1px solid #1e293b;
+    font-size: 0.6rem;
+    text-align: center;
+    color: #fff;
+    line-height: 24px;
+    transition: all 0.2s;
+  }
+  .gantt-cell.S-notArrived { background: #1e293b; color: #475569; }
+  .gantt-cell.S-ready      { background: #10b981; }
+  .gantt-cell.S-running    { background: #f59e0b; }
+  .gantt-cell.S-blocked    { background: #ef4444; }
+  .gantt-cell.S-terminated { background: #0a0f1d; color: #64748b; }
+  .gantt-cell.current { outline: 2px solid #fbbf24; transform: scale(1.1); }
+  .gantt-time-row {
+    display: grid;
+    grid-template-columns: 60px repeat(var(--ticks, 0), 28px);
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+  .gantt-time-cell {
+    font-size: 0.65rem;
+    color: #64748b;
+    text-align: center;
+    font-family: "Courier New", monospace;
+  }
+  .current-tick {
+    text-align: center;
+    font-size: 0.95rem;
+    color: #fbbf24;
+    font-weight: bold;
+    margin: 6px 0;
+    font-family: "Courier New", monospace;
+  }
+  /* 原理说明 */
+  .explain {
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    line-height: 1.7;
+  }
+  .explain h3 {
+    color: #60a5fa;
+    margin: 10px 0 4px 0;
+    font-size: 0.95rem;
+  }
+  .explain ul { padding-left: 22px; }
+  .explain li { margin: 2px 0; }
+  .explain strong { color: #fbbf24; }
+  .explain .tip {
+    background: rgba(239, 68, 68, 0.1);
+    border-left: 3px solid #ef4444;
+    padding: 6px 10px;
+    margin: 8px 0;
+    border-radius: 4px;
+  }
+  /* 响应式 */
+  @media (max-width: 720px) {
+    .status-cards { grid-template-columns: repeat(2, 1fr); }
+    h1 { font-size: 1.15rem; }
+    .proc-table td input { max-width: 70px; }
+  }
+</style>
+</head>
+<body>
+  <h1>进程五状态模型与状态转换可视化</h1>
+  <div class="subtitle">创建 / 就绪 / 运行 / 阻塞 / 终止 · 点击弧线看转换细节 · 内置进程状态模拟器</div>
+
+  <!-- ====== 五状态 SVG ====== -->
+  <div class="panel">
+    <div class="panel-title">五状态模型（点击任一弧线查看转换细节）</div>
+    <div class="hint">提示：点击带箭头的弧线，下方会显示触发条件、OS 操作与 408 易错点</div>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 760 440" width="760" height="440">
+        <!-- 定义箭头 marker -->
+        <defs>
+          <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L9,3 L0,6 Z" fill="#475569"/>
+          </marker>
+          <marker id="arrow-hi" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L9,3 L0,6 Z" fill="#fbbf24"/>
+          </marker>
+        </defs>
+
+        <!-- ====== 转换弧线（先画线，后画节点以遮盖端点） ====== -->
+        <!-- 创建→就绪 admit -->
+        <path id="arc-new-ready" class="arc" d="M 100 102 L 100 258" marker-end="url(#arrow)"/>
+        <text class="arc-label" x="135" y="184">admit</text>
+
+        <!-- 就绪→运行 dispatch (上弧) -->
+        <path id="arc-ready-running" class="arc" d="M 155 268 C 220 220, 290 200, 326 188" marker-end="url(#arrow)"/>
+        <text class="arc-label" x="240" y="206">dispatch</text>
+
+        <!-- 运行→就绪 interrupt (下弧) -->
+        <path id="arc-running-ready" class="arc" d="M 326 200 C 290 230, 220 270, 155 290" marker-end="url(#arrow)"/>
+        <text class="arc-label" x="240" y="270">interrupt</text>
+
+        <!-- 运行→阻塞 wait (向下) -->
+        <path id="arc-running-blocked" class="arc" d="M 380 212 L 380 338" marker-end="url(#arrow)"/>
+        <text class="arc-label" x="415" y="280">I/O wait</text>
+
+        <!-- 阻塞→就绪 event (长弧) -->
+        <path id="arc-blocked-ready" class="arc" d="M 325 372 C 240 420, 180 360, 158 304" marker-end="url(#arrow)"/>
+        <text class="arc-label" x="220" y="394">event</text>
+
+        <!-- 运行→终止 exit (右上) -->
+        <path id="arc-running-exit" class="arc" d="M 435 168 C 500 130, 560 100, 605 84" marker-end="url(#arrow)"/>
+        <text class="arc-label" x="525" y="110">exit</text>
+
+        <!-- ====== 节点 ====== -->
+        <!-- 创建 -->
+        <g class="node node-new" id="node-new">
+          <ellipse cx="100" cy="70" rx="58" ry="32"/>
+          <text x="100" y="70">创建</text>
+        </g>
+        <!-- 就绪 -->
+        <g class="node node-ready" id="node-ready">
+          <ellipse cx="100" cy="290" rx="58" ry="32"/>
+          <text x="100" y="290">就绪</text>
+        </g>
+        <!-- 运行 -->
+        <g class="node node-running" id="node-running">
+          <ellipse cx="380" cy="180" rx="58" ry="32"/>
+          <text x="380" y="180">运行</text>
+        </g>
+        <!-- 阻塞 -->
+        <g class="node node-blocked" id="node-blocked">
+          <ellipse cx="380" cy="370" rx="58" ry="32"/>
+          <text x="380" y="370">阻塞</text>
+        </g>
+        <!-- 终止 -->
+        <g class="node node-exit" id="node-exit">
+          <ellipse cx="660" cy="70" rx="58" ry="32"/>
+          <text x="660" y="70">终止</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ====== 转换详情面板 ====== -->
+  <div class="panel">
+    <div class="panel-title">转换详情</div>
+    <div class="transition-detail" id="transitionDetail">
+      <h3>请点击上图中任一弧线</h3>
+      <div class="section" style="color:#94a3b8;">点击弧线后将显示：触发条件 / OS 操作 / 408 易错点</div>
+    </div>
+  </div>
+
+  <!-- ====== 七状态折叠面板 ====== -->
+  <div class="panel">
+    <div class="panel-title">扩展：七状态模型（含挂起态）</div>
+    <div class="collapse-header" id="collapse7Header">
+      <span>展开七状态模型对比</span>
+      <span class="arrow">▼</span>
+    </div>
+    <div class="collapse-body" id="collapse7Body">
+      <div class="collapse-inner">
+        <div class="svg7-wrap">
+          <svg viewBox="0 0 760 480" width="760" height="480">
+            <defs>
+              <marker id="arrow7" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L9,3 L0,6 Z" fill="#475569"/>
+              </marker>
+            </defs>
+            <!-- 弧线 -->
+            <!-- 创建→就绪 -->
+            <path class="arc" d="M 100 102 L 100 258" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="135" y="184">admit</text>
+            <!-- 就绪↔运行 -->
+            <path class="arc" d="M 155 268 C 220 220, 290 200, 326 188" marker-end="url(#arrow7)"/>
+            <path class="arc" d="M 326 200 C 290 230, 220 270, 155 290" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="240" y="208">dispatch</text>
+            <text class="arc-label" x="240" y="272">interrupt</text>
+            <!-- 运行→阻塞→就绪 -->
+            <path class="arc" d="M 380 212 L 380 338" marker-end="url(#arrow7)"/>
+            <path class="arc" d="M 325 372 C 240 420, 180 360, 158 304" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="415" y="280">I/O wait</text>
+            <text class="arc-label" x="220" y="394">event</text>
+            <!-- 运行→终止 -->
+            <path class="arc" d="M 435 168 C 500 130, 560 100, 605 84" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="525" y="110">exit</text>
+            <!-- 就绪↔就绪挂起 -->
+            <path class="arc" d="M 100 322 L 100 418" marker-end="url(#arrow7)"/>
+            <path class="arc" d="M 60 418 C 30 380, 30 360, 60 322" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="135" y="375">suspend</text>
+            <text class="arc-label" x="15" y="375">activate</text>
+            <!-- 阻塞↔阻塞挂起 -->
+            <path class="arc" d="M 380 402 L 380 448 M 380 448 L 380 448" marker-end="url(#arrow7)"/>
+            <path class="arc" d="M 340 448 C 310 430, 310 420, 340 402" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="420" y="430">suspend</text>
+            <text class="arc-label" x="300" y="432">activate</text>
+            <!-- 阻塞挂起→就绪挂起 (事件发生) -->
+            <path class="arc" d="M 325 448 C 250 470, 180 460, 158 418" marker-end="url(#arrow7)"/>
+            <text class="arc-label" x="240" y="466">event</text>
+
+            <!-- 节点 -->
+            <g class="node node-new"><ellipse cx="100" cy="70" rx="58" ry="32"/><text x="100" y="70">创建</text></g>
+            <g class="node node-ready"><ellipse cx="100" cy="290" rx="58" ry="32"/><text x="100" y="290">就绪</text></g>
+            <g class="node node-running"><ellipse cx="380" cy="180" rx="58" ry="32"/><text x="380" y="180">运行</text></g>
+            <g class="node node-blocked"><ellipse cx="380" cy="370" rx="58" ry="32"/><text x="380" y="370">阻塞</text></g>
+            <g class="node node-exit"><ellipse cx="660" cy="70" rx="58" ry="32"/><text x="660" y="70">终止</text></g>
+            <!-- 挂起态（虚线边框） -->
+            <g class="node node-ready" style="opacity:0.85">
+              <ellipse cx="100" cy="450" rx="58" ry="28" style="stroke-dasharray:5,3"/>
+              <text x="100" y="450">就绪挂起</text>
+            </g>
+            <g class="node node-blocked" style="opacity:0.85">
+              <ellipse cx="380" cy="450" rx="58" ry="28" style="stroke-dasharray:5,3"/>
+              <text x="380" y="450">阻塞挂起</text>
+            </g>
+          </svg>
+        </div>
+        <div class="explain" style="margin-top:8px;">
+          <strong>挂起（Suspended）</strong>：进程被换出到外存（磁盘），不占用内存。引入挂起态的三个原因：
+          <ul>
+            <li><strong>内存不足</strong>：OS 把暂时不运行的进程换出，腾出内存给更紧急的进程。</li>
+            <li><strong>负载调节</strong>：系统过载时把进程挂起，平衡吞吐量与响应时间。</li>
+            <li><strong>用户/父进程请求</strong>：调试、父子进程协作等显式挂起。</li>
+          </ul>
+          <div class="tip">
+            <strong>408 易错点</strong>：挂起 ≠ 阻塞。阻塞是等待 I/O 事件，挂起是被换出到外存。
+            阻塞挂起的进程即使 I/O 完成，也只能到就绪挂起，必须先"激活"回到内存的就绪队列才能被调度。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 进程状态模拟器 ====== -->
+  <div class="panel">
+    <div class="panel-title">进程状态模拟器</div>
+    <div class="hint">输入若干进程（名字+到达时间+CPU时间+I/O时间），点击运行观察状态变化</div>
+    <table class="proc-table" id="procTable">
+      <thead>
+        <tr>
+          <th>进程名</th>
+          <th>到达时间</th>
+          <th>CPU 时间</th>
+          <th>I/O 时间</th>
+          <th>删除</th>
+        </tr>
+      </thead>
+      <tbody id="procTbody"></tbody>
+    </table>
+    <div style="text-align:center; margin:6px 0;">
+      <button class="btn gray" id="btnAddProc">+ 添加进程</button>
+    </div>
+
+    <div class="controls">
+      <div class="param-item">
+        <label>速度</label>
+        <input type="range" id="speed" min="300" max="2000" value="900" step="100">
+        <span id="speedVal" style="color:#94a3b8;font-size:0.78rem;">900ms</span>
+      </div>
+      <button class="btn" id="btnSimStep">单步 (t++)</button>
+      <button class="btn green" id="btnSimAuto">自动播放</button>
+      <button class="btn red" id="btnSimReset">重置</button>
+    </div>
+
+    <div class="current-tick" id="currentTick">时间 t = 0</div>
+
+    <!-- 状态卡片 -->
+    <div class="status-cards" id="statusCards">
+      <div class="status-card new">
+        <div class="title">创建/未到达</div>
+        <div class="procs" id="procs-new">—</div>
+      </div>
+      <div class="status-card ready">
+        <div class="title">就绪</div>
+        <div class="procs" id="procs-ready">—</div>
+      </div>
+      <div class="status-card running">
+        <div class="title">运行</div>
+        <div class="procs" id="procs-running">—</div>
+      </div>
+      <div class="status-card blocked">
+        <div class="title">阻塞</div>
+        <div class="procs" id="procs-blocked">—</div>
+      </div>
+      <div class="status-card exit">
+        <div class="title">终止</div>
+        <div class="procs" id="procs-exit">—</div>
+      </div>
+    </div>
+
+    <!-- Gantt 图 -->
+    <div class="gantt-wrap">
+      <div class="gantt" id="gantt"></div>
+    </div>
+  </div>
+
+  <!-- ====== 原理说明 ====== -->
+  <div class="panel">
+    <div class="panel-title">原理说明</div>
+    <div class="explain">
+      <h3>五种状态定义</h3>
+      <ul>
+        <li><strong>创建</strong>：进程刚被申请，OS 正在分配 PCB、内存、页表等资源，尚未进入就绪队列。</li>
+        <li><strong>就绪</strong>：除 CPU 外一切就绪，等待被调度（在就绪队列中排队）。</li>
+        <li><strong>运行</strong>：已获得 CPU，正在执行指令。单 CPU 系统任一时刻仅一个进程处于此态。</li>
+        <li><strong>阻塞</strong>：等待某事件（I/O 完成、信号量、睡眠），事件发生后转为就绪（而非直接运行）。</li>
+        <li><strong>终止</strong>：执行完毕或被终止，OS 回收资源，PCB 暂存供其他进程查询。</li>
+      </ul>
+      <h3>OS 在状态转换中做了什么</h3>
+      <ul>
+        <li><strong>创建→就绪</strong>：把 PCB 链入就绪队列。</li>
+        <li><strong>就绪→运行</strong>：调度器从就绪队列摘除 PCB，<strong>上下文切换</strong>（保存旧进程现场、恢复新进程现场）。</li>
+        <li><strong>运行→就绪</strong>：时间片到/被更高优先级抢占，保存现场，PCB 回到就绪队列。</li>
+        <li><strong>运行→阻塞</strong>：进程主动请求 I/O 或等待事件，PCB 移到对应事件等待队列。</li>
+        <li><strong>阻塞→就绪</strong>：事件发生（如 I/O 完成），由中断处理程序把 PCB 从等待队列移到就绪队列。</li>
+        <li><strong>运行→终止</strong>：回收资源，PCB 留作善后（如让父进程 collect 残留状态）。</li>
+      </ul>
+      <div class="tip">
+        <strong>408 高频易错点</strong>：
+        <ol style="padding-left:20px;">
+          <li>阻塞<strong>不能</strong>直接到运行！即使下一个就轮到它，也必须先回就绪队列。</li>
+          <li>运行<strong>不能</strong>直接到就绪以外的运行相关状态（运行只能转就绪、阻塞、终止三种）。</li>
+          <li>阻塞→就绪 是<strong>被动</strong>的（由 OS 中断处理驱动），不是进程自己醒来。</li>
+          <li>"时间片到"触发 运行→就绪，是<strong>抢占</strong>；"高优先级到达"也触发 运行→就绪。</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+<script>
+// =====================================================
+// 进程五状态模型与状态转换可视化 - 主逻辑
+// 全部自包含，无外部依赖
+// =====================================================
+
+// ----- 工具：DOM 选择 -----
+const $ = id => document.getElementById(id);
+
+// =====================================================
+// 一、五状态弧线的转换详情
+// =====================================================
+const TRANSITIONS = {
+  'arc-new-ready': {
+    name: '创建 → 就绪 (admit)',
+    trigger: 'OS 完成进程创建工作：分配 PCB、内存空间、页表等资源；系统允许新进程进入就绪队列。',
+    osDoes: '① 创建 PCB 并初始化（PID、状态、优先级、PC 等）；② 分配内存与基本资源；③ 将 PCB 链入就绪队列。',
+    tip: '创建态不是"进程还没开始"，而是"OS 正在为它准备资源"。一旦进入就绪队列，进程就已"诞生"。'
+  },
+  'arc-ready-running': {
+    name: '就绪 → 运行 (dispatch / 调度)',
+    trigger: '调度器从就绪队列中选中该进程，把 CPU 分配给它。',
+    osDoes: '① 从就绪队列摘除该进程 PCB；② 修改其状态为运行；③ 执行上下文切换：保存旧进程现场到其 PCB，从新进程 PCB 恢复现场；④ 跳转到新进程的 PC 继续执行。',
+    tip: 'dispatch 是"非自愿"的——被调度对进程而言是被动的；进程自己不能主动申请进入运行态。'
+  },
+  'arc-running-ready': {
+    name: '运行 → 就绪 (interrupt / 时间片到 / 被抢占)',
+    trigger: '① 时间片用完（时钟中断）；② 更高优先级进程到达；③ 进程主动 yield。',
+    osDoes: '① 时钟中断触发调度器；② 保存当前运行进程现场到其 PCB；③ 修改状态为就绪；④ 把 PCB 重新链入就绪队列；⑤ 调度器选择下一个进程。',
+    tip: '408 易错：时间片到 → 运行回就绪（不是阻塞）；高优先级抢占也属于此转换。'
+  },
+  'arc-running-blocked': {
+    name: '运行 → 阻塞 (I/O 请求 / 等待事件)',
+    trigger: '进程主动请求 I/O、申请信号量、睡眠 sleep、等待子进程等。',
+    osDoes: '① 修改进程状态为阻塞；② 把 PCB 移入对应事件的等待队列；③ 调度器立即选下一个就绪进程上下文切换。',
+    tip: '408 易错点①：阻塞是进程<strong>主动</strong>行为（请求 I/O 才会阻塞）；易错点②：阻塞后不能直接到运行，必须先回就绪。'
+  },
+  'arc-blocked-ready': {
+    name: '阻塞 → 就绪 (event / I/O 完成)',
+    trigger: '进程等待的事件发生：I/O 完成、信号量被 V、sleep 到期等。',
+    osDoes: '① 中断处理程序/事件源把进程 PCB 从等待队列摘除；② 修改状态为就绪；③ 链入就绪队列（通常按优先级或时间顺序）。',
+    tip: '408 易错：阻塞→就绪 <strong>不是</strong>直接到运行！进程要等下一次调度才能再上 CPU。'
+  },
+  'arc-running-exit': {
+    name: '运行 → 终止 (exit / normal end)',
+    trigger: '进程执行完毕（return / exit 系统调用）；或被强行终止（kill、异常崩溃）。',
+    osDoes: '① 修改状态为终止；② 回收进程占用的内存、文件、I/O 资源；③ PCB 暂留供父进程 wait() 读取退出状态；④ 调度下一个就绪进程。',
+    tip: '终止后 PCB 不会立即消失——要等父进程"收尸"（wait）。在 PCB 被回收前，进程称为"僵尸态"（zombie）。'
+  }
+};
+
+function showTransition(id) {
+  const info = TRANSITIONS[id];
+  if (!info) return;
+  // 高亮当前弧线
+  document.querySelectorAll('.arc').forEach(a => a.classList.remove('active'));
+  const arc = $(id);
+  if (arc) arc.classList.add('active');
+  // 渲染详情
+  $('transitionDetail').innerHTML =
+    '<h3>' + info.name + '</h3>' +
+    '<div class="section"><span class="section-label">触发条件：</span>' + info.trigger + '</div>' +
+    '<div class="section"><span class="section-label">OS 操作：</span>' + info.osDoes + '</div>' +
+    '<div class="tip"><strong>408 易错点：</strong>' + info.tip + '</div>';
+}
+
+function bindArcClicks() {
+  Object.keys(TRANSITIONS).forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('click', () => showTransition(id));
+  });
+}
+
+// =====================================================
+// 二、七状态折叠面板
+// =====================================================
+function bindCollapse() {
+  const header = $('collapse7Header');
+  const body = $('collapse7Body');
+  header.addEventListener('click', () => {
+    header.classList.toggle('open');
+    body.classList.toggle('open');
+  });
+}
+
+// =====================================================
+// 三、进程状态模拟器
+// =====================================================
+let sim = null;          // 模拟器状态
+let simTimer = null;     // 自动播放定时器
+
+// 默认进程列表
+function defaultProcs() {
+  return [
+    { name: 'P1', arrival: 0, cpu: 4, io: 2 },
+    { name: 'P2', arrival: 1, cpu: 3, io: 1 },
+    { name: 'P3', arrival: 2, cpu: 2, io: 0 }
+  ];
+}
+
+// 渲染进程输入表
+function renderProcTable() {
+  const tbody = $('procTbody');
+  tbody.innerHTML = '';
+  sim.inputProcs.forEach((p, idx) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="text" value="' + p.name + '" data-idx="' + idx + '" data-field="name"></td>' +
+      '<td><input type="number" value="' + p.arrival + '" data-idx="' + idx + '" data-field="arrival" min="0"></td>' +
+      '<td><input type="number" value="' + p.cpu + '" data-idx="' + idx + '" data-field="cpu" min="1"></td>' +
+      '<td><input type="number" value="' + p.io + '" data-idx="' + idx + '" data-field="io" min="0"></td>' +
+      '<td class="del-cell"><button class="btn-del" data-idx="' + idx + '">✕</button></td>';
+    tbody.appendChild(tr);
+  });
+  // 绑定输入事件
+  tbody.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      const field = e.target.dataset.field;
+      let val = e.target.value;
+      if (field !== 'name') val = parseInt(val, 10) || 0;
+      sim.inputProcs[idx][field] = val;
+    });
+  });
+  // 绑定删除
+  tbody.querySelectorAll('.btn-del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      sim.inputProcs.splice(idx, 1);
+      renderProcTable();
+    });
+  });
+}
+
+// 添加进程
+function addProc() {
+  const n = sim.inputProcs.length + 1;
+  sim.inputProcs.push({ name: 'P' + n, arrival: 0, cpu: 2, io: 1 });
+  renderProcTable();
+}
+
+// 初始化模拟器
+function initSim() {
+  stopSimAuto();
+  // 从输入表读取（若已渲染）；首次初始化使用默认
+  if (!sim || !sim.inputProcs || sim.inputProcs.length === 0) {
+    sim = { inputProcs: defaultProcs() };
+  }
+  // 重置运行状态
+  sim.procs = sim.inputProcs.map(p => {
+    const cpu1 = Math.ceil(p.cpu / 2);
+    const cpu2 = Math.floor(p.cpu / 2);
+    return {
+      name: p.name,
+      arrival: p.arrival,
+      cpu1: cpu1, io: p.io, cpu2: cpu2,
+      // 运行时
+      state: 'notArrived',
+      phase: 'cpu1',
+      remaining: cpu1
+    };
+  });
+  sim.time = 0;
+  sim.runningProc = null;
+  sim.history = [];   // 每个 tick 的"该时刻内"状态快照（不预推）
+}
+
+// 推进一个时间单位
+function simStep() {
+  const t = sim.time;
+  // 1. 处理到达：到达时间 == t 的进程转为就绪
+  sim.procs.forEach(p => {
+    if (p.state === 'notArrived' && p.arrival === t) {
+      p.state = 'ready';
+    }
+  });
+  // 2. 处理阻塞进程的 I/O：剩余时间递减，完成后转就绪
+  // （I/O 在本 tick 内执行，本 tick 仍处于阻塞态；完成后下一 tick 起转就绪）
+  sim.procs.forEach(p => {
+    if (p.state === 'blocked') {
+      p.remaining--;
+      if (p.remaining <= 0) {
+        // I/O 完成，进入 cpu2 阶段（若 cpu2 > 0）否则终止
+        if (p.cpu2 > 0) {
+          p.phase = 'cpu2';
+          p.remaining = p.cpu2;
+          p.state = 'ready';
+        } else {
+          p.state = 'terminated';
+        }
+      }
+    }
+  });
+  // 3. 若 CPU 空闲，调度一个就绪进程（FCFS：到达早优先，再按名字）
+  if (!sim.runningProc) {
+    const ready = sim.procs.filter(p => p.state === 'ready');
+    if (ready.length > 0) {
+      ready.sort((a, b) => (a.arrival - b.arrival) || a.name.localeCompare(b.name));
+      const next = ready[0];
+      next.state = 'running';
+      sim.runningProc = next;
+    }
+  }
+  // 4. 快照：记录本 tick 内每个进程所处的状态（在执行/状态转换之前）
+  //    这样：被调度的进程记为"运行"，阻塞中的进程记为"阻塞"，等待的记为"就绪"
+  sim.history.push(sim.procs.map(p => p.state));
+  // 5. 执行一个时间单位（可能在 tick 末尾把运行进程转为阻塞/就绪/终止）
+  if (sim.runningProc) {
+    const p = sim.runningProc;
+    p.remaining--;
+    if (p.remaining <= 0) {
+      // 当前阶段结束
+      if (p.phase === 'cpu1') {
+        if (p.io > 0) {
+          // 进入阻塞做 I/O
+          p.phase = 'io';
+          p.remaining = p.io;
+          p.state = 'blocked';
+        } else if (p.cpu2 > 0) {
+          // 跳过 I/O，直接进入第二段 CPU（仍需重新调度）
+          p.phase = 'cpu2';
+          p.remaining = p.cpu2;
+          p.state = 'ready';
+        } else {
+          p.state = 'terminated';
+        }
+        sim.runningProc = null;
+      } else if (p.phase === 'cpu2') {
+        p.state = 'terminated';
+        sim.runningProc = null;
+      }
+    }
+  }
+  sim.time++;
+}
+
+// 状态中文映射
+function stateCn(s) {
+  return {
+    notArrived: '未到达',
+    ready: '就绪',
+    running: '运行',
+    blocked: '阻塞',
+    terminated: '终止'
+  }[s] || s;
+}
+
+// 渲染当前状态卡片
+function renderStatusCards() {
+  const groups = { notArrived: [], ready: [], running: [], blocked: [], terminated: [] };
+  sim.procs.forEach(p => groups[p.state].push(p.name));
+  $('procs-new').textContent     = groups.notArrived.length ? groups.notArrived.join(', ') : '—';
+  $('procs-ready').textContent   = groups.ready.length ? groups.ready.join(', ') : '—';
+  $('procs-running').textContent = groups.running.length ? groups.running.join(', ') : '—';
+  $('procs-blocked').textContent = groups.blocked.length ? groups.blocked.join(', ') : '—';
+  $('procs-exit').textContent    = groups.terminated.length ? groups.terminated.join(', ') : '—';
+}
+
+// 渲染 Gantt 图
+function renderGantt() {
+  const gantt = $('gantt');
+  gantt.innerHTML = '';
+  const ticks = sim.history.length;
+  if (ticks === 0) {
+    gantt.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;font-size:0.85rem;">尚无数据，点击「单步 (t++)」或「自动播放」开始模拟</div>';
+    return;
+  }
+  gantt.style.setProperty('--ticks', ticks);
+  // 时间轴
+  const timeRow = document.createElement('div');
+  timeRow.className = 'gantt-time-row';
+  timeRow.style.gridTemplateColumns = '60px repeat(' + ticks + ', 28px)';
+  let timeHtml = '<div class="gantt-time-cell" style="text-align:right;padding-right:6px;">t</div>';
+  for (let i = 0; i < ticks; i++) {
+    timeHtml += '<div class="gantt-time-cell">' + i + '</div>';
+  }
+  timeRow.innerHTML = timeHtml;
+  gantt.appendChild(timeRow);
+  // 每个进程一行
+  sim.procs.forEach((p, pi) => {
+    const row = document.createElement('div');
+    row.className = 'gantt-row';
+    row.style.gridTemplateColumns = '60px repeat(' + ticks + ', 28px)';
+    let html = '<div class="gantt-label">' + p.name + '</div>';
+    for (let i = 0; i < ticks; i++) {
+      const st = sim.history[i][pi];
+      const cls = 'S-' + st;
+      // 最新一列（刚刚执行完的 tick）高亮
+      const isCur = (i === ticks - 1) ? ' current' : '';
+      html += '<div class="gantt-cell ' + cls + isCur + '" title="t=' + i + ': ' + stateCn(st) + '">' +
+              (st === 'running' ? 'R' : (st === 'ready' ? 'r' : (st === 'blocked' ? 'B' : (st === 'terminated' ? 'X' : '')))) +
+              '</div>';
+    }
+    row.innerHTML = html;
+    gantt.appendChild(row);
+  });
+}
+
+// 渲染当前时刻信息
+function renderCurrentTick() {
+  $('currentTick').textContent = '时间 t = ' + sim.time + (sim.runningProc ? '（运行：' + sim.runningProc.name + '）' : '（CPU 空闲）');
+}
+
+// 渲染全部
+function renderSimAll() {
+  renderStatusCards();
+  renderGantt();
+  renderCurrentTick();
+}
+
+// 单步
+function simDoStep() {
+  // 是否所有进程都已终止
+  const allDone = sim.procs.every(p => p.state === 'terminated');
+  if (allDone) {
+    stopSimAuto();
+    return;
+  }
+  simStep();
+  renderSimAll();
+  // 检查是否全部完成
+  const allDone2 = sim.procs.every(p => p.state === 'terminated');
+  if (allDone2) {
+    stopSimAuto();
+    $('currentTick').textContent = '时间 t = ' + sim.time + ' · 全部进程已终止 ✓';
+  }
+}
+
+// 自动播放
+function startSimAuto() {
+  const speed = parseInt($('speed').value, 10);
+  simTimer = setInterval(simDoStep, speed);
+  $('btnSimAuto').textContent = '暂停';
+  $('btnSimAuto').classList.remove('green');
+  $('btnSimAuto').classList.add('orange');
+}
+function stopSimAuto() {
+  if (simTimer) {
+    clearInterval(simTimer);
+    simTimer = null;
+  }
+  $('btnSimAuto').textContent = '自动播放';
+  $('btnSimAuto').classList.add('green');
+  $('btnSimAuto').classList.remove('orange');
+}
+
+// 重置模拟器
+function resetSim() {
+  stopSimAuto();
+  initSim();
+  renderSimAll();
+}
+
+// =====================================================
+// 四、事件绑定与启动
+// =====================================================
+function bindSimEvents() {
+  $('btnAddProc').addEventListener('click', addProc);
+  $('btnSimStep').addEventListener('click', () => {
+    if (simTimer) stopSimAuto();
+    simDoStep();
+  });
+  $('btnSimAuto').addEventListener('click', () => {
+    if (simTimer) stopSimAuto();
+    else startSimAuto();
+  });
+  $('btnSimReset').addEventListener('click', resetSim);
+  $('speed').addEventListener('input', e => {
+    $('speedVal').textContent = e.target.value + 'ms';
+    if (simTimer) {
+      stopSimAuto();
+      startSimAuto();
+    }
+  });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  bindArcClicks();
+  bindCollapse();
+  // 初始化模拟器：先建 sim.inputProcs，渲染表
+  sim = { inputProcs: defaultProcs() };
+  renderProcTable();
+  bindSimEvents();
+  initSim();
+  renderSimAll();
+});
+</script>
+</body>
+</html>
