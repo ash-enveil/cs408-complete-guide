@@ -1354,32 +1354,35 @@ while remaining:
   }
 };
 
-function highlightCode(src) {
-    // 转义 HTML
-    src = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    // 注释：块注释 /* */ 与行注释 // 或 #
-    src = src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*/g, function(m){
-        return '<span class="tok-com">' + m + '</span>';
-    });
-    // 字符串
-    src = src.replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="tok-str">$1</span>');
-    // 关键字
-    var kw = ['int','char','void','return','if','else','for','while','do','break',
-        'continue','include','define','struct','typedef','class','public','private',
-        'static','new','delete','this','true','false','null','using','namespace',
-        'template','vector','queue','string','import','package','extends',
-        'float','double','boolean','final','protected','def','elif','from','as',
-        'in','not','and','or','None','lambda','yield','printf','cout','cin'];
-    var re = new RegExp('\\b(' + kw.join('|') + ')\\b', 'g');
-    src = src.replace(re, '<span class="tok-kw">$1</span>');
-    // 数字
-    src = src.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
-    return src;
+function highlightCode(src, lang) {
+  var s = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  var store = [];
+  function stash(html) { store.push(html); return '\x00' + (store.length - 1) + '\x00'; }
+  // 注释（Python 用 #，C/C++/Java 用 // 与 /* */）
+  var comRe = (lang === 'py') ? /#[^\n]*/g : /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+  s = s.replace(comRe, function (m) { return stash('<span class="tok-com">' + m + '</span>'); });
+  // 字符串
+  s = s.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, function (m) {
+    return stash('<span class="tok-str">' + m + '</span>');
+  });
+  // 关键字
+  var kw = ['int','char','short','long','float','double','void','unsigned','signed','const','static',
+    'struct','enum','typedef','union','class','public','private','protected','using','namespace',
+    'template','typename','new','delete','this','true','false','nullptr','null','if','else','for',
+    'while','do','switch','case','break','continue','default','return','sizeof','auto','virtual',
+    'import','package','extends','def','lambda','pass','in','not','and','or','is','None','True',
+    'False','print','with','as','from','bool','vector','queue','string','include','define'];
+  s = s.replace(new RegExp('\\b(' + kw.join('|') + ')\\b', 'g'), '<span class="tok-kw">$1</span>');
+  // 数字
+  s = s.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+  // 还原占位
+  s = s.replace(/\x00(\d+)\x00/g, function (m, i) { return store[+i]; });
+  return s;
 }
 
 function renderCode() {
     var code = ALGO_CODE[currentAlgo][curLang];
-    document.getElementById('codePanel').innerHTML = highlightCode(code);
+    document.getElementById('codePanel').innerHTML = highlightCode(code, curLang);
 }
 
 document.getElementById('langTabs').addEventListener('click', function(e){
