@@ -8,7 +8,7 @@
 ## 目录
 
 1. [不定积分三大方法](#一不定积分三大方法)
-2. [基本积分表](#二基本积分表)
+2. [基本积分表](#二基本积分表必背)
 3. [定积分的定义与性质](#三定积分的定义与性质)
 4. [变限积分与积分中值](#四变限积分与积分中值)
 5. [反常积分](#五反常积分)
@@ -79,7 +79,7 @@ $$\int\sec x\,dx=\ln|\sec x+\tan x|+C,\quad \int\frac{dx}{a^2+x^2}=\frac1a\arcta
 
 | 应用 | 公式 |
 |---|---|
-| 平面面积 | $S=\int_a^b|f-g|\,dx$;极坐标 $S=\frac12\int_\alpha^\beta r^2(\theta)d\theta$ |
+| 平面面积 | $S=\int_a^b\lvert f-g\rvert\,dx$;极坐标 $S=\frac12\int_\alpha^\beta r^2(\theta)d\theta$ |
 | 旋转体体积 | 绕 $x$ 轴 $V=\pi\int f^2dx$;绕 $y$ 轴 $V=2\pi\int xf(x)dx$(柱壳) |
 | 弧长 | 直角 $ds=\sqrt{1+y'^2}dx$;参数 $ds=\sqrt{x'^2+y'^2}dt$;极坐标 $ds=\sqrt{r^2+r'^2}d\theta$ |
 | 物理应用 | 变力做功 $\int F(x)dx$、水压力 $\int\rho gh\,dS$、引力/平均值 |

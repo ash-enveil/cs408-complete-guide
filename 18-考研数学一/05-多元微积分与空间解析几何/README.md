@@ -80,8 +80,8 @@
 |---|---|
 | 平面 | $A(x-x_0)+B(y-y_0)+C(z-z_0)=0$,$\vec n=(A,B,C)$ |
 | 直线 | $\dfrac{x-x_0}{m}=\dfrac{y-y_0}{n}=\dfrac{z-z_0}{p}$,$\vec s=(m,n,p)$ |
-| 点到平面距离 | $\dfrac{|Ax_0+By_0+Cz_0+D|}{\sqrt{A^2+B^2+C^2}}$ |
-| 夹角 | $\cos\theta=\dfrac{|\vec n_1\cdot\vec n_2|}{|\vec n_1||\vec n_2|}$;线面 $\sin\theta=\dfrac{|\vec s\cdot\vec n|}{|\vec s||\vec n|}$ |
+| 点到平面距离 | $\dfrac{\lvert Ax_0+By_0+Cz_0+D\rvert}{\sqrt{A^2+B^2+C^2}}$ |
+| 夹角 | $\cos\theta=\dfrac{\lvert\vec n_1\cdot\vec n_2\rvert}{\lvert\vec n_1\rvert\,\lvert\vec n_2\rvert}$;线面 $\sin\theta=\dfrac{\lvert\vec s\cdot\vec n\rvert}{\lvert\vec s\rvert\,\lvert\vec n\rvert}$ |
 | 旋转曲面 | $f(x,z)=0$ 绕 $z$ 轴:$f(\pm\sqrt{x^2+y^2},z)=0$ |
 
 ## 七、题型方法映射表
