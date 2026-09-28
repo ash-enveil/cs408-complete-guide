@@ -302,6 +302,64 @@
     margin-top: 8px;
   }
   .info-line .hl { color: #fbbf24; font-weight: bold; }
+
+  /* ====== 当前执行横幅 ====== */
+  .current-banner {
+    background: linear-gradient(90deg, #1e3a5f, #1e293b);
+    border: 1px solid #fbbf24;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+  }
+  .current-banner .banner-label {
+    color: #fbbf24;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .current-banner .banner-inst {
+    font-family: "JetBrains Mono", monospace;
+    color: #86efac;
+    font-weight: bold;
+    background: rgba(30,41,59,0.8);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+  .current-banner .banner-stage {
+    color: #fde047;
+    font-weight: bold;
+  }
+  .current-banner .banner-desc {
+    color: #94a3b8;
+    flex: 1;
+    min-width: 200px;
+  }
+  /* 格子 hover 提示 */
+  .cell { position: relative; cursor: default; }
+  .cell:not(.empty):hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #fbbf24;
+    border-radius: 5px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    font-family: -apple-system, sans-serif;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  /* 周期数少时格子更大 */
+  .cell.header { font-weight: bold; font-size: clamp(0.72rem, 1.3vw, 0.85rem); }
 </style>
 </head>
 <body>
@@ -565,7 +623,10 @@ function renderGrid(scenario, containerId, title) {
   const wrap = document.getElementById(containerId);
   const totalCycles = scenario.schedule[0].length;
   // 构建 grid 列定义：第一列是指令名，后面每个周期一列
-  const cols = `minmax(70px, 1.2fr) repeat(${totalCycles}, minmax(32px, 1fr))`;
+  // 根据周期数动态调整：周期少时格子宽，多时紧凑
+  const minCol = totalCycles <= 6 ? 56 : (totalCycles <= 10 ? 42 : 32);
+  const labelCol = totalCycles <= 6 ? 'minmax(90px, 1.4fr)' : 'minmax(70px, 1.2fr)';
+  const cols = `${labelCol} repeat(${totalCycles}, minmax(${minCol}px, 1fr))`;
 
   let html = `<div class="grid-box-title">${title}</div>`;
   html += `<div class="grid-scroll"><div class="pipeline-grid" style="grid-template-columns:${cols}">`;
@@ -601,7 +662,22 @@ function renderGrid(scenario, containerId, title) {
       }
       if (cur) cls += ' current';
       else if (future) cls += ' future';
-      html += `<div class="${cls}">${txt}</div>`;
+      const stageDesc = {
+        IF: '取指：从指令Cache读指令',
+        ID: '译码：读寄存器堆、判断分支',
+        EX: '执行：ALU运算/算地址',
+        MEM: '访存：读写数据Cache',
+        WB: '写回：结果写回寄存器堆'
+      };
+      let tip = '';
+      if (stageDesc[stage]) {
+        tip = `${scenario.instructions[i].trim()} · T${c+1} ${stage}: ${stageDesc[stage]}`;
+      } else if (stage === 'stall') {
+        tip = `${scenario.instructions[i].trim()} · T${c+1} 暂停：等待资源/数据`;
+      } else if (stage === 'flush') {
+        tip = `${scenario.instructions[i].trim()} · T${c+1} 冲刷：分支预测失败`;
+      }
+      html += `<div class="${cls}" data-tip="${tip}">${txt}</div>`;
     }
   });
 
@@ -639,6 +715,7 @@ function renderAll() {
   renderMetrics();
   renderDesc();
   updateInfo();
+  renderBanner();
 }
 
 /* ========== 渲染性能指标 ==========
@@ -737,6 +814,30 @@ function renderDesc() {
 }
 
 /* ========== 更新进度信息 ========== */
+function renderBanner() {
+  const banner = document.getElementById('currentBanner');
+  const sc = getCurrentScenario();
+  if (!sc || state.cycle === 0) { banner.style.display = 'none'; return; }
+  banner.style.display = 'flex';
+  // 找出当前周期在工作的所有指令和阶段
+  let active = [];
+  sc.instructions.forEach((inst, i) => {
+    const stage = sc.schedule[i][state.cycle - 1];
+    if (stage && stage !== 'stall' && stage !== 'flush' && stage !== '') {
+      active.push({inst: inst.trim(), stage: stage});
+    }
+  });
+  if (active.length === 0) {
+    banner.innerHTML = '<span class="banner-label">当前 T' + state.cycle + '：</span><span class="banner-desc">流水线空闲或stall周期</span>';
+    return;
+  }
+  const stageColors = {IF:'#60a5fa', ID:'#34d399', EX:'#fbbf24', MEM:'#fb923c', WB:'#c084fc'};
+  let items = active.map(a =>
+    `<span style="color:${stageColors[a.stage]||'#fff'}">${a.inst} <b>[${a.stage}]</b></span>`
+  ).join(' &nbsp;|&nbsp; ');
+  banner.innerHTML = `<span class="banner-label">⏱ T${state.cycle}:</span> ${items}`;
+}
+
 function updateInfo() {
   const sc = getCurrentScenario();
   const scen = sc || scenarios.data_no_fwd;
