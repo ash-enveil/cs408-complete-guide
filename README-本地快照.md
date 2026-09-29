@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 24 轮，feat/38-choice-quiz2）做了什么
+## 本轮（第 25 轮，feat/39-calculation-traps）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/39-calculation-traps`（从 `feat/38-choice-quiz2` 切出；master、feat/15–38 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **39-计算题陷阱专项**（6 个文件：README + 四科各 10 道带坑计算题 + 解析与坑点归类）——**40 道小题型计算陷阱**（满/空判别、卡特兰数、哈夫曼WPL、标记位、SCAN、OPT、CIDR聚合等），附 11 类坑点总表+防坑口诀 | `39-计算题陷阱专项/` |
+| 优化已生成内容 | 新增 **optimize/27**：39-* 全部数值题脚本核验通过；与 16/21 形态区分确认；初稿修正 5 处（DS4 WPL/OS7 索引/OS8 SCAN/OS9 OPT/组原9 选项） | `optimize-已有内容优化修订/` |
+
+## 第 24 轮（feat/38-choice-quiz2）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -222,7 +230,8 @@ feat/34-recitation   bbdd693 feat: 34-新增冲刺背诵手册（考前7天）�
 feat/35-algo-design   f53044e feat: 35-新增算法设计大题专项训练（20道手写算法题+伪代码+复杂度+采分点）；optimize/23 独立验证35-*算法20/20并抽查34-*
 feat/36-mock-exam-v4   1b83053 feat: 36-新增冲刺模拟卷（卷四）（40单选+7大题，聚焦17/22/29未覆盖考点）；optimize/24 全量数值核验+8项零重复+修正OPT为8
 feat/37-year-plan   41c230b feat: 37-新增408全年备考规划（三阶段执行手册+月历+资料策略+自测调整，衔接27）；optimize/25 抽查36-*并自洽性核验37-*
-feat/38-choice-quiz2   （本轮，基于 41c230b 新增 38-* 与 optimize/26）
+feat/38-choice-quiz2   f766c6f feat: 38-新增高频选择题速刷（卷二）（60道全新题，聚焦28/36未覆盖角度）；optimize/26 数值核验+考点零重复+修正DS10
+feat/39-calculation-traps   （本轮，基于 f766c6f 新增 39-* 与 optimize/27）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -256,7 +265,8 @@ feat/38-choice-quiz2   （本轮，基于 41c230b 新增 38-* 与 optimize/26）
 36-冲刺模拟卷（卷四）（第 22 轮新增）
 37-408全年备考规划（第 23 轮新增）
 38-高频选择题速刷（卷二）（第 24 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–26）
+39-计算题陷阱专项（第 25 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–27）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -274,7 +284,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/38-choice-quiz2:refs/heads/feat/38-choice-quiz2
+git push origin feat/39-calculation-traps:refs/heads/feat/39-calculation-traps
+# 之前轮次的分支同理：
+# git push origin feat/38-choice-quiz2:refs/heads/feat/38-choice-quiz2
 # 之前轮次的分支同理：
 # git push origin feat/37-year-plan:refs/heads/feat/37-year-plan
 # 之前轮次的分支同理：
