@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 16 轮，feat/30-code-handbook）做了什么
+## 本轮（第 17 轮，feat/31-cross-chapter）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/31-cross-chapter`（从 `feat/30-code-handbook` 切出；master、feat/15–30 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **31-跨章节综合题专项训练**（6 个文件：README + DS/CO/OS/NW 四册题目 + 答案与采分点）——**8 道全新跨章节综合大题**（每题 3–4 问，如「页表+TLB+Cache+地址变换」「文件+磁盘+缓冲」「CSMA/CD+VLAN+CIDR+NAT」），与 21 分科题库/29 全真卷互补 | `31-跨章节综合题专项训练/` |
+| 优化已生成内容 | 新增 **optimize/19**：30-* 关键代码输出重跑确认；31-* 8 题全量数值复核（ASL=21/8、关键路径双条工期14、银行家 P4 P0 P1 P2 P3、SCAN=453、争用期20μs）；与前 15 轮交叉口径一致 | `optimize-已有内容优化修订/` |
+
+## 第 16 轮（feat/30-code-handbook）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -150,7 +158,8 @@ feat/26-flashcards   e6a0b84 feat: 26-新增四科速记卡片（164张抽认卡
 feat/27-30day-plan   83ba594 feat: 27-新增考前30天冲刺执行计划（逐日任务+6轮模考+最后3天清单）；optimize/15 复核26-*卡片数值与27-*引用
 feat/28-speed-mc   d57b764 feat: 28-新增高频选择题速刷（3套60题全新+解析+查漏表）；optimize/16 复核27-*口径并核验28-*零重复
 feat/29-mock-exam-v3   ab8a94b feat: 29-新增冲刺模拟卷（卷三）（40单选+7大题全新卷，与17/22/28零重复）；optimize/17 复核28-*并全量核验29-*数值
-feat/30-code-handbook   （本轮，基于 ab8a94b 新增 30-* 与 optimize/18）
+feat/30-code-handbook   db3429f feat: 30-新增核心算法代码手册（C语言）（23段可运行代码，与21/25/29互补）；optimize/18 编译验证30-*并勘误29-卷三题2（KMP next[5]=3）
+feat/31-cross-chapter   （本轮，基于 db3429f 新增 31-* 与 optimize/19）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -176,7 +185,8 @@ feat/30-code-handbook   （本轮，基于 ab8a94b 新增 30-* 与 optimize/18�
 28-高频选择题速刷（第 14 轮新增）
 29-冲刺模拟卷（卷三）（第 15 轮新增）
 30-核心算法代码手册（C语言）（第 16 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–18）
+31-跨章节综合题专项训练（第 17 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–19）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -194,7 +204,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/30-code-handbook:refs/heads/feat/30-code-handbook
+git push origin feat/31-cross-chapter:refs/heads/feat/31-cross-chapter
+# 之前轮次的分支同理：
+# git push origin feat/30-code-handbook:refs/heads/feat/30-code-handbook
 # 之前轮次的分支同理：
 # git push origin feat/15-real-exam-analysis:refs/heads/feat/15-real-exam-analysis
 # git push origin feat/16-error-book:refs/heads/feat/16-error-book
