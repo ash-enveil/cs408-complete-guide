@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 25 轮，feat/39-calculation-traps）做了什么
+## 本轮（第 26 轮，feat/40-choice-quiz3）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/40-choice-quiz3`（从 `feat/39-calculation-traps` 切出；master、feat/15–39 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **40-高频选择题速刷（卷三）**（6 个文件：README + 四科各 15 题 + 解析与自评表）——**60 道进阶高频选择题**，聚焦 28/38/29/36 均未覆盖角度（外部排序、B树删除、AVL旋转、关键路径、原码一位乘、总线带宽、主存扩展、Cache写策略、FAT、C-LOOK、RIP/OSPF/BGP、三次握手、快重传、CSMA-CD退避、DNS CNAME 等） | `40-高频选择题速刷（卷三）/` |
+| 优化已生成内容 | 新增 **optimize/28**：40-* 数值题脚本核验通过；与 28/29/36/38 考点零重复；初稿修正 1 处（DS11 双端队列不可能序列） | `optimize-已有内容优化修订/` |
+
+## 第 25 轮（feat/39-calculation-traps）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -231,7 +239,8 @@ feat/35-algo-design   f53044e feat: 35-新增算法设计大题专项训练（20
 feat/36-mock-exam-v4   1b83053 feat: 36-新增冲刺模拟卷（卷四）（40单选+7大题，聚焦17/22/29未覆盖考点）；optimize/24 全量数值核验+8项零重复+修正OPT为8
 feat/37-year-plan   41c230b feat: 37-新增408全年备考规划（三阶段执行手册+月历+资料策略+自测调整，衔接27）；optimize/25 抽查36-*并自洽性核验37-*
 feat/38-choice-quiz2   f766c6f feat: 38-新增高频选择题速刷（卷二）（60道全新题，聚焦28/36未覆盖角度）；optimize/26 数值核验+考点零重复+修正DS10
-feat/39-calculation-traps   （本轮，基于 f766c6f 新增 39-* 与 optimize/27）
+feat/39-calculation-traps   8956f71 feat: 39-新增计算题陷阱专项（40道带坑计算题+坑点分类表）；optimize/27 数值核验+形态区分+修正5处
+feat/40-choice-quiz3   （本轮，基于 8956f71 新增 40-* 与 optimize/28）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -266,7 +275,8 @@ feat/39-calculation-traps   （本轮，基于 f766c6f 新增 39-* 与 optimize/
 37-408全年备考规划（第 23 轮新增）
 38-高频选择题速刷（卷二）（第 24 轮新增）
 39-计算题陷阱专项（第 25 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–27）
+40-高频选择题速刷（卷三）（第 26 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–28）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -284,7 +294,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/39-calculation-traps:refs/heads/feat/39-calculation-traps
+git push origin feat/40-choice-quiz3:refs/heads/feat/40-choice-quiz3
+# 之前轮次的分支同理：
+# git push origin feat/39-calculation-traps:refs/heads/feat/39-calculation-traps
 # 之前轮次的分支同理：
 # git push origin feat/38-choice-quiz2:refs/heads/feat/38-choice-quiz2
 # 之前轮次的分支同理：
