@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 19 轮，feat/33-interview-qa）做了什么
+## 本轮（第 20 轮，feat/34-recitation）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/34-recitation`（从 `feat/33-interview-qa` 切出；master、feat/15–33 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **34-冲刺背诵手册（考前7天）**（7 个文件：README + 考前7天背诵安排 + 四科各一页精华 + 60 组易混结论表）——**140 条结论式背诵正文**，与 26 卡片/27 计划/23 辨析形态互补 | `34-冲刺背诵手册（考前7天）/` |
+| 优化已生成内容 | 新增 **optimize/22**：33-* 面试题库抽查通过；34-* 140 条结论与 18/23/24/26/29/30/31 交叉核验全部一致（含 EAT/银行家/置换/SCAN/单缓冲/CIDR/TCP 等数值口径） | `optimize-已有内容优化修订/` |
+
+## 第 19 轮（feat/33-interview-qa）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -177,7 +185,8 @@ feat/29-mock-exam-v3   ab8a94b feat: 29-新增冲刺模拟卷（卷三）（40�
 feat/30-code-handbook   db3429f feat: 30-新增核心算法代码手册（C语言）（23段可运行代码，与21/25/29互补）；optimize/18 编译验证30-*并勘误29-卷三题2（KMP next[5]=3）
 feat/31-cross-chapter   c8d4a71 feat: 31-新增跨章节综合题专项训练（8道全新综合大题+解析，与21/29互补）；optimize/19 复核30-*输出并全量核验31-*数值
 feat/32-oj-practice   37149ec feat: 32-新增复试机试真题模拟（OJ风格）（12道全新编程题+满分代码，与30手册闭环）；optimize/20 编译验证32-*并修正题2样例
-feat/33-interview-qa   （本轮，基于 37149ec 新增 33-* 与 optimize/21）
+feat/33-interview-qa   2f1ef0e feat: 33-新增复试面试与英语口语题库（60道专业课问答+30道英语口语+流程避坑，与19互补）；optimize/21 验证32-*边界用例并抽查33-*口径
+feat/34-recitation   （本轮，基于 2f1ef0e 新增 34-* 与 optimize/22）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -206,7 +215,8 @@ feat/33-interview-qa   （本轮，基于 37149ec 新增 33-* 与 optimize/21）
 31-跨章节综合题专项训练（第 17 轮新增）
 32-复试机试真题模拟（OJ风格）（第 18 轮新增）
 33-复试面试与英语口语题库（第 19 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–21）
+34-冲刺背诵手册（考前7天）（第 20 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–22）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -224,7 +234,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/33-interview-qa:refs/heads/feat/33-interview-qa
+git push origin feat/34-recitation:refs/heads/feat/34-recitation
+# 之前轮次的分支同理：
+# git push origin feat/33-interview-qa:refs/heads/feat/33-interview-qa
 # 之前轮次的分支同理：
 # git push origin feat/32-oj-practice:refs/heads/feat/32-oj-practice
 # 之前轮次的分支同理：
