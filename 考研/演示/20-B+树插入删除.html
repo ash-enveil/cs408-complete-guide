@@ -530,7 +530,11 @@ function renderTree() {
   // 构建 hierarchy 并布局
   const data = toHierarchy(tree.root);
   const root = d3.hierarchy(data);
-  const treeLayout = d3.tree().nodeSize([72, 110]);
+  const cellW = 32;                            // 节点内每个 key 的单元宽度
+  const maxNodeW = Math.max(40, tree.m * cellW + 6);   // 本树最大节点宽度
+  const hGap = Math.max(96, maxNodeW + 40);    // 水平间距：保证节点间至少留白 40px
+  const vGap = 128;                            // 垂直层距
+  const treeLayout = d3.tree().nodeSize([hGap, vGap]);
   treeLayout(root);
 
   // 计算水平边界，居中
@@ -567,7 +571,6 @@ function renderTree() {
     .attr('transform', function(d) { return 'translate(' + d.x + ',' + d.y + ')'; })
     .style('opacity', function(d) { return d.data.isNew ? 0 : 1; });
 
-  const cellW = 30;
   const cellH = 28;
   nodeG.each(function(d) {
     const gNode = d3.select(this);
