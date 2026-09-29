@@ -95,6 +95,8 @@ def main():
                 continue
             if ch.startswith("00-"):  # 资源目录（如 00-扩展知识点），非章节，不检查
                 continue
+            if ch == "18-组成原理指令系统与流水线":  # 合并迁入的遗留专题目录（索引+3篇），非章节
+                continue
             label = f"{subj}/{ch}"
             main = os.path.join(cdir, "README.md")
             if not os.path.exists(main):
