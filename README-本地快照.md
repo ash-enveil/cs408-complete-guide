@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 28 轮，feat/42-mock-exam-v5）做了什么
+## 本轮（第 29 轮，feat/43-choice-quiz4）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/43-choice-quiz4`（从 `feat/42-mock-exam-v5` 切出；master、feat/15–42 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **43-高频选择题速刷（卷四）**（6 个文件：README + 四科各 15 题 + 答案与自评表）——**第四卷速刷**，与 28/38/40 构成四卷速刷体系，60 题全部聚焦卷三未覆盖角度（线索二叉树/并查集/关键路径Vl/败者树/B+树/IEEE754非规格化/恢复余数/Booth/数据冒险/周期挪用/抖动/inode/资源分配图/位示图/伙伴系统/SSTF/ARP/ICMP/IPv6/NAT/DHCP/CSMA-CA/交换机自学习/VLAN 等） | `43-高频选择题速刷（卷四）/` |
+| 优化已生成内容 | 新增 **optimize/31**：43-* 数值脚本核验通过（含串行 EAT=15ns）；42-* 已勘误 6 项不回归抽查通过；28/38/40 卷零重复抽查通过；初稿修正 1 处（GZ8 口径） | `optimize-已有内容优化修订/` |
+
+## 第 28 轮（feat/42-mock-exam-v5）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -258,7 +266,8 @@ feat/38-choice-quiz2   f766c6f feat: 38-新增高频选择题速刷（卷二）�
 feat/39-calculation-traps   8956f71 feat: 39-新增计算题陷阱专项（40道带坑计算题+坑点分类表）；optimize/27 数值核验+形态区分+修正5处
 feat/40-choice-quiz3   174a6d1 feat: 40-新增高频选择题速刷（卷三）（60道进阶题，聚焦28/29/36/38未覆盖角度）；optimize/28 数值核验+考点零重复+修正DS11
 feat/41-oj-practice2   52048b7 feat: 41-新增复试机试真题模拟（卷二）（12道OJ进阶题+满分C代码）；optimize/29 样例断言12/12+题型零重复+修正2处
-feat/42-mock-exam-v5   （本轮，基于 52048b7 新增 42-* 与 optimize/30）
+feat/42-mock-exam-v5   b0e6f26 feat: 42-新增冲刺模拟卷（卷五）（40单选+7大题第五套全真卷，8项零重复）；optimize/30 数值核验+修正3处
+feat/43-choice-quiz4   （本轮，基于 b0e6f26 新增 43-* 与 optimize/31）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -296,7 +305,8 @@ feat/42-mock-exam-v5   （本轮，基于 52048b7 新增 42-* 与 optimize/30）
 40-高频选择题速刷（卷三）（第 26 轮新增）
 41-复试机试真题模拟（卷二）（第 27 轮新增）
 42-冲刺模拟卷（卷五）（第 28 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–30）
+43-高频选择题速刷（卷四）（第 29 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–31）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -314,7 +324,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/42-mock-exam-v5:refs/heads/feat/42-mock-exam-v5
+git push origin feat/43-choice-quiz4:refs/heads/feat/43-choice-quiz4
+# 之前轮次的分支同理：
+# git push origin feat/42-mock-exam-v5:refs/heads/feat/42-mock-exam-v5
 # 之前轮次的分支同理：
 # git push origin feat/41-oj-practice2:refs/heads/feat/41-oj-practice2
 # 之前轮次的分支同理：
