@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 22 轮，feat/36-mock-exam-v4）做了什么
+## 本轮（第 23 轮，feat/37-year-plan）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/37-year-plan`（从 `feat/36-mock-exam-v4` 切出；master、feat/15–36 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **37-408全年备考规划**（7 个文件：README + 三阶段总规划 + 各科时间分配 + 全年月历/周模板 + 资料策略 + 自测调整 + FAQ）——**基础/强化/冲刺全年执行手册**，冲刺收尾衔接 27 考前 30 天 | `37-408全年备考规划/` |
+| 优化已生成内容 | 新增 **optimize/25**：36-* 卷四 10 项抽查复核通过；37-* 自洽性检查通过（分值 150/周小时/月历/27 衔接）；仓库 23 个方向目录+optimize 25 完整 | `optimize-已有内容优化修订/` |
+
+## 第 22 轮（feat/36-mock-exam-v4）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -204,7 +212,8 @@ feat/32-oj-practice   37149ec feat: 32-新增复试机试真题模拟（OJ风格
 feat/33-interview-qa   2f1ef0e feat: 33-新增复试面试与英语口语题库（60道专业课问答+30道英语口语+流程避坑，与19互补）；optimize/21 验证32-*边界用例并抽查33-*口径
 feat/34-recitation   bbdd693 feat: 34-新增冲刺背诵手册（考前7天）（140条结论式精华+7天安排+60组易混表）；optimize/22 抽查33-*并全量交叉核验34-*口径
 feat/35-algo-design   f53044e feat: 35-新增算法设计大题专项训练（20道手写算法题+伪代码+复杂度+采分点）；optimize/23 独立验证35-*算法20/20并抽查34-*
-feat/36-mock-exam-v4   （本轮，基于 f53044e 新增 36-* 与 optimize/24）
+feat/36-mock-exam-v4   1b83053 feat: 36-新增冲刺模拟卷（卷四）（40单选+7大题，聚焦17/22/29未覆盖考点）；optimize/24 全量数值核验+8项零重复+修正OPT为8
+feat/37-year-plan   （本轮，基于 1b83053 新增 37-* 与 optimize/25）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -236,7 +245,8 @@ feat/36-mock-exam-v4   （本轮，基于 f53044e 新增 36-* 与 optimize/24）
 34-冲刺背诵手册（考前7天）（第 20 轮新增）
 35-算法设计大题专项训练（第 21 轮新增）
 36-冲刺模拟卷（卷四）（第 22 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–24）
+37-408全年备考规划（第 23 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–25）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -254,7 +264,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/36-mock-exam-v4:refs/heads/feat/36-mock-exam-v4
+git push origin feat/37-year-plan:refs/heads/feat/37-year-plan
+# 之前轮次的分支同理：
+# git push origin feat/36-mock-exam-v4:refs/heads/feat/36-mock-exam-v4
 # 之前轮次的分支同理：
 # git push origin feat/35-algo-design:refs/heads/feat/35-algo-design
 # 之前轮次的分支同理：
