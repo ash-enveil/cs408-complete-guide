@@ -86,7 +86,7 @@ def compile_check(chapter_dir):
 def main():
     do_code = "--code" in sys.argv
     for subj in SUBJECTS:
-        sdir = os.path.join(ROOT, subj)
+        sdir = os.path.join(ROOT, "考研", subj)
         if not os.path.isdir(sdir):
             continue
         for ch in sorted(os.listdir(sdir)):
