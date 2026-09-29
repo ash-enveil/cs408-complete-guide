@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 35 轮，feat/49-choice-quiz6）做了什么
+## 本轮（第 36 轮，feat/50-mock-exam-v8）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/50-mock-exam-v8`（从 `feat/49-choice-quiz6` 切出；master、feat/15–49 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **50-冲刺模拟卷（卷八）**（5 个文件：README + 全真卷（40单选+7大题 62-68）+ 选择题解析 + 大题采分点 + 答题卡模板）——**第八套全真卷**，与 17/22/29/36/42/44/47 构成八套卷体系，聚焦前七套未覆盖大题（折半判定树 ASL=3.0/中缀转后缀求值 10/海明码 0110011+位5纠错/进程调度三算法 4.75-4.00-8.25/CLOCK 缺页9/最长前缀匹配/SCAN 331），7 项大题数据零重复 | `50-冲刺模拟卷（卷八）/` |
+| 优化已生成内容 | 新增 **optimize/38**：10 项数值脚本核验通过（判定树 ASL/海明码 syndrome/调度甘特图/CLOCK/SCAN）；49-* 勘误 3 项不回归抽查通过；初稿修正 1 处（65 SJF 平均等待=4.00） | `optimize-已有内容优化修订/` |
+
+## 第 35 轮（feat/49-choice-quiz6）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -321,7 +329,8 @@ feat/45-oj-practice3   c410c6e feat: 45-新增复试机试真题模拟（卷三�
 feat/46-choice-quiz5   540833f feat: 46-新增高频选择题速刷（卷五）（60题四科各15，五卷速刷体系补全）；optimize/34 数值核验+修正OS13
 feat/47-mock-exam-v7   cf17a1a feat: 47-新增冲刺模拟卷（卷七）（40单选+7大题第七套全真卷，7项零重复）；optimize/35 数值核验+修正ASL
 feat/48-oj-practice4   d3dc226 feat: 48-新增复试机试真题模拟（卷四）（12道OJ题高精度/并查集/堆/编辑距离/Floyd/二分答案/双指针/区间贪心，样例12/12）；optimize/36 复核
-feat/49-choice-quiz6   （本轮，基于 d3dc226 新增 49-* 与 optimize/37）
+feat/49-choice-quiz6   e9e50c4 feat: 49-新增高频选择题速刷（卷六）（60题四科各15冷门补漏，线索二叉树/B+树/CLOCK/DNS/VLAN等新考点）；optimize/37 数值核验
+feat/50-mock-exam-v8   （本轮，基于 e9e50c4 新增 50-* 与 optimize/38）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -366,7 +375,8 @@ feat/49-choice-quiz6   （本轮，基于 d3dc226 新增 49-* 与 optimize/37）
 47-冲刺模拟卷（卷七）（第 33 轮新增）
 48-复试机试真题模拟（卷四）（第 34 轮新增）
 49-高频选择题速刷（卷六）（第 35 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–37）
+50-冲刺模拟卷（卷八）（第 36 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–38）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -384,7 +394,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/49-choice-quiz6:refs/heads/feat/49-choice-quiz6
+git push origin feat/50-mock-exam-v8:refs/heads/feat/50-mock-exam-v8
+# 之前轮次的分支同理：
+# git push origin feat/49-choice-quiz6:refs/heads/feat/49-choice-quiz6
 # 之前轮次的分支同理：
 # git push origin feat/48-oj-practice4:refs/heads/feat/48-oj-practice4
 # 之前轮次的分支同理：
