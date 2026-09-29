@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 17 轮，feat/31-cross-chapter）做了什么
+## 本轮（第 18 轮，feat/32-oj-practice）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/32-oj-practice`（从 `feat/31-cross-chapter` 切出；master、feat/15–31 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **32-复试机试真题模拟（OJ风格）**（6 个文件：README + 链表栈队列 + 树图 + 查找排序DP + 综合进阶 + 评测要点）——**12 道全新 OJ 风格编程题**（每题含题目/输入输出/样例/思路/满分 C 代码），与 30 代码手册形成「代码库→实战刷题」闭环 | `32-复试机试真题模拟（OJ风格）/` |
+| 优化已生成内容 | 新增 **optimize/20**：31-* 关键数值抽查通过；32-* 12 段代码 gcc 编译运行 + 样例断言 12/12 通过（修正题 2 题面样例笔误） | `optimize-已有内容优化修订/` |
+
+## 第 17 轮（feat/31-cross-chapter）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -159,7 +167,8 @@ feat/27-30day-plan   83ba594 feat: 27-新增考前30天冲刺执行计划（逐�
 feat/28-speed-mc   d57b764 feat: 28-新增高频选择题速刷（3套60题全新+解析+查漏表）；optimize/16 复核27-*口径并核验28-*零重复
 feat/29-mock-exam-v3   ab8a94b feat: 29-新增冲刺模拟卷（卷三）（40单选+7大题全新卷，与17/22/28零重复）；optimize/17 复核28-*并全量核验29-*数值
 feat/30-code-handbook   db3429f feat: 30-新增核心算法代码手册（C语言）（23段可运行代码，与21/25/29互补）；optimize/18 编译验证30-*并勘误29-卷三题2（KMP next[5]=3）
-feat/31-cross-chapter   （本轮，基于 db3429f 新增 31-* 与 optimize/19）
+feat/31-cross-chapter   c8d4a71 feat: 31-新增跨章节综合题专项训练（8道全新综合大题+解析，与21/29互补）；optimize/19 复核30-*输出并全量核验31-*数值
+feat/32-oj-practice   （本轮，基于 c8d4a71 新增 32-* 与 optimize/20）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -186,7 +195,8 @@ feat/31-cross-chapter   （本轮，基于 db3429f 新增 31-* 与 optimize/19�
 29-冲刺模拟卷（卷三）（第 15 轮新增）
 30-核心算法代码手册（C语言）（第 16 轮新增）
 31-跨章节综合题专项训练（第 17 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–19）
+32-复试机试真题模拟（OJ风格）（第 18 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–20）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -204,7 +214,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/31-cross-chapter:refs/heads/feat/31-cross-chapter
+git push origin feat/32-oj-practice:refs/heads/feat/32-oj-practice
+# 之前轮次的分支同理：
+# git push origin feat/31-cross-chapter:refs/heads/feat/31-cross-chapter
 # 之前轮次的分支同理：
 # git push origin feat/30-code-handbook:refs/heads/feat/30-code-handbook
 # 之前轮次的分支同理：
