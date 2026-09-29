@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 21 轮，feat/35-algo-design）做了什么
+## 本轮（第 22 轮，feat/36-mock-exam-v4）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/36-mock-exam-v4`（从 `feat/35-algo-design` 切出；master、feat/15–35 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **36-冲刺模拟卷（卷四）**（4 个文件：README + 全真卷 + 选择解析 + 大题解析）——**第四套全新全真卷（40 单选 80 分 + 7 大题 70 分）**，聚焦 17/22/29 未覆盖考点（B+树/平方探测/多级反馈队列/IPv6 压缩/最长前缀/段页式等） | `36-冲刺模拟卷（卷四）/` |
+| 优化已生成内容 | 新增 **optimize/24**：卷四全部数值脚本核验通过；**8 项关键数据与 17/22/29 三卷零重复**；初稿修正 3 处（OPT 11→8、next 数组、表述规范） | `optimize-已有内容优化修订/` |
+
+## 第 21 轮（feat/35-algo-design）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -195,7 +203,8 @@ feat/31-cross-chapter   c8d4a71 feat: 31-新增跨章节综合题专项训练（
 feat/32-oj-practice   37149ec feat: 32-新增复试机试真题模拟（OJ风格）（12道全新编程题+满分代码，与30手册闭环）；optimize/20 编译验证32-*并修正题2样例
 feat/33-interview-qa   2f1ef0e feat: 33-新增复试面试与英语口语题库（60道专业课问答+30道英语口语+流程避坑，与19互补）；optimize/21 验证32-*边界用例并抽查33-*口径
 feat/34-recitation   bbdd693 feat: 34-新增冲刺背诵手册（考前7天）（140条结论式精华+7天安排+60组易混表）；optimize/22 抽查33-*并全量交叉核验34-*口径
-feat/35-algo-design   （本轮，基于 bbdd693 新增 35-* 与 optimize/23）
+feat/35-algo-design   f53044e feat: 35-新增算法设计大题专项训练（20道手写算法题+伪代码+复杂度+采分点）；optimize/23 独立验证35-*算法20/20并抽查34-*
+feat/36-mock-exam-v4   （本轮，基于 f53044e 新增 36-* 与 optimize/24）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -226,7 +235,8 @@ feat/35-algo-design   （本轮，基于 bbdd693 新增 35-* 与 optimize/23）
 33-复试面试与英语口语题库（第 19 轮新增）
 34-冲刺背诵手册（考前7天）（第 20 轮新增）
 35-算法设计大题专项训练（第 21 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–23）
+36-冲刺模拟卷（卷四）（第 22 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–24）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -244,7 +254,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/35-algo-design:refs/heads/feat/35-algo-design
+git push origin feat/36-mock-exam-v4:refs/heads/feat/36-mock-exam-v4
+# 之前轮次的分支同理：
+# git push origin feat/35-algo-design:refs/heads/feat/35-algo-design
 # 之前轮次的分支同理：
 # git push origin feat/34-recitation:refs/heads/feat/34-recitation
 # 之前轮次的分支同理：
