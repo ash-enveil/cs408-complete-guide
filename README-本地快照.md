@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 41 轮，feat/55-choice-quiz8）做了什么
+## 本轮（第 42 轮，feat/56-mock-exam-v10）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/56-mock-exam-v10`（从 `feat/55-choice-quiz8` 切出；master、feat/15–55 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **56-冲刺模拟卷（卷十）**（5 个文件：README + 全真卷（40单选+7大题 76-82）+ 选择题解析 + 大题采分点 + 答题卡模板）——**第十套全真卷**，与 42/44/47/50/53 构成十套卷体系，聚焦前九套未覆盖大题（Dijkstra 逐步表 A→F=8/二路归并 4 趟全过程/拉链散列 ASL=1.3/磁盘旋转延迟 4.17ms+读磁道 18.5ms/死锁资源分配图化简判定/CSMA-CD 最短帧 25B/CIDR 路由聚合 10.1.4.0/22），7 项大题数据零重复 | `56-冲刺模拟卷（卷十）/` |
+| 优化已生成内容 | 新增 **optimize/44**：7 道大题数值脚本核验通过；55-* 勘误 3 项不回归抽查通过；初稿修正 2 处（拉链 ASL=1.3、CSMA-CD 最短帧容差） | `optimize-已有内容优化修订/` |
+
+## 第 41 轮（feat/55-choice-quiz8）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -375,7 +383,8 @@ feat/51-oj-practice5   11f6778 feat: 51-新增复试机试真题模拟（卷五�
 feat/52-choice-quiz7   e772cc2 feat: 52-新增高频选择题速刷（卷七）（60题四科各15真题易错+计算速算，循环队列/总线带宽/停等利用率等11道计算题）；optimize/40 数值核验
 feat/53-mock-exam-v9   1fc6fef feat: 53-新增冲刺模拟卷（卷九）（40单选+7大题第九套全真卷，分块查找/排序过程/浮点加减/寻址/可变分区/分页转换/窗口计算，7项零重复）；optimize/41 数值核验
 feat/54-oj-practice6   cc88d5f feat: 54-新增复试机试真题模拟（卷六）（12道OJ题链地址哈希/层序/Prim/负环/完全背包/公共子串/字符串哈希/Kadane/找零/最小栈/BST第K小，样例12/12）；optimize/42 复核
-feat/55-choice-quiz8   （本轮，基于 cc88d5f 新增 55-* 与 optimize/43）
+feat/55-choice-quiz8   cba105d feat: 55-新增高频选择题速刷（卷八）（60题四科各15一战高频易错+陷阱识别，11道计算核验线索二叉树/快排最坏/IEEE754/直接映射/流水线/银行家/SCAN/慢启动/IP分片）；optimize/43 复核
+feat/56-mock-exam-v10   （本轮，基于 cba105d 新增 56-* 与 optimize/44）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -426,7 +435,8 @@ feat/55-choice-quiz8   （本轮，基于 cc88d5f 新增 55-* 与 optimize/43）
 53-冲刺模拟卷（卷九）（第 39 轮新增）
 54-复试机试真题模拟（卷六）（第 40 轮新增）
 55-高频选择题速刷（卷八）（第 41 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–43）
+56-冲刺模拟卷（卷十）（第 42 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–44）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -444,7 +454,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/55-choice-quiz8:refs/heads/feat/55-choice-quiz8
+git push origin feat/56-mock-exam-v10:refs/heads/feat/56-mock-exam-v10
+# 之前轮次的分支同理：
+# git push origin feat/55-choice-quiz8:refs/heads/feat/55-choice-quiz8
 # 之前轮次的分支同理：
 # git push origin feat/54-oj-practice6:refs/heads/feat/54-oj-practice6
 # 之前轮次的分支同理：
