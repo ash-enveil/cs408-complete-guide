@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 47 轮，feat/61-choice-quiz10）做了什么
+## 本轮（第 48 轮，feat/62-oj-practice9）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/62-oj-practice9`（从 `feat/61-choice-quiz10` 切出；master、feat/15–61 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **62-复试机试真题模拟（卷九）**（7 个文件：README + 线性结构与栈/树与图论/字符串与Trie/数学与数论 4 册 + 综合进阶 + 满分代码）——**第九卷机试**，与 32/41/45/48/51/54/57/60 构成机试九卷体系，12 道 OJ 题覆盖重排链表/直方图最大矩形/接雨水/二叉树右视图/Tarjan 割点/匈牙利匹配/最大异或对/最小循环节/Z 算法/数位 DP/欧拉函数/模逆元，与前八卷 96 题题型零重复 | `62-复试机试真题模拟（卷九）/` |
+| 优化已生成内容 | 新增 **optimize/50**：12 段 C 代码 gcc -O2 -Wall -Wextra 编译零警告 + 38 组样例断言 38/38 通过（含从 06-满分代码回读提取重编译验证）；61-* 勘误 4 项不回归抽查通过（哈夫曼 2.20/EAT 1.425/磁盘地址/Kruskal 16）；初稿修正 3 处（p1 head 未初始化、p8/p9 补 stdlib.h、p9 z[i] 未初始化） | `optimize-已有内容优化修订/` |
+
+## 第 47 轮（feat/61-choice-quiz10）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -429,7 +437,8 @@ feat/57-oj-practice7   af75fb1 feat: 57-新增复试机试真题模拟（卷七�
 feat/58-choice-quiz9   c73d0e2 feat: 58-新增高频选择题速刷（卷九）（60题四科各15压轴计算+易混终极辨析，11道压轴计算AVL/基数/哈夫曼/线性探测/EAT/加速比/4框置换/银行家/拥塞/子网）；optimize/46 复核
 feat/59-mock-exam-v11   （基于 c73d0e2 新增 59-* 与 optimize/47）
 feat/60-oj-practice8   ba00be3 feat: 60-新增复试机试真题模拟（卷八）（12道OJ线段树/树状数组/Trie/0-1 BFS/食物链/Tarjan/树形DP/状压TSP/多重背包/CRT/LRU/重心，样例12/12）；optimize/48 复核
-feat/61-choice-quiz10   （本轮，基于 ba00be3 新增 61-* 与 optimize/49）
+feat/61-choice-quiz10   3775ecb feat: 61-新增高频选择题速刷（卷十）60题（四科各15压轴计算+易混辨析，12道压轴计算核验）；optimize/49 复核
+feat/62-oj-practice9   （本轮，基于 3775ecb 新增 62-* 与 optimize/50）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -486,7 +495,8 @@ feat/61-choice-quiz10   （本轮，基于 ba00be3 新增 61-* 与 optimize/49�
 59-冲刺模拟卷（卷十一）（第 45 轮新增）
 60-复试机试真题模拟（卷八）（第 46 轮新增）
 61-高频选择题速刷（卷十）（第 47 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–49）
+62-复试机试真题模拟（卷九）（第 48 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–50）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -504,7 +514,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/61-choice-quiz10:refs/heads/feat/61-choice-quiz10
+git push origin feat/62-oj-practice9:refs/heads/feat/62-oj-practice9
+# 之前轮次的分支同理：
+# git push origin feat/61-choice-quiz10:refs/heads/feat/61-choice-quiz10
 # 之前轮次的分支同理：
 # git push origin feat/60-oj-practice8:refs/heads/feat/60-oj-practice8
 # 之前轮次的分支同理：
