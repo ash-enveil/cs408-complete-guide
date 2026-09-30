@@ -409,6 +409,8 @@
       <div class="legend-item"><span class="legend-box" style="background:#7f1d1d"></span>flush 冲刷</div>
     </div>
 
+    <div class="current-banner" id="currentBanner" style="display:none"></div>
+
     <div class="grids-wrap" id="gridsWrap">
       <!-- 时空图由 JS 动态生成 -->
     </div>
@@ -816,6 +818,7 @@ function renderDesc() {
 /* ========== 更新进度信息 ========== */
 function renderBanner() {
   const banner = document.getElementById('currentBanner');
+  if (!banner) return; // 元素缺失时跳过,不阻断其余渲染
   const sc = getCurrentScenario();
   if (!sc || state.cycle === 0) { banner.style.display = 'none'; return; }
   banner.style.display = 'flex';
