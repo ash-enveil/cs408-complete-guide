@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 45 轮，feat/59-mock-exam-v11）做了什么
+## 本轮（第 46 轮，feat/60-oj-practice8）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/60-oj-practice8`（从 `feat/59-mock-exam-v11` 切出；master、feat/15–59 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **60-复试机试真题模拟（卷八）**（7 个文件：README + 高级数据结构/图论进阶/DP 进阶/数论与设计 4 册 + 综合进阶 + 满分代码）——**第八卷机试**，与 32/41/45/48/51/54/57 构成机试八卷体系，12 道 OJ 题覆盖线段树/树状数组/Trie/0-1 BFS/带权并查集/Tarjan 强连通/树形 DP/状压 TSP/多重背包/中国剩余定理/LRU 缓存/树的重心，与前七卷题型零重复 | `60-复试机试真题模拟（卷八）/` |
+| 优化已生成内容 | 新增 **optimize/48**：12 段 C 代码 gcc -O2 -Wall -Wextra 编译零警告 + 12 组样例断言 12/12 通过；59-* 勘误 4 项独立重算不回归通过；初稿修正 2 处（题 7 换树形 DP 消除与 41 卷「石子合并」同名歧义、scanf 返回值检查实现真零警告） | `optimize-已有内容优化修订/` |
+
+## 第 45 轮（feat/59-mock-exam-v11）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -411,7 +419,8 @@ feat/55-choice-quiz8   cba105d feat: 55-新增高频选择题速刷（卷八）�
 feat/56-mock-exam-v10   9c57e76 feat: 56-新增冲刺模拟卷（卷十）（40单选+7大题第十套全真卷，Dijkstra/二路归并/拉链散列/磁盘时间/死锁化简/CSMA-CD/路由聚合，7项零重复）；optimize/44 数值核验
 feat/57-oj-practice7   af75fb1 feat: 57-新增复试机试真题模拟（卷七）（12道OJ题后序重建/镜像/直径/AVL/SPFA/股票/最大正方形/约瑟夫公式/区间覆盖/哈夫曼WPL/螺旋矩阵/中缀求值，样例12/12）；optimize/45 复核
 feat/58-choice-quiz9   c73d0e2 feat: 58-新增高频选择题速刷（卷九）（60题四科各15压轴计算+易混终极辨析，11道压轴计算AVL/基数/哈夫曼/线性探测/EAT/加速比/4框置换/银行家/拥塞/子网）；optimize/46 复核
-feat/59-mock-exam-v11   （本轮，基于 c73d0e2 新增 59-* 与 optimize/47）
+feat/59-mock-exam-v11   （基于 c73d0e2 新增 59-* 与 optimize/47）
+feat/60-oj-practice8    （本轮，基于 7496555 新增 60-* 与 optimize/48）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -466,7 +475,8 @@ feat/59-mock-exam-v11   （本轮，基于 c73d0e2 新增 59-* 与 optimize/47�
 57-复试机试真题模拟（卷七）（第 43 轮新增）
 58-高频选择题速刷（卷九）（第 44 轮新增）
 59-冲刺模拟卷（卷十一）（第 45 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–47）
+60-复试机试真题模拟（卷八）（第 46 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–48）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -484,7 +494,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/59-mock-exam-v11:refs/heads/feat/59-mock-exam-v11
+git push origin feat/60-oj-practice8:refs/heads/feat/60-oj-practice8
+# 之前轮次的分支同理：
+# git push origin feat/59-mock-exam-v11:refs/heads/feat/59-mock-exam-v11
 # 之前轮次的分支同理：
 # git push origin feat/58-choice-quiz9:refs/heads/feat/58-choice-quiz9
 # 之前轮次的分支同理：
