@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 51 轮，feat/65-choice-quiz11）做了什么
+## 本轮（第 52 轮，feat/66-mock-exam-v13）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/66-mock-exam-v13`（从 `feat/65-choice-quiz11` 切出；master、feat/15–65 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **66-冲刺模拟卷（卷十三）**（5 个文件：README + 全真模拟卷 + 选择解析 + 大题答案 + 答题卡）——**第十三套模拟卷**，40 单选（四科各 10）+ 7 大题（97–103）；大题考点首次入卷：平方探测散列表（ASL 11/7）/并查集（按秩+路径压缩）/图 BFS 遍历（A B C D E F）/多级反馈队列（平均周转 8.4）/混合索引文件（64MB+261KB）/补码溢出判断（变形补码 01→正溢出）/TCP 三次握手（1000/5000→1001/5001）；12 项计算脚本核验；单选含 TLB EAT 20ns/Cache 14ns/香农 21dB/FAT 16TB 等易混计算 | `66-冲刺模拟卷（卷十三）/` |
+| 优化已生成内容 | 新增 **optimize/54**：12 项计算核验（初稿修正 3 处：单选 12 选项补 4.25、README 平方探测口径、98 题整体换题）；与 12 套模拟卷大题 grep 零重复（发现 29/36 卷已考 BST 删除 → 98 题换并查集）；65-* 勘误 4 项不回归抽查通过（Prim 重算/LRU 10/CRC 110/SJF 6.5） | `optimize-已有内容优化修订/` |
+
+## 第 51 轮（feat/65-choice-quiz11）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -465,7 +473,8 @@ feat/61-choice-quiz10   3775ecb feat: 61-新增高频选择题速刷（卷十）
 feat/62-oj-practice9   227953a feat: 62-新增复试机试真题模拟（卷九）12道OJ题（…）；optimize/50 复核
 feat/63-mock-exam-v12   2f6756a feat: 63-新增冲刺模拟卷（卷十二）40单选+大题90-96（…）；optimize/51 复核
 feat/64-oj-practice10   7489cae feat: 64-新增复试机试真题模拟（卷十）12道OJ题（…）；optimize/52 复核
-feat/65-choice-quiz11   （本轮，基于 7489cae 新增 65-* 与 optimize/53）
+feat/65-choice-quiz11   6bfe281 feat: 65-新增高频选择题速刷（卷十一）60题（四科各15，28项计算核验）；optimize/53 复核
+feat/66-mock-exam-v13   （本轮，基于 6bfe281 新增 66-* 与 optimize/54）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -526,7 +535,8 @@ feat/65-choice-quiz11   （本轮，基于 7489cae 新增 65-* 与 optimize/53�
 63-冲刺模拟卷（卷十二）（第 49 轮新增）
 64-复试机试真题模拟（卷十）（第 50 轮新增）
 65-高频选择题速刷（卷十一）（第 51 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–53）
+66-冲刺模拟卷（卷十三）（第 52 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–54）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -544,7 +554,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/65-choice-quiz11:refs/heads/feat/65-choice-quiz11
+git push origin feat/66-mock-exam-v13:refs/heads/feat/66-mock-exam-v13
+# 之前轮次的分支同理：
+# git push origin feat/65-choice-quiz11:refs/heads/feat/65-choice-quiz11
 # 之前轮次的分支同理：
 # git push origin feat/64-oj-practice10:refs/heads/feat/64-oj-practice10
 # 之前轮次的分支同理：
