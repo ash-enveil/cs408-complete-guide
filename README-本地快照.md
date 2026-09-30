@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 42 轮，feat/56-mock-exam-v10）做了什么
+## 本轮（第 43 轮，feat/57-oj-practice7）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/57-oj-practice7`（从 `feat/56-mock-exam-v10` 切出；master、feat/15–56 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **57-复试机试真题模拟（卷七）**（7 个文件：README + 5 个专题 + 满分代码）——**第七卷机试**，与 32/41/45/48/51/54 构成机试七卷体系，12 道 OJ 题覆盖后序重建/镜像/直径/AVL 实现/SPFA/买卖股票/最大正方形/约瑟夫公式/区间覆盖/哈夫曼 WPL/螺旋矩阵/中缀求值，与前六卷题型零重复 | `57-复试机试真题模拟（卷七）/` |
+| 优化已生成内容 | 新增 **optimize/45**：12 段 C 代码 gcc 编译零警告 + 15 组样例断言 12/12 通过；56-* 勘误 4 项不回归抽查通过；执行修正 3 处（AVL 全局 idx/区间覆盖 stdlib/哈夫曼输入管道） | `optimize-已有内容优化修订/` |
+
+## 第 42 轮（feat/56-mock-exam-v10）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -384,7 +392,8 @@ feat/52-choice-quiz7   e772cc2 feat: 52-新增高频选择题速刷（卷七）�
 feat/53-mock-exam-v9   1fc6fef feat: 53-新增冲刺模拟卷（卷九）（40单选+7大题第九套全真卷，分块查找/排序过程/浮点加减/寻址/可变分区/分页转换/窗口计算，7项零重复）；optimize/41 数值核验
 feat/54-oj-practice6   cc88d5f feat: 54-新增复试机试真题模拟（卷六）（12道OJ题链地址哈希/层序/Prim/负环/完全背包/公共子串/字符串哈希/Kadane/找零/最小栈/BST第K小，样例12/12）；optimize/42 复核
 feat/55-choice-quiz8   cba105d feat: 55-新增高频选择题速刷（卷八）（60题四科各15一战高频易错+陷阱识别，11道计算核验线索二叉树/快排最坏/IEEE754/直接映射/流水线/银行家/SCAN/慢启动/IP分片）；optimize/43 复核
-feat/56-mock-exam-v10   （本轮，基于 cba105d 新增 56-* 与 optimize/44）
+feat/56-mock-exam-v10   9c57e76 feat: 56-新增冲刺模拟卷（卷十）（40单选+7大题第十套全真卷，Dijkstra/二路归并/拉链散列/磁盘时间/死锁化简/CSMA-CD/路由聚合，7项零重复）；optimize/44 数值核验
+feat/57-oj-practice7   （本轮，基于 9c57e76 新增 57-* 与 optimize/45）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -436,7 +445,8 @@ feat/56-mock-exam-v10   （本轮，基于 cba105d 新增 56-* 与 optimize/44�
 54-复试机试真题模拟（卷六）（第 40 轮新增）
 55-高频选择题速刷（卷八）（第 41 轮新增）
 56-冲刺模拟卷（卷十）（第 42 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–44）
+57-复试机试真题模拟（卷七）（第 43 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–45）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -454,7 +464,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/56-mock-exam-v10:refs/heads/feat/56-mock-exam-v10
+git push origin feat/57-oj-practice7:refs/heads/feat/57-oj-practice7
+# 之前轮次的分支同理：
+# git push origin feat/56-mock-exam-v10:refs/heads/feat/56-mock-exam-v10
 # 之前轮次的分支同理：
 # git push origin feat/55-choice-quiz8:refs/heads/feat/55-choice-quiz8
 # 之前轮次的分支同理：
