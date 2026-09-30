@@ -3,7 +3,15 @@
 > 本目录是定时任务「CS408仓库每日自动补全」的**本地落盘快照**。
 > 因当前运行环境无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话），按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 46 轮，feat/60-oj-practice8）做了什么
+## 本轮（第 47 轮，feat/61-choice-quiz10）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/61-choice-quiz10`（从 `feat/60-oj-practice8` 切出；master、feat/15–60 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **61-高频选择题速刷（卷十）**（6 个文件：README + 四科各 15 题 + 解析自评）——**第十卷选择速刷**，主题「冲刺综合+终极计算」，60 题全新，12 道压轴计算脚本核验（哈夫曼平均码长 2.20/三对角压缩 8/Kruskal 总权 16/分块查找 ASL 31/单精度最大数 3.40e38/两级 Cache EAT 1.43ns/四体交叉 87.5ns/直接映射缺失 7/抢占式优先级 5.33/磁盘地址换算/香农 30kbps/最小帧长 62.5B）；两批全仓 grep 零重复核查后初稿修正 4 处（朴素匹配→Kruskal、判定树→分块查找、间址周期→控制冒险、独立编址→重合法） | `61-高频选择题速刷（卷十）/` |
+| 优化已生成内容 | 新增 **optimize/49**：12 道压轴计算脚本核验 + 60/60 答案覆盖终检 + 58-* 勘误 4 项不回归抽查通过（哈夫曼 263/线性探测 2.5//26 子网 62/AVL 旋转 4 高 3）+ 初稿修正 4 处 | `optimize-已有内容优化修订/` |
+
+## 第 46 轮（feat/60-oj-practice8）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -420,7 +428,8 @@ feat/56-mock-exam-v10   9c57e76 feat: 56-新增冲刺模拟卷（卷十）（40�
 feat/57-oj-practice7   af75fb1 feat: 57-新增复试机试真题模拟（卷七）（12道OJ题后序重建/镜像/直径/AVL/SPFA/股票/最大正方形/约瑟夫公式/区间覆盖/哈夫曼WPL/螺旋矩阵/中缀求值，样例12/12）；optimize/45 复核
 feat/58-choice-quiz9   c73d0e2 feat: 58-新增高频选择题速刷（卷九）（60题四科各15压轴计算+易混终极辨析，11道压轴计算AVL/基数/哈夫曼/线性探测/EAT/加速比/4框置换/银行家/拥塞/子网）；optimize/46 复核
 feat/59-mock-exam-v11   （基于 c73d0e2 新增 59-* 与 optimize/47）
-feat/60-oj-practice8    （本轮，基于 7496555 新增 60-* 与 optimize/48）
+feat/60-oj-practice8   ba00be3 feat: 60-新增复试机试真题模拟（卷八）（12道OJ线段树/树状数组/Trie/0-1 BFS/食物链/Tarjan/树形DP/状压TSP/多重背包/CRT/LRU/重心，样例12/12）；optimize/48 复核
+feat/61-choice-quiz10   （本轮，基于 ba00be3 新增 61-* 与 optimize/49）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -476,7 +485,8 @@ feat/60-oj-practice8    （本轮，基于 7496555 新增 60-* 与 optimize/48�
 58-高频选择题速刷（卷九）（第 44 轮新增）
 59-冲刺模拟卷（卷十一）（第 45 轮新增）
 60-复试机试真题模拟（卷八）（第 46 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–48）
+61-高频选择题速刷（卷十）（第 47 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–49）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -494,7 +504,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/60-oj-practice8:refs/heads/feat/60-oj-practice8
+git push origin feat/61-choice-quiz10:refs/heads/feat/61-choice-quiz10
+# 之前轮次的分支同理：
+# git push origin feat/60-oj-practice8:refs/heads/feat/60-oj-practice8
 # 之前轮次的分支同理：
 # git push origin feat/59-mock-exam-v11:refs/heads/feat/59-mock-exam-v11
 # 之前轮次的分支同理：
