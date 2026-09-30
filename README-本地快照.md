@@ -4,7 +4,16 @@
 > **推送状态更新（第 52 轮起）**：第 52 轮起运行环境具备 GitHub 凭据，已成功推送本地全部分支（第 52 轮含 49 条历史分支补推 + feat/66-mock-exam-v13）；第 53 轮起每轮分支均直接推送成功。下方历史轮次的"未能推送/待 push"记录为当时环境事实，均已闭合。
 > 早期轮次曾因无法连接远程私有仓库（无 SSH 密钥 / GITHUB_TOKEN 无效 / GitHub MCP 工具不可用 / 仓库需认证 / 浏览器无登录会话）按任务约定「上传不上去先存进本地」执行。
 
-## 本轮（第 53 轮，feat/67-oj-practice11）做了什么
+## 本轮（第 54 轮，feat/68-choice-quiz12）做了什么
+
+| 类别 | 交付 | 位置 |
+|---|---|---|
+| 创建分支（不影响其他分支） | `feat/68-choice-quiz12`（从 `feat/67-oj-practice11` 切出；master、feat/15–67 均未改动） | 本仓库 git 分支 |
+| 拓展方向+拓展内容 | 新增顶层目录 **68-高频选择题速刷（卷十二）**（6 个文件：README + 四科各 15 题 + 解析自评）——**第十二卷选择速刷**，主题「冲刺查漏补缺+概念辨析 III」；60 题全新，20 项计算脚本核验（后缀 −5/循环队列 3/叶子 7/哈夫曼 1.75/分块 22/归并 5 趟/补码 11111100/IEEE754 −3.0/Tag 10/吞吐 200M/芯片 16 片/SJF 5.0/死锁 9/页表 16B/LRU 5/香农 29.9k/奈奎斯特 24k/帧长 125B//28 子网/慢开始 6 RTT）；与十一个速刷卷 660 题数值组合零重复（Kruskal 选边/SCAN 总移动/单缓冲/银行家首次入速刷） | `68-高频选择题速刷（卷十二）/` |
+| 优化已生成内容 | 新增 **optimize/56**：20 项计算脚本核验（初稿修正 2 处：DS9 Kruskal 选项歧义、DS10 链地址数据全同余）；与 660 题零重复核查（6 处数字命中逐条研判为通用数字/干扰项）；67-* 勘误 4 项不回归抽查通过（旋转数组/N皇后/区间素数/下一个排列，从 06 册回读重编译） | `optimize-已有内容优化修订/` |
+| 推送 | `feat/68-choice-quiz12` 直接 push 远程 | 远程 https://github.com/Lili-art-user/cs408-complete-guide |
+
+## 第 53 轮（feat/67-oj-practice11）做了什么
 
 | 类别 | 交付 | 位置 |
 |---|---|---|
@@ -486,7 +495,8 @@ feat/63-mock-exam-v12   2f6756a feat: 63-新增冲刺模拟卷（卷十二）40�
 feat/64-oj-practice10   7489cae feat: 64-新增复试机试真题模拟（卷十）12道OJ题（…）；optimize/52 复核
 feat/65-choice-quiz11   6bfe281 feat: 65-新增高频选择题速刷（卷十一）60题（四科各15，28项计算核验）；optimize/53 复核
 feat/66-mock-exam-v13   9ae9319 feat: 66-新增冲刺模拟卷（卷十三）40单选+7大题97-103（12项计算核验）；optimize/54 复核
-feat/67-oj-practice11   （本轮，基于 9ae9319 新增 67-* 与 optimize/55）
+feat/67-oj-practice11   d3b77e9 feat: 67-新增复试机试真题模拟（卷十一）12道OJ题（编译零警告+24断言）；optimize/55 复核
+feat/68-choice-quiz12  （本轮，基于 d3b77e9 新增 68-* 与 optimize/56）
 ```
 
 ## 仓库当前已知结构（供参考，来自历史执行记录）
@@ -549,7 +559,8 @@ feat/67-oj-practice11   （本轮，基于 9ae9319 新增 67-* 与 optimize/55�
 65-高频选择题速刷（卷十一）（第 51 轮新增）
 66-冲刺模拟卷（卷十三）（第 52 轮新增）
 67-复试机试真题模拟（卷十一）（第 53 轮新增）
-optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–55）
+68-高频选择题速刷（卷十二）（第 54 轮新增）
+optimize-已有内容优化修订（第 1 轮起持续累积：公式总表 / 体检清单 / 真题考点复核清单 / 时间线优化执行版 / 复核与勘误清单 05–56）
 ```
 
 ## 如何合入远程仓库（两种方式任选）
@@ -567,7 +578,9 @@ git push origin master
 **方式 B**：直接推送本快照分支（在 GitHub 上新建同名分支，不影响 master）：
 
 ```bash
-git push origin feat/67-oj-practice11:refs/heads/feat/67-oj-practice11
+git push origin feat/68-choice-quiz12:refs/heads/feat/68-choice-quiz12
+# 之前轮次的分支同理：
+# git push origin feat/67-oj-practice11:refs/heads/feat/67-oj-practice11
 # 之前轮次的分支同理：
 # git push origin feat/66-mock-exam-v13:refs/heads/feat/66-mock-exam-v13
 # 之前轮次的分支同理：
