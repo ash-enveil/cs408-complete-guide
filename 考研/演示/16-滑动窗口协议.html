@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>滑动窗口协议可视化（停等/GBN/SR）</title>
+<style>
+  /* ====== 全局样式：深色主题 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.82rem;
+    margin-bottom: 14px;
+  }
+
+  /* ====== 顶部 Tab 切换三种协议 ====== */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .tab {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .tab:hover { border-color: #60a5fa; color: #60a5fa; }
+  .tab.active {
+    background: #3b82f6;
+    color: #fff;
+    border-color: #3b82f6;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+  }
+
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #fbbf24;
+    font-size: 0.95rem;
+    font-weight: bold;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed #475569;
+  }
+
+  /* ====== 配置项 ====== */
+  .params {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+  }
+  .param-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 4px 6px;
+    border-radius: 5px;
+    width: 70px;
+    font-size: 0.85rem;
+  }
+  .param-item input:focus { outline: none; border-color: #60a5fa; }
+  .param-item input[type="text"] { width: 120px; }
+
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+  }
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+  }
+  .speed-control input[type="range"] { width: 110px; accent-color: #60a5fa; }
+
+  /* ====== 窗口条（发送方/接收方） ====== */
+  .window-title {
+    color: #93c5fd;
+    font-size: 0.85rem;
+    font-weight: bold;
+    margin: 10px 0 6px;
+    text-align: center;
+  }
+  .window-bar {
+    display: grid;
+    gap: 4px;
+    margin: 0 auto 4px;
+    max-width: 100%;
+  }
+  .slot {
+    border: 2px solid #334155;
+    border-radius: 6px;
+    padding: 10px 4px;
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: bold;
+    min-width: 36px;
+    transition: all 0.25s;
+    position: relative;
+  }
+  /* 发送方格子状态 */
+  .slot.s-acked   { background: #10b981; color: #fff; border-color: #10b981; }
+  .slot.s-sent    { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+  .slot.s-ready   { background: rgba(59,130,246,0.25); color: #93c5fd; border-color: #3b82f6; }
+  .slot.s-pending { background: #1e293b; color: #64748b; }
+  .slot.s-lost-mark { background: #1e293b; color: #ef4444; border-color: #ef4444; border-style: dashed; }
+  /* 接收方格子状态 */
+  .slot.r-received { background: #10b981; color: #fff; border-color: #10b981; }
+  .slot.r-buffered { background: rgba(16,185,129,0.3); color: #6ee7b7; border-color: #10b981; border-style: dashed; }
+  .slot.r-expected { background: #fbbf24; color: #1e293b; border-color: #fbbf24; }
+  .slot.r-pending  { background: #1e293b; color: #64748b; }
+  /* 窗口框标记 */
+  .slot.in-window { box-shadow: 0 0 0 2px #fbbf24 inset, 0 0 8px rgba(251,191,36,0.3); }
+  .slot.clickable { cursor: pointer; }
+  .slot.clickable:hover { transform: translateY(-2px); }
+
+  /* ====== 动画通道 ====== */
+  .channel {
+    position: relative;
+    height: 120px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    margin: 14px 0;
+    overflow: hidden;
+  }
+  .endpoint {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: #cbd5e1;
+    background: #1e293b;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #475569;
+    z-index: 2;
+  }
+  .endpoint.left  { left: 8px; color: #93c5fd; border-color: #3b82f6; }
+  .endpoint.right { right: 8px; color: #6ee7b7; border-color: #10b981; }
+  .channel-track {
+    position: absolute;
+    left: 70px;
+    right: 70px;
+    top: 0;
+    bottom: 0;
+  }
+  /* 中线 */
+  .channel-track::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #334155;
+    transform: translateY(-50%);
+  }
+  /* 报文 */
+  .packet {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 52px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: bold;
+    transition: left 0.3s linear, opacity 0.3s, transform 0.3s;
+    z-index: 1;
+    white-space: nowrap;
+  }
+  .packet.data    { background: #3b82f6; color: #fff; }
+  .packet.ack     { background: #fbbf24; color: #1e293b; }
+  .packet.lost    { background: #ef4444; color: #fff; opacity: 0.6; }
+  .packet.expired { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  /* 报文箭头 */
+  .packet.data::after {
+    content: '▶';
+    position: absolute;
+    right: -10px;
+    color: #3b82f6;
+    font-size: 0.7rem;
+  }
+  .packet.ack::after {
+    content: '◀';
+    position: absolute;
+    left: -10px;
+    color: #fbbf24;
+    font-size: 0.7rem;
+  }
+
+  /* ====== 统计指标 ====== */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  .metric {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .metric-label {
+    color: #94a3b8;
+    font-size: 0.75rem;
+    margin-bottom: 2px;
+  }
+  .metric-value {
+    color: #fbbf24;
+    font-size: 1rem;
+    font-weight: bold;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+  }
+  .metric-formula {
+    color: #64748b;
+    font-size: 0.7rem;
+    margin-top: 2px;
+  }
+
+  /* ====== 图例 ====== */
+  .legend {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 8px 0;
+    font-size: 0.78rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #cbd5e1;
+  }
+  .legend-box {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+
+  /* ====== 说明区 ====== */
+  .desc { font-size: 0.82rem; color: #cbd5e1; line-height: 1.7; }
+  .desc h3 { color: #fbbf24; font-size: 0.92rem; margin: 8px 0 4px; }
+  .desc p { margin-bottom: 6px; }
+  .desc ul { margin: 4px 0 6px 18px; }
+  .desc code {
+    background: #0f172a;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #93c5fd;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+  }
+  .desc .formula {
+    background: #0f172a;
+    padding: 6px 10px;
+    border-left: 3px solid #60a5fa;
+    margin: 4px 0;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+    color: #93c5fd;
+    border-radius: 4px;
+  }
+  .desc table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0;
+    font-size: 0.78rem;
+  }
+  .desc th, .desc td {
+    border: 1px solid #334155;
+    padding: 5px 8px;
+    text-align: center;
+  }
+  .desc th { background: #1e293b; color: #fbbf24; }
+  .desc td { color: #cbd5e1; }
+
+  .info-line {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.82rem;
+    margin-top: 8px;
+  }
+  .info-line .hl { color: #fbbf24; font-weight: bold; }
+
+  .hint {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.78rem;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+  <h1>滑动窗口协议可视化（停等/GBN/SR）</h1>
+  <div class="subtitle">SW 停等协议 · GBN 回退 N 步 · SR 选择重传</div>
+
+  <!-- 顶部 Tab：切换三种协议 -->
+  <div class="tabs">
+    <div class="tab active" data-p="SW">停等协议 SW（Ws=1）</div>
+    <div class="tab" data-p="GBN">回退 N 步 GBN</div>
+    <div class="tab" data-p="SR">选择重传 SR</div>
+  </div>
+
+  <!-- 配置面板 -->
+  <div class="panel">
+    <div class="params">
+      <div class="param-item">
+        <label>发送窗口 Ws：</label>
+        <input type="number" id="wsInput" min="1" max="8" value="1" disabled>
+      </div>
+      <div class="param-item" id="wrParam" style="display:none;">
+        <label>接收窗口 Wr：</label>
+        <input type="number" id="wrInput" min="1" max="8" value="4">
+      </div>
+      <div class="param-item">
+        <label>总分组数：</label>
+        <input type="number" id="totalInput" min="2" max="16" value="8">
+      </div>
+      <div class="param-item">
+        <label>超时（tick）：</label>
+        <input type="number" id="timeoutInput" min="3" max="20" value="6">
+      </div>
+      <div class="param-item">
+        <label>丢包序号：</label>
+        <input type="text" id="lostInput" value="2" placeholder="如 2,5">
+      </div>
+      <button class="btn green" id="btnApply">应用配置</button>
+    </div>
+    <div class="hint">提示：也可点击下方"发送方窗口"中的待发分组（蓝边框）来切换丢包标记</div>
+  </div>
+
+  <!-- 控制条 -->
+  <div class="panel">
+    <div class="controls">
+      <button class="btn green" id="btnStep">单步 ▶</button>
+      <button class="btn" id="btnPlay">自动播放</button>
+      <button class="btn gray" id="btnReset">重置</button>
+      <div class="speed-control">
+        <span>速度</span>
+        <input type="range" id="speed" min="200" max="1500" value="600" step="100">
+        <span id="speedVal">600ms</span>
+      </div>
+    </div>
+    <div class="info-line" id="infoLine">tick：<span class="hl">0</span> · 状态：就绪</div>
+  </div>
+
+  <!-- 窗口与动画区 -->
+  <div class="panel">
+    <!-- 图例 -->
+    <div class="legend">
+      <div class="legend-item"><span class="legend-box" style="background:#3b82f6"></span>发送/在途</div>
+      <div class="legend-item"><span class="legend-box" style="background:#10b981"></span>已确认/已接收</div>
+      <div class="legend-item"><span class="legend-box" style="background:#fbbf24"></span>期望接收/ACK</div>
+      <div class="legend-item"><span class="legend-box" style="background:#ef4444"></span>丢失</div>
+      <div class="legend-item"><span class="legend-box" style="background:#1e293b;border:1px solid #475569"></span>未发送/未接收</div>
+    </div>
+
+    <div class="window-title">发送方窗口（Ws=<span id="wsLabel">1</span>，序号位数 n=<span id="sndN">1</span>）</div>
+    <div class="window-bar" id="sendWindow"></div>
+
+    <div class="channel" id="channel">
+      <div class="endpoint left">发送方</div>
+      <div class="endpoint right">接收方</div>
+      <div class="channel-track" id="track"></div>
+    </div>
+
+    <div class="window-title">接收方窗口（Wr=<span id="wrLabel">1</span>）</div>
+    <div class="window-bar" id="recvWindow"></div>
+  </div>
+
+  <!-- 统计 -->
+  <div class="panel">
+    <div class="panel-title">实时统计</div>
+    <div class="metrics" id="metrics"></div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="panel">
+    <div class="panel-title">知识点说明</div>
+    <div class="desc" id="desc"></div>
+  </div>
+
+<script>
+/* ===================================================================
+ * 滑动窗口协议可视化
+ * 三种协议：SW 停等（Ws=Wr=1）/ GBN 回退 N 步（Wr=1）/ SR 选择重传（Wr>1）
+ * 模型：离散时间 tick，每 tick 报文推进 1/3 通道（3 tick 单程）
+ * =================================================================== */
+
+// 单程所需 tick 数（报文从一端到另一端）
+const TRANS_TICKS = 3;
+
+/* ========== 全局状态 ========== */
+const state = {
+  protocol: 'SW',          // 当前协议
+  Ws: 1,                   // 发送窗口大小
+  Wr: 1,                   // 接收窗口大小
+  totalPackets: 8,         // 总分组数
+  timeout: 6,              // 超时阈值（tick 数）
+  lostSet: new Set([2]),   // 丢包分组集合（仅第一次发送时丢失）
+  tick: 0,                 // 当前 tick
+  speed: 600,              // 动画间隔
+  playing: false,          // 是否自动播放
+  timer: null,             // 定时器
+  // 运行时
+  groups: [],              // 每个分组状态
+  sendBase: 0,             // 发送窗口左界（已确认的最大序号+1）
+  nextSeq: 0,              // 下一个待发送分组序号
+  rcvBase: 0,              // 接收窗口左界（期望接收的下一序号）
+  inFlight: [],            // 在途报文 [{seq, type, progress, lost, expired}]
+  stats: { sent: 0, retrans: 0, acked: 0, received: 0 }
+};
+
+/* ========== 初始化分组 ========== */
+function initGroups() {
+  state.groups = [];
+  for (let i = 0; i < state.totalPackets; i++) {
+    state.groups.push({
+      id: i,
+      sndStatus: 'pending',     // pending|sent|acked
+      rcvStatus: 'pending',     // pending|received|buffered
+      sendTime: -1,              // 最近一次发送的 tick
+      firstSent: -1             // 第一次发送的 tick
+    });
+  }
+  state.sendBase = 0;
+  state.nextSeq = 0;
+  state.rcvBase = 0;
+  state.inFlight = [];
+  state.tick = 0;
+  state.stats = { sent: 0, retrans: 0, acked: 0, received: 0 };
+}
+
+/* ========== 计算序号位数 n ========== */
+function calcSeqBits() {
+  const total = state.Ws + state.Wr;
+  let n = 1;
+  while (Math.pow(2, n) < total) n++;
+  return n;
+}
+
+/* ========== 发送报文（数据或 ACK） ========== */
+function sendPacket(seq, type) {
+  const g = state.groups[seq];
+  let lost = false;
+  if (type === 'data') {
+    // 仅第一次发送时检查 lostSet
+    if (g.firstSent < 0) {
+      lost = state.lostSet.has(seq);
+      g.firstSent = state.tick;
+      state.stats.sent++;
+    }
+    g.sndStatus = 'sent';
+    g.sendTime = state.tick;
+  }
+  state.inFlight.push({ seq, type, progress: 0, lost, expired: false });
+}
+
+/* ========== 重传分组（不算 sent，算 retrans；不丢失） ========== */
+function retransmit(seq) {
+  const g = state.groups[seq];
+  // 清除该分组旧的在途数据报文
+  state.inFlight.forEach(p => {
+    if (p.seq === seq && p.type === 'data' && !p.expired) {
+      p.expired = true; // 标记过期，渲染时淡出
+    }
+  });
+  g.sndStatus = 'sent';
+  g.sendTime = state.tick;
+  state.inFlight.push({ seq, type: 'data', progress: 0, lost: false, expired: false });
+  state.stats.retrans++;
+}
+
+/* ========== 尝试发送新分组 ========== */
+function trySendNew() {
+  // 窗口未满且还有分组待发
+  while (state.nextSeq < state.totalPackets &&
+         state.nextSeq < state.sendBase + state.Ws) {
+    sendPacket(state.nextSeq, 'data');
+    state.nextSeq++;
+    // SW 一次只发一个
+    if (state.protocol === 'SW') break;
+  }
+}
+
+/* ========== 处理数据报文到达接收方 ========== */
+function handleDataArrival(seq) {
+  const g = state.groups[seq];
+  if (state.protocol === 'SW' || state.protocol === 'GBN') {
+    // 按序接收：只有等于 rcvBase 才接收
+    if (seq === state.rcvBase) {
+      g.rcvStatus = 'received';
+      state.rcvBase++;
+      state.stats.received++;
+      sendPacket(seq, 'ack'); // 发 ACK
+    }
+    // 乱序到达：GBN 丢弃（不发 ACK）；SW 因 Ws=1 不会乱序
+  } else {
+    // SR：在接收窗口内即可接收并缓存
+    if (seq >= state.rcvBase && seq < state.rcvBase + state.Wr) {
+      if (g.rcvStatus !== 'received') {
+        g.rcvStatus = (seq === state.rcvBase) ? 'received' : 'buffered';
+        state.stats.received++;
+      }
+      sendPacket(seq, 'ack');
+      // 滑动接收窗口
+      while (state.rcvBase < state.totalPackets &&
+             state.groups[state.rcvBase].rcvStatus === 'received') {
+        // 把 buffered 转为 received（已按序到达）
+        state.rcvBase++;
+      }
+    }
+  }
+}
+
+/* ========== 处理 ACK 到达发送方 ========== */
+function handleAckArrival(seq) {
+  if (state.protocol === 'SW') {
+    if (seq === state.sendBase) {
+      state.groups[seq].sndStatus = 'acked';
+      state.stats.acked++;
+      state.sendBase++;
+    }
+  } else if (state.protocol === 'GBN') {
+    // 累计确认：seq 表示"已按序收到 up to seq"
+    if (seq >= state.sendBase) {
+      for (let i = state.sendBase; i <= seq; i++) {
+        if (state.groups[i].sndStatus !== 'acked') {
+          state.groups[i].sndStatus = 'acked';
+          state.stats.acked++;
+        }
+      }
+      state.sendBase = seq + 1;
+    }
+  } else {
+    // SR：独立确认
+    if (state.groups[seq].sndStatus !== 'acked') {
+      state.groups[seq].sndStatus = 'acked';
+      state.stats.acked++;
+    }
+    // 滑动发送窗口
+    while (state.sendBase < state.totalPackets &&
+           state.groups[state.sendBase].sndStatus === 'acked') {
+      state.sendBase++;
+    }
+  }
+}
+
+/* ========== 检查超时并重传 ========== */
+function checkTimeout() {
+  for (let i = state.sendBase; i < state.nextSeq; i++) {
+    const g = state.groups[i];
+    if (g.sndStatus === 'sent' && g.sendTime >= 0 &&
+        (state.tick - g.sendTime) >= state.timeout) {
+      if (state.protocol === 'GBN') {
+        // GBN：重传 sendBase..nextSeq-1 所有未确认
+        for (let j = state.sendBase; j < state.nextSeq; j++) {
+          if (state.groups[j].sndStatus === 'sent') {
+            retransmit(j);
+          }
+        }
+        return; // 一次触发即可
+      } else {
+        // SW / SR：只重传超时的那个
+        retransmit(i);
+      }
+    }
+  }
+}
+
+/* ========== 推进一个 tick ========== */
+function tick() {
+  state.tick++;
+  // 1. 推进所有在途报文
+  state.inFlight.forEach(p => {
+    if (p.expired) return; // 过期的不再移动
+    if (p.lost && p.progress >= 0.45) {
+      p.expired = true;    // 丢失报文在中段消失
+    } else {
+      p.progress += 1 / TRANS_TICKS;
+    }
+  });
+  // 2. 处理到达的报文
+  const arrived = state.inFlight.filter(p => !p.expired && p.progress >= 1);
+  state.inFlight = state.inFlight.filter(p => !(p.progress >= 1 && !p.expired));
+  arrived.forEach(p => {
+    if (p.type === 'data') {
+      handleDataArrival(p.seq);
+    } else {
+      handleAckArrival(p.seq);
+    }
+  });
+  // 3. 清理过期报文（一段时间后）
+  state.inFlight = state.inFlight.filter(p => {
+    if (p.expired) {
+      p.fadeTicks = (p.fadeTicks || 0) + 1;
+      return p.fadeTicks < 3; // 3 tick 后移除
+    }
+    return true;
+  });
+  // 4. 检查超时
+  checkTimeout();
+  // 5. 发送新分组
+  trySendNew();
+  // 6. 渲染
+  renderAll();
+  // 7. 完成检测
+  if (state.sendBase >= state.totalPackets && state.inFlight.filter(p=>!p.expired).length === 0) {
+    pause();
+    document.getElementById('infoLine').innerHTML =
+      `tick：<span class="hl">${state.tick}</span> · 状态：✅ 全部分组已确认完成`;
+  }
+}
+
+/* ========== 渲染发送方窗口条 ========== */
+function renderSendWindow() {
+  const wrap = document.getElementById('sendWindow');
+  wrap.style.gridTemplateColumns = `repeat(${state.totalPackets}, 1fr)`;
+  let html = '';
+  for (let i = 0; i < state.totalPackets; i++) {
+    const g = state.groups[i];
+    let cls = 'slot ';
+    let txt = `P${i}`;
+    if (g.sndStatus === 'acked') {
+      cls += 's-acked';
+      txt = '✓' + i;
+    } else if (g.sndStatus === 'sent') {
+      cls += 's-sent';
+    } else if (state.lostSet.has(i) && g.firstSent < 0) {
+      cls += 's-lost-mark clickable';
+    } else if (i < state.sendBase + state.Ws) {
+      cls += 's-ready clickable';
+    } else {
+      cls += 's-pending clickable';
+    }
+    // 窗口内标记
+    if (i >= state.sendBase && i < state.sendBase + state.Ws && g.sndStatus !== 'acked') {
+      cls += ' in-window';
+    }
+    html += `<div class="${cls}" data-seq="${i}">${txt}</div>`;
+  }
+  wrap.innerHTML = html;
+  // 点击切换丢包标记
+  wrap.querySelectorAll('.slot.clickable').forEach(el => {
+    el.addEventListener('click', () => {
+      const seq = parseInt(el.dataset.seq);
+      if (state.lostSet.has(seq)) state.lostSet.delete(seq);
+      else state.lostSet.add(seq);
+      // 同步丢失输入框
+      document.getElementById('lostInput').value =
+        Array.from(state.lostSet).sort((a,b)=>a-b).join(',');
+      renderSendWindow();
+    });
+  });
+}
+
+/* ========== 渲染接收方窗口条 ========== */
+function renderRecvWindow() {
+  const wrap = document.getElementById('recvWindow');
+  wrap.style.gridTemplateColumns = `repeat(${state.totalPackets}, 1fr)`;
+  let html = '';
+  for (let i = 0; i < state.totalPackets; i++) {
+    const g = state.groups[i];
+    let cls = 'slot ';
+    let txt = `P${i}`;
+    if (g.rcvStatus === 'received') {
+      cls += 'r-received';
+      txt = '✓' + i;
+    } else if (g.rcvStatus === 'buffered') {
+      cls += 'r-buffered';
+      txt = '◐' + i;
+    } else if (i === state.rcvBase) {
+      cls += 'r-expected';
+      txt = '期望' + i;
+    } else if (i >= state.rcvBase && i < state.rcvBase + state.Wr) {
+      cls += 'r-expected';
+    } else {
+      cls += 'r-pending';
+    }
+    // 接收窗口内标记
+    if (i >= state.rcvBase && i < state.rcvBase + state.Wr && g.rcvStatus !== 'received') {
+      cls += ' in-window';
+    }
+    html += `<div class="${cls}">${txt}</div>`;
+  }
+  wrap.innerHTML = html;
+}
+
+/* ========== 渲染动画通道 ========== */
+function renderChannel() {
+  const track = document.getElementById('track');
+  let html = '';
+  state.inFlight.forEach(p => {
+    // 位置：数据从左到右，ACK 从右到左
+    let pct;
+    if (p.type === 'data') {
+      pct = p.progress * 100;
+    } else {
+      pct = (1 - p.progress) * 100;
+    }
+    let cls = 'packet ' + p.type;
+    let txt = p.type === 'data' ? 'P' + p.seq : 'A' + p.seq;
+    if (p.lost) cls += ' lost';
+    if (p.expired) cls += ' expired';
+    html += `<div class="${cls}" style="left:${pct}%">${txt}</div>`;
+  });
+  track.innerHTML = html;
+}
+
+/* ========== 渲染统计 ========== */
+function renderStats() {
+  const wrap = document.getElementById('metrics');
+  const sent = state.stats.sent;
+  const retrans = state.stats.retrans;
+  const total = sent + retrans;
+  const acked = state.stats.acked;
+  const received = state.stats.received;
+  // 信道利用率 = 有效发送 / 总发送次数（含重传）
+  const util = total > 0 ? (acked / total * 100).toFixed(1) : '0.0';
+  // 效率 = 1 / (1+2a) 的简化估算，a = 传播/发送。这里用 理想吞吐/实际
+  // 实际效率：成功接收分组数 / (实际发送次数)
+  const eff = total > 0 ? (received / total * 100).toFixed(1) : '0.0';
+  // 序号位数
+  const n = calcSeqBits();
+
+  wrap.innerHTML = `
+    <div class="metric">
+      <div class="metric-label">已发送分组（首次）</div>
+      <div class="metric-value">${sent}</div>
+      <div class="metric-formula">不含重传</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">重传次数</div>
+      <div class="metric-value" style="color:#ef4444">${retrans}</div>
+      <div class="metric-formula">超时触发</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">总发送次数</div>
+      <div class="metric-value">${total}</div>
+      <div class="metric-formula">首次 + 重传</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">已确认分组</div>
+      <div class="metric-value" style="color:#10b981">${acked} / ${state.totalPackets}</div>
+      <div class="metric-formula">发送方角度</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">已接收分组</div>
+      <div class="metric-value" style="color:#10b981">${received} / ${state.totalPackets}</div>
+      <div class="metric-formula">接收方角度</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">信道利用率</div>
+      <div class="metric-value">${util}%</div>
+      <div class="metric-formula">有效确认 / 总发送</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">效率</div>
+      <div class="metric-value">${eff}%</div>
+      <div class="metric-formula">接收 / 总发送</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">序号位数 n</div>
+      <div class="metric-value">${n}</div>
+      <div class="metric-formula">Ws+Wr ≤ 2^n</div>
+    </div>
+  `;
+}
+
+/* ========== 渲染说明区 ========== */
+function renderDesc() {
+  const n = calcSeqBits();
+  document.getElementById('desc').innerHTML = `
+    <h3>三种协议对比</h3>
+    <table>
+      <tr><th>协议</th><th>Ws</th><th>Wr</th><th>序号位数 n</th><th>丢包处理</th><th>适用场景</th></tr>
+      <tr>
+        <td><strong>SW 停等</strong></td><td>1</td><td>1</td><td>1</td>
+        <td>超时重传当前分组</td><td>信道质量好、简单场景</td>
+      </tr>
+      <tr>
+        <td><strong>GBN 回退 N 步</strong></td><td>≥1</td><td>1</td><td>≥⌈log₂(Ws+1)⌉</td>
+        <td>超时后重传窗口内<strong>所有</strong>未确认分组</td><td>误码率低、信道稳定</td>
+      </tr>
+      <tr>
+        <td><strong>SR 选择重传</strong></td><td>≥1</td><td>≥1</td><td>≥⌈log₂(Ws+Wr)⌉</td>
+        <td>只重传<strong>丢失</strong>的分组</td><td>误码率高、长延迟链路</td>
+      </tr>
+    </table>
+
+    <h3>窗口大小与序号位数关系</h3>
+    <div class="formula">滑动窗口核心约束：Ws + Wr ≤ 2^n</div>
+    <ul>
+      <li><strong>SW</strong>：Ws=Wr=1 → Ws+Wr=2 ≤ 2¹，n=1 位足够</li>
+      <li><strong>GBN</strong>：Wr=1 → Ws+1 ≤ 2^n → n ≥ ⌈log₂(Ws+1)⌉</li>
+      <li><strong>SR</strong>：Ws+Wr ≤ 2^n → n ≥ ⌈log₂(Ws+Wr)⌉（要求最严）</li>
+    </ul>
+    <p>原因：序号空间 2^n 必须足够大，使得发送窗口与接收窗口的序号范围不重叠，避免"旧分组重传后被误认为新分组"的歧义。</p>
+
+    <h3>本协议演示要点</h3>
+    <ul>
+      <li><strong>SW</strong>：Ws=1，每次只发 1 个分组，必须等 ACK 才发下一个。丢包后超时重传，期间信道空闲，<strong>利用率最低</strong>。</li>
+      <li><strong>GBN</strong>：接收方只按序接收（Wr=1），乱序到达直接丢弃。超时后从窗口左界开始<strong>批量重传</strong>所有未确认分组，可能造成不必要重传。</li>
+      <li><strong>SR</strong>：接收方有窗口（Wr>1），可乱序接收并缓存，逐个 ACK。发送方只重传真正丢失的分组，<strong>效率最高</strong>但实现最复杂（需缓冲、独立定时器）。</li>
+    </ul>
+
+    <h3>信道利用率公式</h3>
+    <div class="formula">停等协议：U = 1 / (1 + 2a)，其中 a = 传播时延 / 发送时延</div>
+    <div class="formula">滑动窗口：U = min(1, Ws / (1 + 2a))，窗口越大利用率越高（上限 100%）</div>
+    <p>本演示采用离散 tick 模型，统计口径：信道利用率 = 已确认分组数 / 总发送次数（含重传）。</p>
+
+    <h3>关键差异速记</h3>
+    <ul>
+      <li>GBN 接收方<strong>无需缓存</strong>（Wr=1），实现简单</li>
+      <li>SR 接收方<strong>需缓冲</strong>乱序分组，发送方需为每个分组独立定时器</li>
+      <li>GBN 对链路误码敏感（一处错则批量重传），SR 对误码鲁棒</li>
+      <li>TCP 的可靠传输本质上是 <strong>SR + 累计确认 + 快重传</strong> 的混合</li>
+    </ul>
+  `;
+}
+
+/* ========== 渲染所有 ========== */
+function renderAll() {
+  renderSendWindow();
+  renderRecvWindow();
+  renderChannel();
+  renderStats();
+  // 标签更新
+  document.getElementById('wsLabel').textContent = state.Ws;
+  document.getElementById('wrLabel').textContent = state.Wr;
+  document.getElementById('sndN').textContent = calcSeqBits();
+  if (state.playing) {
+    document.getElementById('infoLine').innerHTML =
+      `tick：<span class="hl">${state.tick}</span> · 状态：自动播放中（已发${state.stats.sent} / 重传${state.stats.retrans}）`;
+  } else if (state.sendBase < state.totalPackets || state.inFlight.filter(p=>!p.expired).length > 0) {
+    document.getElementById('infoLine').innerHTML =
+      `tick：<span class="hl">${state.tick}</span> · 状态：暂停（已发${state.stats.sent} / 已确认${state.stats.acked}）`;
+  }
+}
+
+/* ========== 播放控制 ========== */
+function play() {
+  if (state.playing) { pause(); return; }
+  state.playing = true;
+  document.getElementById('btnPlay').textContent = '暂停 ⏸';
+  state.timer = setInterval(tick, state.speed);
+  renderAll();
+}
+function pause() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('btnPlay').textContent = '自动播放';
+  if (state.sendBase < state.totalPackets) {
+    document.getElementById('infoLine').innerHTML =
+      `tick：<span class="hl">${state.tick}</span> · 状态：暂停（已发${state.stats.sent} / 已确认${state.stats.acked}）`;
+  }
+}
+
+/* ========== 重置 ========== */
+function reset() {
+  pause();
+  initGroups();
+  renderAll();
+  document.getElementById('infoLine').innerHTML =
+    `tick：<span class="hl">0</span> · 状态：就绪`;
+}
+
+/* ========== 应用配置 ========== */
+function applyConfig() {
+  pause();
+  // 读取协议相关输入
+  state.Ws = Math.max(1, parseInt(document.getElementById('wsInput').value) || 1);
+  if (state.protocol === 'SR') {
+    state.Wr = Math.max(1, parseInt(document.getElementById('wrInput').value) || 1);
+  } else {
+    state.Wr = 1;
+  }
+  state.totalPackets = Math.max(2, Math.min(16, parseInt(document.getElementById('totalInput').value) || 8));
+  state.timeout = Math.max(3, parseInt(document.getElementById('timeoutInput').value) || 6);
+  // 解析丢包序号
+  const lostStr = document.getElementById('lostInput').value.trim();
+  state.lostSet = new Set();
+  if (lostStr) {
+    lostStr.split(',').forEach(s => {
+      const n = parseInt(s.trim());
+      if (!isNaN(n) && n >= 0 && n < state.totalPackets) {
+        state.lostSet.add(n);
+      }
+    });
+  }
+  initGroups();
+  renderAll();
+}
+
+/* ========== 切换协议 ========== */
+function switchProtocol(p) {
+  pause();
+  state.protocol = p;
+  // 根据协议调整输入框
+  const wsInput = document.getElementById('wsInput');
+  const wrParam = document.getElementById('wrParam');
+  if (p === 'SW') {
+    wsInput.value = 1;
+    wsInput.disabled = true;
+    wrParam.style.display = 'none';
+  } else if (p === 'GBN') {
+    wsInput.value = 4;
+    wsInput.disabled = false;
+    wrParam.style.display = 'none';
+  } else { // SR
+    wsInput.value = 4;
+    wsInput.disabled = false;
+    wrParam.style.display = 'flex';
+  }
+  applyConfig();
+}
+
+/* ========== 事件绑定 ========== */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    switchProtocol(t.dataset.p);
+  });
+});
+document.getElementById('btnStep').addEventListener('click', () => {
+  pause();
+  tick();
+});
+document.getElementById('btnPlay').addEventListener('click', play);
+document.getElementById('btnReset').addEventListener('click', reset);
+document.getElementById('btnApply').addEventListener('click', applyConfig);
+document.getElementById('speed').addEventListener('input', e => {
+  state.speed = parseInt(e.target.value);
+  document.getElementById('speedVal').textContent = state.speed + 'ms';
+  if (state.playing) {
+    clearInterval(state.timer);
+    state.timer = setInterval(tick, state.speed);
+  }
+});
+
+/* ========== 初始化 ========== */
+initGroups();
+renderAll();
+renderDesc();
+</script>
+</body>
+</html>

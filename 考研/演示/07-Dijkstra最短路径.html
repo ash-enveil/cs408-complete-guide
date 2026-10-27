@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dijkstra 最短路径算法可视化</title>
+<style>
+/* ============ 全局样式与深色背景 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+header {
+  text-align: center;
+  padding: 18px 8px 8px;
+}
+header h1 {
+  font-size: 1.6rem;
+  background: linear-gradient(90deg, #60a5fa, #a78bfa, #f472b6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+header p {
+  color: #94a3b8;
+  font-size: 0.92rem;
+  margin-top: 4px;
+}
+
+/* ============ 卡片区块 ============ */
+.card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.card h2 {
+  font-size: 1.02rem;
+  color: #93c5fd;
+  margin-bottom: 8px;
+  border-left: 3px solid #60a5fa;
+  padding-left: 8px;
+}
+
+/* ============ 控制区 ============ */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0;
+}
+.controls label {
+  font-size: 0.9rem;
+  color: #cbd5e1;
+}
+select, button {
+  background: #0f172a;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+select { padding: 6px 8px; }
+button:hover:not(:disabled) {
+  background: #1e40af;
+  border-color: #60a5fa;
+  transform: translateY(-1px);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+button.primary { background: #1e40af; border-color: #3b82f6; }
+button.success { background: #166534; border-color: #22c55e; }
+button.danger  { background: #7f1d1d; border-color: #ef4444; }
+
+.speed-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+}
+input[type="range"] { accent-color: #60a5fa; }
+
+/* ============ SVG 图形区域 ============ */
+.svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: #0b1220;
+  border-radius: 10px;
+  border: 1px solid #1e293b;
+  padding: 8px;
+}
+svg.graph {
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+  display: block;
+}
+.vertex-circle {
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.edge-line {
+  transition: stroke 0.3s, stroke-width 0.3s;
+}
+.edge-active {
+  stroke: #ef4444 !important;
+  stroke-width: 4 !important;
+  animation: edgePulse 0.8s ease-in-out infinite;
+}
+@keyframes edgePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-color {
+  width: 14px; height: 14px; border-radius: 50%;
+  display: inline-block;
+}
+
+/* ============ 步骤说明 ============ */
+.step-info {
+  background: #0b1220;
+  border-left: 4px solid #f59e0b;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin: 10px 0;
+  font-size: 0.92rem;
+  min-height: 48px;
+  color: #fde68a;
+}
+
+/* ============ 数据表 ============ */
+.table-wrap { overflow-x: auto; }
+table.state-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  min-width: 600px;
+}
+table.state-table th, table.state-table td {
+  border: 1px solid #334155;
+  padding: 6px 8px;
+  text-align: center;
+}
+table.state-table th {
+  background: #1e293b;
+  color: #93c5fd;
+}
+table.state-table td.visited-yes { color: #4ade80; font-weight: bold; }
+table.state-table td.inf { color: #64748b; }
+table.state-table td.dist-changed {
+  background: #7f1d1d;
+  color: #fef2f2;
+  transition: background 0.4s;
+}
+
+/* ============ 原理说明 ============ */
+.principle {
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+.principle strong { color: #93c5fd; }
+.principle code {
+  background: #0b1220;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #fbbf24;
+}
+.principle ul { padding-left: 20px; margin-top: 6px; }
+.principle li { margin: 3px 0; }
+
+/* ============ 代码面板 ============ */
+.lang-tabs { display: flex; gap: 4px; margin-bottom: 0; background: #0b1220; border: 1px solid #334155; border-radius: 8px 8px 0 0; padding: 4px; }
+.lang-tab { flex: 1; text-align: center; padding: 5px 4px; font-size: 0.78rem; cursor: pointer; border-radius: 5px; color: #94a3b8; font-weight: 600; background: transparent; border: none; }
+.lang-tab:hover { color: #e2e8f0; background: #1e293b; }
+.lang-tab.active { background: #60a5fa; color: #0f172a; }
+#code-panel { background: #0b1220; border: 1px solid #334155; border-top: none; border-radius: 0 0 8px 8px; padding: 10px; font-family: 'SF Mono', Consolas, Menlo, monospace; font-size: 0.76rem; line-height: 1.7; overflow: auto; max-height: 340px; min-height: 160px; }
+.code-line { display: flex; gap: 8px; padding: 0 6px; border-radius: 3px; white-space: pre; }
+.code-line .ln { color: #475569; user-select: none; min-width: 20px; text-align: right; flex-shrink: 0; }
+.code-line.active { background: rgba(250, 204, 21, 0.18); box-shadow: inset 3px 0 0 #facc15; }
+.code-line.active .ln { color: #facc15; }
+.tok-kw { color: #c084fc; } .tok-num { color: #fbbf24; }
+.tok-com { color: #64748b; font-style: italic; } .tok-str { color: #86efac; }
+
+/* ============ 三栏布局 ============ */
+.layout-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.left-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.right-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.layout-main .card { margin: 0; }
+/* 代码面板在右列时不要太高，留出状态表空间 */
+.right-col #code-panel { max-height: 280px; }
+/* 图在左列时撑满 */
+.left-col .svg-wrap { max-height: 480px; overflow: hidden; }
+@media (max-width: 900px) {
+  .layout-main { grid-template-columns: 1fr; }
+}
+
+footer {
+  text-align: center;
+  color: #64748b;
+  font-size: 0.8rem;
+  padding: 16px 0 8px;
+}
+
+@media (max-width: 600px) {
+  header h1 { font-size: 1.25rem; }
+  .container { padding: 8px; }
+  .card { padding: 10px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Dijkstra 最短路径算法可视化</h1>
+    <p>CS408 计算机考研 · 单源最短路径 · 贪心算法 · 复杂度 O(n²)</p>
+  </header>
+
+  <!-- 控制区 -->
+  <div class="card">
+    <div class="controls">
+      <label>起点：
+        <select id="startSelect">
+          <option value="0">A</option>
+          <option value="1">B</option>
+          <option value="2">C</option>
+          <option value="3">D</option>
+          <option value="4">E</option>
+          <option value="5">F</option>
+          <option value="6">G</option>
+        </select>
+      </label>
+      <button class="primary" id="btnInit">初始化</button>
+      <button class="success" id="btnStep">单步执行</button>
+      <button class="primary" id="btnAuto">自动播放</button>
+      <button class="danger" id="btnReset">重置</button>
+      <div class="speed-wrap">
+        <label for="speedRange">速度：</label>
+        <input type="range" id="speedRange" min="200" max="2000" value="900" step="100">
+        <span id="speedLabel">900ms</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 三栏布局：左图 右代码+状态 -->
+  <div class="layout-main">
+  <div class="left-col">
+  <!-- 图形区 -->
+  <div class="card">
+    <h2>带权有向图（点击顶点可设为起点）</h2>
+    <div class="svg-wrap">
+      <svg class="graph" id="graphSvg" viewBox="0 0 820 480" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <!-- 顶点渐变（默认蓝紫） -->
+          <radialGradient id="gradDefault" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#a78bfa"/>
+            <stop offset="100%" stop-color="#5b21b6"/>
+          </radialGradient>
+          <!-- 已访问 S 集合（绿色） -->
+          <radialGradient id="gradVisited" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#86efac"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </radialGradient>
+          <!-- 当前选中（黄色） -->
+          <radialGradient id="gradActive" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </radialGradient>
+          <!-- 起点高亮（青色） -->
+          <radialGradient id="gradStart" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#67e8f9"/>
+            <stop offset="100%" stop-color="#0e7490"/>
+          </radialGradient>
+          <!-- 箭头标记 -->
+          <marker id="arrowDefault" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L9,3 L0,6 Z" fill="#64748b"/>
+          </marker>
+          <marker id="arrowActive" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L9,3 L0,6 Z" fill="#ef4444"/>
+          </marker>
+          <marker id="arrowPath" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L9,3 L0,6 Z" fill="#fbbf24"/>
+          </marker>
+        </defs>
+        <!-- 图形内容由 JS 动态生成 -->
+        <g id="edgesLayer"></g>
+        <g id="verticesLayer"></g>
+        <g id="labelsLayer"></g>
+        <g id="distLabelsLayer"></g>
+      </svg>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-color" style="background:#67e8f9"></span>起点</span>
+      <span class="legend-item"><span class="legend-color" style="background:#fde047"></span>当前选中 u</span>
+      <span class="legend-item"><span class="legend-color" style="background:#86efac"></span>已确定 S 集合</span>
+      <span class="legend-item"><span class="legend-color" style="background:#a78bfa"></span>未访问</span>
+      <span class="legend-item"><span class="legend-color" style="background:#ef4444"></span>正在松弛的边</span>
+      <span class="legend-item"><span class="legend-color" style="background:#fbbf24"></span>最短路径树</span>
+    </div>
+  </div>
+  </div><!-- /left-col -->
+
+  <div class="right-col">
+  <!-- 步骤说明 -->
+  <div class="card">
+    <h2>当前步骤说明</h2>
+    <div class="step-info" id="stepInfo">点击【初始化】开始可视化。Dijkstra 算法维护一个已确定最短路径的顶点集合 S，每轮从未访问顶点中选出 dist 最小者加入 S，并松弛其所有出边。</div>
+  </div>
+
+  <!-- 代码面板 -->
+  <div class="card">
+    <h2>Dijkstra 算法源码</h2>
+    <div class="lang-tabs" id="lang-tabs">
+      <button class="lang-tab" data-lang="c">C</button>
+      <button class="lang-tab active" data-lang="cpp">C++</button>
+      <button class="lang-tab" data-lang="java">Java</button>
+      <button class="lang-tab" data-lang="py">Python</button>
+    </div>
+    <pre id="code-panel"></pre>
+  </div>
+
+  <!-- 状态表 -->
+  <div class="card">
+    <h2>状态数组（实时更新）</h2>
+    <div class="table-wrap">
+      <table class="state-table" id="stateTable">
+        <thead>
+          <tr>
+            <th>顶点</th>
+            <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>dist[] 距离</td><td colspan="7" class="inf">未初始化</td></tr>
+          <tr><td>path[] 前驱</td><td colspan="7" class="inf">未初始化</td></tr>
+          <tr><td>visited[] 已访问</td><td colspan="7" class="inf">未初始化</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  </div><!-- /right-col -->
+  </div><!-- /layout-main -->
+
+  <!-- 算法原理 -->
+  <div class="card">
+    <h2>算法原理与复杂度</h2>
+    <div class="principle">
+      <p><strong>Dijkstra 算法</strong>适用于<strong>非负权图</strong>的单源最短路径问题，采用<strong>贪心策略</strong>：每一步选择当前距离最小的未访问顶点加入集合 S。</p>
+      <ul>
+        <li>初始化：<code>dist[s]=0</code>，其余 <code>dist[v]=∞</code>，<code>visited 全为 false</code></li>
+        <li>循环 n 次：选 <code>dist 最小且未访问</code> 的顶点 u，标记 <code>visited[u]=true</code></li>
+        <li>松弛：对 u 的每条出边 (u,v,w)，若 <code>dist[u]+w &lt; dist[v]</code>，则更新 <code>dist[v]=dist[u]+w</code>，<code>path[v]=u</code></li>
+        <li>结束：所有顶点均在 S 中，<code>dist[]</code> 即为最终最短路径长度</li>
+      </ul>
+      <p><strong>时间复杂度：</strong>
+        使用邻接矩阵 + 线性扫描最小值为 <code>O(n²)</code>；
+        邻接表 + 优先队列（小顶堆，参见<a href="01-排序算法可视化.html" style="color:#60a5fa;">堆排序</a>）可优化到 <code>O((V+E)log V)</code>。
+      </p>
+      <p><strong>注意：</strong>不适用于含<strong>负权边</strong>的图（会破坏贪心选择的正确性），此时应使用 Bellman-Ford 算法。</p>
+    </div>
+  </div>
+
+<!-- 相关演示导航 -->
+<div class="panel" style="margin-top:12px;">
+  <div class="panel-title">🔗 相关演示</div>
+  <div style="display:flex; gap:16px; flex-wrap:wrap; padding:8px 0;">
+    <a href="13-拓扑排序与关键路径.html" style="color:#60a5fa; text-decoration:none;">13 拓扑排序与关键路径</a><a href="01-排序算法可视化.html" style="color:#60a5fa; text-decoration:none;">01 排序算法（堆排序）</a><a href="26-并查集操作.html" style="color:#60a5fa; text-decoration:none;">26 并查集操作</a>
+  </div>
+</div>
+
+  <footer>CS408 计算机考研复习 · Dijkstra 最短路径算法可视化演示</footer>
+</div>
+
+<script>
+/* ============================================================
+ * Dijkstra 最短路径算法可视化
+ * 自包含 JS，无外部依赖
+ * ============================================================ */
+
+/* ---- 图的顶点与边定义（7 顶点预设示例） ---- */
+// 顶点坐标（SVG viewBox 0 0 820 480）
+const VERTICES = [
+  { id: 0, name: 'A', x: 90,  y: 240 },
+  { id: 1, name: 'B', x: 260, y: 90  },
+  { id: 2, name: 'C', x: 260, y: 390 },
+  { id: 3, name: 'D', x: 460, y: 90  },
+  { id: 4, name: 'E', x: 460, y: 390 },
+  { id: 5, name: 'F', x: 640, y: 240 },
+  { id: 6, name: 'G', x: 760, y: 240 }
+];
+
+// 有向边：from -> to, weight
+const EDGES = [
+  { from: 0, to: 1, w: 4 },
+  { from: 0, to: 2, w: 2 },
+  { from: 2, to: 1, w: 1 },
+  { from: 2, to: 4, w: 5 },
+  { from: 1, to: 3, w: 3 },
+  { from: 1, to: 4, w: 4 },
+  { from: 4, to: 3, w: 1 },
+  { from: 4, to: 5, w: 6 },
+  { from: 3, to: 5, w: 2 },
+  { from: 3, to: 6, w: 4 },
+  { from: 5, to: 6, w: 3 }
+];
+
+const N = VERTICES.length;
+const INF = Infinity;
+
+/* ---- 全局状态 ---- */
+let startVertex = 0;            // 起点
+let dist = [];                  // 距离数组
+let path = [];                  // 前驱数组
+let visited = [];               // 是否已访问
+let steps = [];                 // 所有步骤快照（用于单步/自动播放）
+let stepIndex = 0;              // 当前步骤索引
+let autoTimer = null;           // 自动播放定时器
+let pathTreeEdges = new Set();  // 已确定的最短路径树边 "from-to"
+let currentLang = 'cpp';
+
+/* ---- 四语言 Dijkstra 代码（type->行号 0-based） ---- */
+const DIJKSTRA_CODE = {
+  c: {
+    lines: ['#define INF 0x3f3f3f3f',
+      'int dist[105], path[105];',
+      'int vis[105];',
+      'void dijkstra(int s, int n, int g[][105]) {',
+      '  for (int i = 0; i < n; i++) dist[i] = INF, vis[i] = 0;',
+      '  dist[s] = 0;',
+      '  for (int i = 0; i < n; i++) {',
+      '    int u = -1, minD = INF;',
+      '    for (int v = 0; v < n; v++)',
+      '      if (!vis[v] && dist[v] < minD) minD = dist[v], u = v;',
+      '    if (u == -1) break;',
+      '    vis[u] = 1;',
+      '    for (int v = 0; v < n; v++)',
+      '      if (!vis[v] && g[u][v] && dist[u]+g[u][v] < dist[v]) {',
+      '        dist[v] = dist[u] + g[u][v];',
+      '        path[v] = u;',
+      '      }',
+      '  }',
+      '}'],
+    lineMap: { init: 5, select: 10, 'relax-update': 13, 'relax-skip': 13, done: -1 }
+  },
+  cpp: {
+    lines: ['#include <vector>',
+      'using namespace std;',
+      'const int INF = 0x3f3f3f3f;',
+      'void dijkstra(int s, int n, vector<vector<int>>& g) {',
+      '  vector<int> dist(n, INF);',
+      '  vector<bool> vis(n, false);',
+      '  vector<int> path(n, -1);',
+      '  dist[s] = 0;',
+      '  for (int i = 0; i < n; i++) {',
+      '    int u = -1, minD = INF;',
+      '    for (int v = 0; v < n; v++)',
+      '      if (!vis[v] && dist[v] < minD) { minD = dist[v]; u = v; }',
+      '    if (u == -1) break;',
+      '    vis[u] = true;',
+      '    for (int v = 0; v < n; v++)',
+      '      if (!vis[v] && g[u][v] && dist[u]+g[u][v] < dist[v]) {',
+      '        dist[v] = dist[u] + g[u][v];',
+      '        path[v] = u;',
+      '      }',
+      '  }',
+      '}'],
+    lineMap: { init: 7, select: 13, 'relax-update': 15, 'relax-skip': 15, done: -1 }
+  },
+  java: {
+    lines: ['import java.util.*;',
+      'class Dijkstra {',
+      '  static final int INF = 0x3f3f3f3f;',
+      '  static void dijkstra(int s, int n, int[][] g) {',
+      '    int[] dist = new int[n];',
+      '    boolean[] vis = new boolean[n];',
+      '    int[] path = new int[n];',
+      '    Arrays.fill(dist, INF);',
+      '    dist[s] = 0;',
+      '    for (int i = 0; i < n; i++) {',
+      '      int u = -1, minD = INF;',
+      '      for (int v = 0; v < n; v++)',
+      '        if (!vis[v] && dist[v] < minD) { minD = dist[v]; u = v; }',
+      '      if (u == -1) break;',
+      '      vis[u] = true;',
+      '      for (int v = 0; v < n; v++)',
+      '        if (!vis[v] && g[u][v] > 0 && dist[u]+g[u][v] < dist[v]) {',
+      '          dist[v] = dist[u] + g[u][v];',
+      '          path[v] = u;',
+      '        }',
+      '    }',
+      '  }',
+      '}'],
+    lineMap: { init: 8, select: 14, 'relax-update': 16, 'relax-skip': 16, done: -1 }
+  },
+  py: {
+    lines: ['def dijkstra(s, n, g):',
+      '    INF = float("inf")',
+      '    dist = [INF] * n',
+      '    vis = [False] * n',
+      '    path = [-1] * n',
+      '    dist[s] = 0',
+      '    for _ in range(n):',
+      '        u, min_d = -1, INF',
+      '        for v in range(n):',
+      '            if not vis[v] and dist[v] < min_d:',
+      '                min_d, u = dist[v], v',
+      '        if u == -1: break',
+      '        vis[u] = True',
+      '        for v in range(n):',
+      '            if not vis[v] and g[u][v] and dist[u] + g[u][v] < dist[v]:',
+      '                dist[v] = dist[u] + g[u][v]',
+      '                path[v] = u'],
+      lineMap: { init: 5, select: 12, 'relax-update': 14, 'relax-skip': 14, done: -1 }
+    }
+};
+
+/* ---- 代码面板渲染 ---- */
+function escH(s) { return String(s).replace(/[&<>]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+function hlCode(line) {
+  var e = escH(line);
+  e = e.replace(/(\/\/.*|#.*)/g, '<span class="tok-com">$1</span>');
+  e = e.replace(/\b(int|void|char|long|float|double|return|if|else|for|while|break|continue|const|static|final|class|import|new|true|false|null|INF|vector|using|namespace|std|public|private|protected|def|range|len|float|append|Arrays)\b/g, '<span class="tok-kw">$1</span>');
+  e = e.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+  return e;
+}
+function renderCode(stepType) {
+  var code = DIJKSTRA_CODE[currentLang];
+  var activeLine = code.lineMap[stepType] !== undefined ? code.lineMap[stepType] : -1;
+  var panel = document.getElementById('code-panel');
+  panel.innerHTML = code.lines.map(function(line, idx) {
+    var cls = idx === activeLine ? 'code-line active' : 'code-line';
+    return '<div class="'+cls+'"><span class="ln">'+(idx+1)+'</span><span>'+hlCode(line)+'</span></div>';
+  }).join('');
+  if (activeLine >= 0) {
+    var el = panel.querySelector('.code-line.active');
+    if (el) el.scrollIntoView({block:'center', behavior:'smooth'});
+  }
+}
+
+/* ---- DOM 引用 ---- */
+const svg = document.getElementById('graphSvg');
+const edgesLayer = document.getElementById('edgesLayer');
+const verticesLayer = document.getElementById('verticesLayer');
+const labelsLayer = document.getElementById('labelsLayer');
+const distLabelsLayer = document.getElementById('distLabelsLayer');
+const stepInfo = document.getElementById('stepInfo');
+const stateTable = document.getElementById('stateTable');
+const startSelect = document.getElementById('startSelect');
+const speedRange = document.getElementById('speedRange');
+const speedLabel = document.getElementById('speedLabel');
+const btnInit = document.getElementById('btnInit');
+const btnStep = document.getElementById('btnStep');
+const btnAuto = document.getElementById('btnAuto');
+const btnReset = document.getElementById('btnReset');
+
+/* ============================================================
+ * 几何工具：计算两点连线上靠近端点的偏移点（避免箭头插入节点圆内）
+ * ============================================================ */
+function offsetPoint(a, b, dist) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len === 0) return { x: a.x, y: a.y };
+  return { x: a.x + dx / len * dist, y: a.y + dy / len * dist };
+}
+
+/* ============================================================
+ * 渲染：绘制顶点、边、权重、距离标签
+ * ============================================================ */
+function renderGraph() {
+  // 清空图层
+  edgesLayer.innerHTML = '';
+  verticesLayer.innerHTML = '';
+  labelsLayer.innerHTML = '';
+  distLabelsLayer.innerHTML = '';
+
+  // 1. 绘制边
+  EDGES.forEach((e, idx) => {
+    const a = VERTICES[e.from];
+    const b = VERTICES[e.to];
+    // 边端点向圆心方向收缩 22 像素，留出节点空间
+    const p1 = offsetPoint(a, b, 24);
+    const p2 = offsetPoint(b, a, 24);
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', p1.x);
+    line.setAttribute('y1', p1.y);
+    line.setAttribute('x2', p2.x);
+    line.setAttribute('y2', p2.y);
+    line.setAttribute('stroke', '#64748b');
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('marker-end', 'url(#arrowDefault)');
+    line.setAttribute('class', 'edge-line');
+    line.setAttribute('id', 'edge-' + idx);
+    line.setAttribute('data-edge-idx', idx);
+    edgesLayer.appendChild(line);
+
+    // 边权重标签（边中点）
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    // 略微偏移避免压在边上
+    const offX = (b.y - a.y) / Math.sqrt((b.y - a.y) ** 2 + (b.x - a.x) ** 2 + 0.001) * 10;
+    const offY = -(b.x - a.x) / Math.sqrt((b.y - a.y) ** 2 + (b.x - a.x) ** 2 + 0.001) * 10;
+
+    const wBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    wBg.setAttribute('x', mx + offX - 10);
+    wBg.setAttribute('y', my + offY - 11);
+    wBg.setAttribute('width', 20);
+    wBg.setAttribute('height', 18);
+    wBg.setAttribute('rx', 4);
+    wBg.setAttribute('fill', '#1e293b');
+    wBg.setAttribute('stroke', '#475569');
+    wBg.setAttribute('stroke-width', '1');
+    edgesLayer.appendChild(wBg);
+
+    const wText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    wText.setAttribute('x', mx + offX);
+    wText.setAttribute('y', my + offY + 3);
+    wText.setAttribute('text-anchor', 'middle');
+    wText.setAttribute('fill', '#fbbf24');
+    wText.setAttribute('font-size', '13');
+    wText.setAttribute('font-weight', 'bold');
+    wText.textContent = e.w;
+    edgesLayer.appendChild(wText);
+  });
+
+  // 2. 绘制顶点圆
+  VERTICES.forEach(v => {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', v.x);
+    circle.setAttribute('cy', v.y);
+    circle.setAttribute('r', 22);
+    circle.setAttribute('fill', 'url(#gradDefault)');
+    circle.setAttribute('stroke', '#1e293b');
+    circle.setAttribute('stroke-width', '2');
+    circle.setAttribute('class', 'vertex-circle');
+    circle.setAttribute('id', 'vertex-' + v.id);
+    circle.setAttribute('data-vid', v.id);
+    // 点击设为起点
+    circle.addEventListener('click', () => {
+      if (steps.length > 0 && stepIndex < steps.length) {
+        // 进行中不允许改起点
+        return;
+      }
+      startSelect.value = v.id;
+      startVertex = v.id;
+      initAlgorithm();
+    });
+    verticesLayer.appendChild(circle);
+
+    // 顶点名字母
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', v.x);
+    text.setAttribute('y', v.y + 5);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('fill', '#ffffff');
+    text.setAttribute('font-size', '15');
+    text.setAttribute('font-weight', 'bold');
+    text.textContent = v.name;
+    labelsLayer.appendChild(text);
+
+    // 顶点上方距离标签（占位）
+    const distLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    distLabel.setAttribute('x', v.x);
+    distLabel.setAttribute('y', v.y - 32);
+    distLabel.setAttribute('text-anchor', 'middle');
+    distLabel.setAttribute('fill', '#94a3b8');
+    distLabel.setAttribute('font-size', '13');
+    distLabel.setAttribute('font-weight', 'bold');
+    distLabel.setAttribute('id', 'dist-label-' + v.id);
+    distLabel.textContent = '∞';
+    distLabelsLayer.appendChild(distLabel);
+  });
+}
+
+/* ============================================================
+ * 顶点颜色状态更新
+ * gradStart / gradActive / gradVisited / gradDefault
+ * ============================================================ */
+function updateVertexStyle(vid, state) {
+  const circle = document.getElementById('vertex-' + vid);
+  if (!circle) return;
+  const gradMap = {
+    start: 'url(#gradStart)',
+    active: 'url(#gradActive)',
+    visited: 'url(#gradVisited)',
+    default: 'url(#gradDefault)'
+  };
+  circle.setAttribute('fill', gradMap[state] || gradMap.default);
+}
+
+/* ============================================================
+ * 边样式更新
+ * ============================================================ */
+function updateEdgeStyle(edgeIdx, state) {
+  const line = document.getElementById('edge-' + edgeIdx);
+  if (!line) return;
+  // 先清除所有特殊类
+  line.classList.remove('edge-active');
+  if (state === 'active') {
+    line.classList.add('edge-active');
+    line.setAttribute('marker-end', 'url(#arrowActive)');
+    line.setAttribute('stroke', '#ef4444');
+  } else if (state === 'path') {
+    line.setAttribute('stroke', '#fbbf24');
+    line.setAttribute('stroke-width', '3');
+    line.setAttribute('marker-end', 'url(#arrowPath)');
+  } else {
+    line.setAttribute('stroke', '#64748b');
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('marker-end', 'url(#arrowDefault)');
+  }
+}
+
+/* ============================================================
+ * 距离标签更新
+ * ============================================================ */
+function updateDistLabel(vid, value) {
+  const lbl = document.getElementById('dist-label-' + vid);
+  if (!lbl) return;
+  if (value === INF) {
+    lbl.textContent = '∞';
+    lbl.setAttribute('fill', '#64748b');
+  } else {
+    lbl.textContent = value;
+    lbl.setAttribute('fill', '#fde047');
+  }
+}
+
+/* ============================================================
+ * 步骤对象工厂
+ * type: init / select / relax-update / relax-skip / done
+ * state: 此刻的 dist/path/visited 副本
+ * ============================================================ */
+function snapshot(desc, type) {
+  return {
+    desc: desc,
+    type: type || 'info',
+    dist: dist.slice(),
+    path: path.slice(),
+    visited: visited.slice(),
+    activeVertex: null,
+    activeEdge: null,
+    changedVertex: null,
+    newTreeEdge: null,
+    start: startVertex
+  };
+}
+
+/* ============================================================
+ * 预计算所有步骤
+ * 严格按照 Dijkstra 算法流程生成步骤序列
+ * ============================================================ */
+function computeSteps() {
+  steps = [];
+  // 重置数组
+  dist = new Array(N).fill(INF);
+  path = new Array(N).fill(-1);
+  visited = new Array(N).fill(false);
+
+  dist[startVertex] = 0;
+  path[startVertex] = -1;
+
+  // 初始快照
+  steps.push(snapshot('初始化：dist[' + VERTICES[startVertex].name + ']=0，其余 dist=∞，visited 全 false。准备开始贪心选择。', 'init'));
+
+  // 邻接表（出边）
+  const adj = Array.from({ length: N }, () => []);
+  EDGES.forEach((e, idx) => adj[e.from].push({ to: e.to, w: e.w, edgeIdx: idx }));
+
+  // 主循环：执行 n 次
+  for (let i = 0; i < N; i++) {
+    // 1. 选出未访问中 dist 最小的顶点 u
+    let u = -1;
+    let minVal = INF;
+    for (let v = 0; v < N; v++) {
+      if (!visited[v] && dist[v] < minVal) {
+        minVal = dist[v];
+        u = v;
+      }
+    }
+    if (u === -1) {
+      steps.push(snapshot('剩余未访问顶点距离均为 ∞，无法继续（图不连通），算法结束。', 'done'));
+      break;
+    }
+
+    // 选中步骤
+    visited[u] = true;
+    const selectDesc = '第 ' + (i + 1) + ' 轮：从未访问顶点中选出 dist 最小者 u=' + VERTICES[u].name +
+      '（dist=' + (dist[u] === INF ? '∞' : dist[u]) + '），加入集合 S，标记 visited[' + VERTICES[u].name + ']=true。' +
+      ' 其最短路径已最终确定。';
+    const selSnap = snapshot(selectDesc, 'select');
+    selSnap.activeVertex = u;
+    selSnap.newTreeEdge = (path[u] !== -1) ? (path[u] + '-' + u) : null;
+    steps.push(selSnap);
+
+    // 2. 对 u 的每条出边松弛
+    for (const edge of adj[u]) {
+      const v = edge.to;
+      const w = edge.w;
+      const newDist = dist[u] + w;
+      const relaxDesc = '  松弛边 (' + VERTICES[u].name + '→' + VERTICES[v].name + ', w=' + w + ')：' +
+        'dist[' + VERTICES[u].name + ']+' + w + '=' + newDist + ' 与 dist[' + VERTICES[v].name + ']=' +
+        (dist[v] === INF ? '∞' : dist[v]) + ' 比较...';
+      if (!visited[v] && newDist < dist[v]) {
+        dist[v] = newDist;
+        path[v] = u;
+        const updDesc = relaxDesc + ' 满足 ' + newDist + ' < ' + (dist[v] === INF ? '∞' : '【已更新】') +
+          '，更新 dist[' + VERTICES[v].name + ']=' + newDist + '，path[' + VERTICES[v].name + ']=' + VERTICES[u].name + '。';
+        const updSnap = snapshot(updDesc, 'relax-update');
+        updSnap.activeVertex = u;
+        updSnap.activeEdge = edge.edgeIdx;
+        updSnap.changedVertex = v;
+        steps.push(updSnap);
+      } else {
+        const reason = visited[v] ? '（' + VERTICES[v].name + ' 已访问，跳过）' :
+          (newDist >= dist[v] ? '（不满足更新条件，跳过）' : '（不变）');
+        const skipDesc = relaxDesc + reason;
+        const skipSnap = snapshot(skipDesc, 'relax-skip');
+        skipSnap.activeVertex = u;
+        skipSnap.activeEdge = edge.edgeIdx;
+        steps.push(skipSnap);
+      }
+    }
+  }
+
+  // 结束步骤
+  steps.push(snapshot('所有顶点均已加入 S 集合，算法结束。dist[] 即为从 ' + VERTICES[startVertex].name + ' 出发到各顶点的最短路径长度。', 'done'));
+}
+
+/* ============================================================
+ * 应用某一帧的样式
+ * ============================================================ */
+function applyFrame(idx) {
+  if (idx < 0 || idx >= steps.length) return;
+  const f = steps[idx];
+
+  // 还原顶点样式
+  for (let v = 0; v < N; v++) {
+    let state = 'default';
+    if (v === f.start) state = 'start';
+    if (f.visited[v]) state = 'visited';
+    if (v === f.activeVertex) state = 'active';
+    updateVertexStyle(v, state);
+    updateDistLabel(v, f.dist[v]);
+  }
+
+  // 还原边样式：先全部默认，再处理 path 树与活动边
+  // 计算当前已确定的路径树边集合
+  pathTreeEdges = new Set();
+  for (let v = 0; v < N; v++) {
+    if (f.visited[v] && f.path[v] !== -1) {
+      pathTreeEdges.add(f.path[v] + '-' + v);
+    }
+  }
+  EDGES.forEach((e, i) => {
+    let state = 'default';
+    if (pathTreeEdges.has(e.from + '-' + e.to)) state = 'path';
+    updateEdgeStyle(i, state);
+  });
+  // 当前活动边
+  if (f.activeEdge !== null) {
+    updateEdgeStyle(f.activeEdge, 'active');
+  }
+
+  // 步骤说明
+  stepInfo.textContent = f.desc;
+  renderCode(f.type);
+
+  // 状态表
+  renderStateTable(f);
+}
+
+/* ============================================================
+ * 渲染状态表
+ * ============================================================ */
+function renderStateTable(f) {
+  const heads = ['dist[] 距离', 'path[] 前驱', 'visited[] 已访问'];
+  const rows = stateTable.querySelector('tbody');
+  rows.innerHTML = '';
+  heads.forEach((label, r) => {
+    const tr = document.createElement('tr');
+    const tdLabel = document.createElement('td');
+    tdLabel.textContent = label;
+    tdLabel.style.textAlign = 'left';
+    tdLabel.style.fontWeight = 'bold';
+    tdLabel.style.color = '#93c5fd';
+    tr.appendChild(tdLabel);
+    for (let v = 0; v < N; v++) {
+      const td = document.createElement('td');
+      if (r === 0) {
+        // dist
+        if (f.dist[v] === INF) {
+          td.textContent = '∞';
+          td.classList.add('inf');
+        } else {
+          td.textContent = f.dist[v];
+        }
+        if (f.changedVertex === v) td.classList.add('dist-changed');
+      } else if (r === 1) {
+        // path
+        td.textContent = f.path[v] === -1 ? '-' : VERTICES[f.path[v]].name;
+      } else {
+        // visited
+        if (f.visited[v]) {
+          td.textContent = 'true';
+          td.classList.add('visited-yes');
+        } else {
+          td.textContent = 'false';
+          td.style.color = '#64748b';
+        }
+      }
+      tr.appendChild(td);
+    }
+    rows.appendChild(tr);
+  });
+}
+
+/* ============================================================
+ * 控制流程
+ * ============================================================ */
+function initAlgorithm() {
+  stopAuto();
+  startVertex = parseInt(startSelect.value, 10);
+  computeSteps();
+  stepIndex = 0;
+  applyFrame(0);
+  btnStep.disabled = false;
+  btnAuto.disabled = false;
+}
+
+function stepForward() {
+  if (stepIndex < steps.length - 1) {
+    stepIndex++;
+    applyFrame(stepIndex);
+    if (stepIndex === steps.length - 1) {
+      stopAuto();
+      btnAuto.disabled = true;
+      btnStep.disabled = true;
+    }
+  } else {
+    stopAuto();
+  }
+}
+
+function autoPlay() {
+  if (stepIndex >= steps.length - 1) return;
+  btnAuto.disabled = true;
+  const delay = parseInt(speedRange.value, 10);
+  autoTimer = setInterval(() => {
+    if (stepIndex < steps.length - 1) {
+      stepForward();
+    } else {
+      stopAuto();
+    }
+  }, delay);
+  // 标记为运行中（按钮显示为"暂停"风格）
+  btnAuto.textContent = '播放中...';
+}
+
+function stopAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+  }
+  btnAuto.textContent = '自动播放';
+  btnAuto.disabled = (steps.length === 0 || stepIndex >= steps.length - 1);
+}
+
+function resetAll() {
+  stopAuto();
+  steps = [];
+  stepIndex = 0;
+  dist = new Array(N).fill(INF);
+  path = new Array(N).fill(-1);
+  visited = new Array(N).fill(false);
+  pathTreeEdges = new Set();
+  // 清空顶点/边样式
+  for (let v = 0; v < N; v++) {
+    updateVertexStyle(v, v === startVertex ? 'start' : 'default');
+    updateDistLabel(v, INF);
+  }
+  EDGES.forEach((e, i) => updateEdgeStyle(i, 'default'));
+  stepInfo.textContent = '已重置。点击【初始化】重新开始可视化。';
+  renderCode('reset');
+  // 重置表格
+  const rows = stateTable.querySelector('tbody');
+  rows.innerHTML = '';
+  ['dist[] 距离', 'path[] 前驱', 'visited[] 已访问'].forEach(label => {
+    const tr = document.createElement('tr');
+    const tdL = document.createElement('td');
+    tdL.textContent = label;
+    tdL.style.fontWeight = 'bold';
+    tdL.style.color = '#93c5fd';
+    tr.appendChild(tdL);
+    const td = document.createElement('td');
+    td.colSpan = N;
+    td.textContent = '未初始化';
+    td.classList.add('inf');
+    tr.appendChild(td);
+    rows.appendChild(tr);
+  });
+  btnStep.disabled = true;
+  btnAuto.disabled = true;
+}
+
+/* ============================================================
+ * 事件绑定
+ * ============================================================ */
+startSelect.addEventListener('change', () => {
+  startVertex = parseInt(startSelect.value, 10);
+  resetAll();
+  // 高亮起点
+  updateVertexStyle(startVertex, 'start');
+});
+speedRange.addEventListener('input', () => {
+  speedLabel.textContent = speedRange.value + 'ms';
+  if (autoTimer) {
+    stopAuto();
+    autoPlay();
+  }
+});
+btnInit.addEventListener('click', initAlgorithm);
+btnStep.addEventListener('click', stepForward);
+btnAuto.addEventListener('click', () => {
+  if (autoTimer) {
+    stopAuto();
+  } else {
+    autoPlay();
+  }
+});
+btnReset.addEventListener('click', resetAll);
+
+// 语言 Tab 切换
+document.querySelectorAll('.lang-tab').forEach(function(tab) {
+  tab.addEventListener('click', function() {
+    document.querySelectorAll('.lang-tab').forEach(function(t){t.classList.remove('active');});
+    tab.classList.add('active');
+    currentLang = tab.dataset.lang;
+    if (steps.length > 0 && stepIndex < steps.length) {
+      renderCode(steps[stepIndex].type);
+    }
+  });
+});
+
+/* ============================================================
+ * 初始化：渲染图 + 默认起点
+ * ============================================================ */
+renderGraph();
+resetAll();
+updateVertexStyle(startVertex, 'start');
+</script>
+</body>
+</html>

@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>哈夫曼树构建与编码可视化</title>
+<style>
+  /* ====== 全局样式：深色背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #7dd3fc;
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+    border-left: 3px solid #38bdf8;
+    padding-left: 8px;
+  }
+  /* ====== 输入表格 ====== */
+  .input-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 8px;
+  }
+  table.input-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    min-width: 320px;
+  }
+  .input-table th, .input-table td {
+    border: 1px solid #475569;
+    padding: 5px 6px;
+    text-align: center;
+  }
+  .input-table th {
+    background: #1e293b;
+    color: #93c5fd;
+  }
+  .input-table td input {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    padding: 3px 5px;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+  .input-table td input:focus { outline: none; border-color: #60a5fa; }
+  .input-table td button {
+    background: #ef4444;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 2px 8px;
+    cursor: pointer;
+    font-size: 0.75rem;
+  }
+  .input-table td button:hover { background: #dc2626; }
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.red { background: #ef4444; }
+  .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+  }
+  .control-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .control-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+  }
+  .control-item input[type="range"] {
+    width: 120px;
+    accent-color: #60a5fa;
+  }
+  .control-item .val { color: #fbbf24; font-weight: bold; }
+  /* ====== 森林状态 ====== */
+  .forest-status {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    margin-bottom: 8px;
+    min-height: 36px;
+  }
+  .forest-status .label { color: #7dd3fc; font-weight: bold; }
+  .forest-chip {
+    display: inline-block;
+    background: rgba(59, 130, 246, 0.2);
+    border: 1px solid #3b82f6;
+    color: #93c5fd;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin: 2px 3px;
+    font-size: 0.8rem;
+  }
+  .forest-chip.merge {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: #ef4444;
+    color: #fca5a5;
+    animation: pulse 1s infinite;
+  }
+  .forest-chip.new {
+    background: rgba(16, 185, 129, 0.25);
+    border-color: #10b981;
+    color: #6ee7b7;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+  /* ====== SVG 树视图 ====== */
+  .tree-wrap {
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+  .tree-svg { display: block; }
+  /* ====== 编码表 ====== */
+  .code-table-wrap {
+    overflow-x: auto;
+    margin-top: 8px;
+  }
+  table.code-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    min-width: 380px;
+  }
+  .code-table th, .code-table td {
+    border: 1px solid #475569;
+    padding: 6px 7px;
+    text-align: center;
+  }
+  .code-table th { background: #1e293b; color: #93c5fd; }
+  .code-table td.code { color: #fbbf24; font-family: "Courier New", monospace; letter-spacing: 1px; }
+  .code-table tr.highlight { background: rgba(16, 185, 129, 0.12); }
+  /* ====== 统计卡片 ====== */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .stat-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .stat-card .label {
+    color: #94a3b8;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+  }
+  .stat-card .value {
+    color: #fbbf24;
+    font-size: 1.3rem;
+    font-weight: bold;
+  }
+  .stat-card .sub { color: #64748b; font-size: 0.72rem; margin-top: 2px; }
+  .stat-card.compare .value { color: #34d399; }
+  /* ====== 说明区 ====== */
+  .desc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+  }
+  .desc-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .desc-card h3 {
+    color: #fbbf24;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+  }
+  .desc-card ul {
+    list-style: none;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+  }
+  .desc-card li { padding: 2px 0; }
+  .desc-card li::before { content: "▸ "; color: #60a5fa; }
+  /* ====== 移动端 ====== */
+  @media (max-width: 600px) {
+    h1 { font-size: 1.15rem; }
+    .panel { padding: 10px; }
+    .btn { padding: 5px 10px; font-size: 0.8rem; }
+    .stat-card .value { font-size: 1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>哈夫曼树构建与编码可视化</h1>
+<div class="subtitle">贪心构造 · 左 0 右 1 · 前缀码 · WPL 最小 — 逐步动画演示</div>
+
+<!-- ====== 输入面板 ====== -->
+<div class="panel">
+  <div class="panel-title">① 字符与频次输入（频次即权值，越大权重越高）</div>
+  <div class="input-table-wrap">
+    <table class="input-table" id="inputTable">
+      <thead>
+        <tr><th>字符</th><th>频次</th><th style="width:50px">删除</th></tr>
+      </thead>
+      <tbody id="inputTbody"></tbody>
+    </table>
+  </div>
+  <div class="btn-row" style="margin-top:8px;">
+    <button class="btn green" onclick="loadDefault()">加载默认示例</button>
+    <button class="btn gray" onclick="addItem()">+ 添加字符</button>
+    <button class="btn red" onclick="clearItems()">清空</button>
+  </div>
+</div>
+
+<!-- ====== 控制面板 ====== -->
+<div class="panel">
+  <div class="panel-title">② 构建控制（单步看每次合并，自动播放看完整过程）</div>
+  <div class="control-row">
+    <div class="control-item">
+      <label>播放速度：</label>
+      <input type="range" id="speedRange" min="1" max="10" value="5" oninput="onSpeedChange()">
+      <span class="val" id="speedVal">5</span>
+    </div>
+  </div>
+  <div class="btn-row" style="margin-top:10px;">
+    <button class="btn green" onclick="startBuild()">▶ 开始构建</button>
+    <button class="btn" onclick="stepForward()" id="stepBtn">⏭ 单步执行</button>
+    <button class="btn gray" onclick="autoPlay()" id="playBtn">⏯ 自动播放</button>
+    <button class="btn red" onclick="resetView()">↺ 重置</button>
+  </div>
+</div>
+
+<!-- ====== 森林状态面板 ====== -->
+<div class="panel">
+  <div class="panel-title">③ 森林状态（当前森林中所有树的权值；红色脉冲为本次将合并的两棵，绿色为新生成的树）</div>
+  <div class="forest-status" id="forestStatus">
+    <span class="label">森林：</span><span style="color:#64748b">点击"开始构建"后显示</span>
+  </div>
+  <div style="text-align:center; color:#64748b; font-size:0.8rem;" id="stepHint">尚未开始</div>
+</div>
+
+<!-- ====== 树视图面板 ====== -->
+<div class="panel">
+  <div class="panel-title">④ 哈夫曼树（叶子绿色高亮，内部节点蓝色；边上 0/1，左 0 右 1）</div>
+  <div class="tree-wrap">
+    <svg class="tree-svg" id="treeSvg" height="60" width="100%"></svg>
+  </div>
+</div>
+
+<!-- ====== 编码与统计面板 ====== -->
+<div class="panel">
+  <div class="panel-title">⑤ 编码表与统计（WPL = Σ 权值×路径长度；平均码长 = WPL / 总频次）</div>
+  <div class="code-table-wrap">
+    <table class="code-table" id="codeTable">
+      <thead>
+        <tr><th>字符</th><th>频次</th><th>编码</th><th>码长</th><th>贡献=频次×码长</th></tr>
+      </thead>
+      <tbody id="codeTbody"></tbody>
+    </table>
+  </div>
+  <div class="stat-grid" id="statGrid"></div>
+</div>
+
+<!-- ====== 说明面板 ====== -->
+<div class="panel">
+  <div class="panel-title">⑥ 算法说明（WPL 最小 / 前缀码 / 贪心策略 / 应用场景）</div>
+  <div class="desc-grid">
+    <div class="desc-card">
+      <h3>构造策略：贪心</h3>
+      <ul>
+        <li>每次从森林选两个权值最小的树合并</li>
+        <li>新节点权值 = 左子 + 右子</li>
+        <li>约定左子权小、右子权大</li>
+        <li>重复 n-1 次，直到只剩一棵树</li>
+      </ul>
+    </div>
+    <div class="desc-card">
+      <h3>WPL 最小</h3>
+      <ul>
+        <li>带权路径长度 WPL = Σ 权值 × 路径长度</li>
+        <li>哈夫曼树是<b>所有叶子相同情况下 WPL 最小</b>的二叉树</li>
+        <li>频次高的字符离根近（编码短），频次低离根远</li>
+        <li>证明基于贪心选择交换论证</li>
+      </ul>
+    </div>
+    <div class="desc-card">
+      <h3>前缀码 Prefix Code</h3>
+      <ul>
+        <li>任一字符的编码都不是另一字符编码的前缀</li>
+        <li>因此编码串可唯一解码，无需分隔符</li>
+        <li>从根出发：遇 0 走左、遇 1 走右，到叶输出字符</li>
+        <li>这是变长编码无歧义的关键</li>
+      </ul>
+    </div>
+    <div class="desc-card">
+      <h3>应用场景</h3>
+      <ul>
+        <li>JPEG 图像压缩（DCT 后系数量化用哈夫曼）</li>
+        <li>ZIP / GZIP 等无损压缩（Deflate = LZ77 + 哈夫曼）</li>
+        <li>MP3 音频编码</li>
+        <li>通信信道字符编码优化</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * 哈夫曼树构建与编码可视化  主脚本
+ * 1. 贪心构建：每次选两个权值最小合并
+ * 2. SVG 绘制：叶子绿色高亮，内部节点蓝色，边标 0/1
+ * 3. 动画：逐步激活节点，体现"森林→合并→新树"
+ * ============================================================ */
+
+// ====== 默认示例数据 ======
+const defaultItems = [
+  {char: 'a', weight: 5},
+  {char: 'b', weight: 9},
+  {char: 'c', weight: 12},
+  {char: 'd', weight: 13},
+  {char: 'e', weight: 16},
+  {char: 'f', weight: 45}
+];
+
+// ====== 全局状态 ======
+let huffmanData = null;  // {root, steps, allNodes, leaves, codes, totalWeight, wpl, avgLen, equalBits, charList}
+let currentStep = 0;     // 0=初始森林；1..steps.length=完成第i次合并
+let playing = false;
+let playTimer = null;
+let playSpeed = 5;
+let nodeIdCounter = 0;   // 节点 id 生成器
+
+// ====== 节点 id 生成 ======
+function nextId() { return ++nodeIdCounter; }
+
+// ====== 输入表格管理 ======
+function renderInputTable(items) {
+  const tbody = document.getElementById('inputTbody');
+  tbody.innerHTML = '';
+  items.forEach((it, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" value="${it.char}" data-field="char" maxlength="3"></td>
+      <td><input type="number" value="${it.weight}" data-field="weight" min="1"></td>
+      <td><button onclick="delItem(${i})">删</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+function readItems() {
+  const rows = document.querySelectorAll('#inputTbody tr');
+  const items = [];
+  rows.forEach(tr => {
+    const inputs = tr.querySelectorAll('input');
+    const char = inputs[0].value.trim();
+    const weight = parseInt(inputs[1].value);
+    if (char && weight > 0) items.push({char, weight});
+  });
+  return items;
+}
+function loadDefault() { renderInputTable(defaultItems); resetView(); }
+function addItem() {
+  const items = readItems();
+  items.push({char: String.fromCharCode(97 + items.length), weight: 1});
+  renderInputTable(items);
+}
+function delItem(i) {
+  const items = readItems();
+  items.splice(i, 1);
+  renderInputTable(items);
+}
+function clearItems() { renderInputTable([]); resetView(); }
+
+// ====== 哈夫曼树构建 ======
+function buildHuffman(items) {
+  if (items.length === 0) return null;
+  // 初始化森林：每个字符一个叶子节点
+  nodeIdCounter = 0;
+  const forest = items.map(it => ({
+    id: nextId(),
+    char: it.char,
+    weight: it.weight,
+    left: null,
+    right: null,
+    parent: null,
+    isLeaf: true,
+    createdOrder: 0   // 叶子创建顺序为 0
+  }));
+  const allNodes = [...forest];
+  const steps = [];  // 每步：{treeA, treeB, newTree, forestAfter}
+  let order = 1;
+  // 用副本操作，保留 forest 引用
+  let work = [...forest];
+  while (work.length > 1) {
+    // 排序：权值升序，相同时按 id 升序保证稳定
+    work.sort((a, b) => a.weight - b.weight || a.id - b.id);
+    const treeA = work[0];  // 权小 → 左子
+    const treeB = work[1];  // 权大 → 右子
+    const newTree = {
+      id: nextId(),
+      char: null,
+      weight: treeA.weight + treeB.weight,
+      left: treeA,
+      right: treeB,
+      parent: null,
+      isLeaf: false,
+      createdOrder: order
+    };
+    treeA.parent = newTree;
+    treeB.parent = newTree;
+    order++;
+    // 移除前两个，加入新树
+    work = [newTree, ...work.slice(2)];
+    allNodes.push(newTree);
+    steps.push({treeA, treeB, newTree, forestAfter: work.map(t => t)});
+  }
+  // 特殊情况：只有一个字符，根即叶子
+  const root = work[0];
+  return {root, steps, allNodes, leaves: forest};
+}
+
+// ====== 生成编码（左 0 右 1，从根到叶）======
+function genCodes(root) {
+  const codes = {};
+  if (!root) return codes;
+  // 单节点情况：编码为 "0"
+  if (root.isLeaf) {
+    codes[root.char] = '0';
+    return codes;
+  }
+  function dfs(node, code) {
+    if (node.isLeaf) {
+      codes[node.char] = code;
+      return;
+    }
+    dfs(node.left, code + '0');
+    dfs(node.right, code + '1');
+  }
+  dfs(root, '');
+  return codes;
+}
+
+// ====== 计算 WPL 与平均码长 ======
+function calcWPL(root, items) {
+  let wpl = 0;
+  function dfs(node, depth) {
+    if (node.isLeaf) {
+      wpl += node.weight * depth;
+      return;
+    }
+    dfs(node.left, depth + 1);
+    dfs(node.right, depth + 1);
+  }
+  if (!root) return {wpl: 0, total: 0};
+  if (root.isLeaf) {
+    // 单节点：WPL = 权重 * 1
+    return {wpl: root.weight, total: root.weight};
+  }
+  dfs(root, 0);
+  let total = 0;
+  items.forEach(it => total += it.weight);
+  return {wpl, total};
+}
+
+// ====== 布局：计算每个节点 x,y 坐标 ======
+function layoutTree(root, svgWidth) {
+  if (!root) return;
+  // 中序遍历收集叶子
+  const leaves = [];
+  function inorder(node) {
+    if (!node) return;
+    if (node.left) inorder(node.left);
+    if (node.isLeaf) leaves.push(node);
+    if (node.right) inorder(node.right);
+  }
+  inorder(root);
+  // 给叶子均匀分配 x
+  const leftPad = 40;
+  const rightPad = 40;
+  const usable = Math.max(svgWidth - leftPad - rightPad, 200);
+  const xStep = leaves.length > 1 ? usable / (leaves.length - 1) : 0;
+  leaves.forEach((leaf, i) => {
+    leaf.x = leaves.length === 1 ? svgWidth / 2 : leftPad + i * xStep;
+  });
+  // 计算每个节点深度
+  function setDepth(node, d) {
+    if (!node) return;
+    node.depth = d;
+    if (node.left) setDepth(node.left, d + 1);
+    if (node.right) setDepth(node.right, d + 1);
+  }
+  setDepth(root, 0);
+  // 计算最大深度
+  let maxDepth = 0;
+  function getDepth(node) {
+    if (!node) return;
+    maxDepth = Math.max(maxDepth, node.depth);
+    getDepth(node.left); getDepth(node.right);
+  }
+  getDepth(root);
+  // y 按深度
+  const topPad = 30;
+  const vSpacing = 65;
+  function setXY(node) {
+    if (!node) return;
+    node.y = topPad + node.depth * vSpacing;
+    if (node.isLeaf) return; // x 已设
+    setXY(node.left);
+    setXY(node.right);
+    // 内部节点 x = 左右子 x 平均
+    const lx = node.left ? node.left.x : 0;
+    const rx = node.right ? node.right.x : 0;
+    node.x = (lx + rx) / 2;
+  }
+  setXY(root);
+  return maxDepth;
+}
+
+// ====== 开始构建 ======
+function startBuild() {
+  const items = readItems();
+  if (items.length === 0) {
+    alert('请先添加字符！');
+    return;
+  }
+  // 校验频次 > 0
+  for (const it of items) {
+    if (!it.weight || it.weight <= 0) {
+      alert(`字符 "${it.char}" 的频次必须大于 0`);
+      return;
+    }
+  }
+  // 校验字符不重复
+  const chars = items.map(i => i.char);
+  if (new Set(chars).size !== chars.length) {
+    alert('字符不能重复！');
+    return;
+  }
+  // 构建
+  const result = buildHuffman(items);
+  if (!result) return;
+  const codes = genCodes(result.root);
+  const {wpl, total} = calcWPL(result.root, items);
+  const n = items.length;
+  const avgLen = total > 0 ? wpl / total : 0;
+  // 等长编码位数：ceil(log2(n))，n=1 时为 1
+  const equalBits = n <= 1 ? 1 : Math.ceil(Math.log2(n));
+  huffmanData = {
+    root: result.root,
+    steps: result.steps,
+    allNodes: result.allNodes,
+    leaves: result.leaves,
+    codes: codes,
+    totalWeight: total,
+    wpl: wpl,
+    avgLen: avgLen,
+    equalBits: equalBits,
+    charList: items,
+    n: n
+  };
+  currentStep = 0;
+  drawAll();
+  document.getElementById('stepHint').textContent = `初始森林：${n} 棵单节点树。点击"单步执行"或"自动播放"开始合并`;
+}
+
+// ====== 绘制：综合入口 ======
+function drawAll() {
+  drawForestStatus();
+  drawTree();
+  drawCodeTable();
+  drawStats();
+}
+
+// ====== 绘制森林状态 ======
+function drawForestStatus() {
+  const el = document.getElementById('forestStatus');
+  const hint = document.getElementById('stepHint');
+  if (!huffmanData) {
+    el.innerHTML = '<span class="label">森林：</span><span style="color:#64748b">尚未构建</span>';
+    hint.textContent = '尚未开始';
+    return;
+  }
+  const steps = huffmanData.steps;
+  const total = steps.length;
+  let html = '<span class="label">森林权值集合：</span>';
+  if (currentStep === 0) {
+    // 初始森林：所有叶子权值
+    huffmanData.leaves.forEach(l => {
+      html += `<span class="forest-chip">${l.weight}</span>`;
+    });
+    // 如果还有合并，高亮即将合并的两个
+    if (steps.length > 0) {
+      const next = steps[0];
+      html += `<span style="color:#64748b;margin-left:10px">→ 将合并：</span>`;
+      html += `<span class="forest-chip merge">${next.treeA.weight}</span>`;
+      html += `<span class="forest-chip merge">${next.treeB.weight}</span>`;
+    }
+    hint.textContent = `第 0/${total} 步：初始森林，${huffmanData.n} 棵单节点树`;
+  } else {
+    // 完成第 currentStep 次合并后的森林
+    const step = steps[currentStep - 1];
+    const forestAfter = step.forestAfter;
+    // 显示森林
+    forestAfter.forEach(t => {
+      // 如果是刚创建的新树，用绿色高亮
+      if (t === step.newTree) {
+        html += `<span class="forest-chip new">${t.weight}</span>`;
+      } else {
+        html += `<span class="forest-chip">${t.weight}</span>`;
+      }
+    });
+    // 如果还有下一步，高亮即将合并的
+    if (currentStep < steps.length) {
+      const next = steps[currentStep];
+      html += `<span style="color:#64748b;margin-left:10px">→ 将合并：</span>`;
+      html += `<span class="forest-chip merge">${next.treeA.weight}</span>`;
+      html += `<span class="forest-chip merge">${next.treeB.weight}</span>`;
+    }
+    hint.textContent = `第 ${currentStep}/${total} 步：合并 ${step.treeA.weight}+${step.treeB.weight}=${step.newTree.weight}`;
+  }
+  el.innerHTML = html;
+}
+
+// ====== 绘制哈夫曼树（逐步激活）======
+function drawTree() {
+  const svg = document.getElementById('treeSvg');
+  svg.innerHTML = '';
+  if (!huffmanData) {
+    svg.setAttribute('height', 60);
+    const txt = makeSvgText(svg, '点击"开始构建"后在此显示哈夫曼树', '50%', '30', '#64748b', '13', 'middle');
+    return;
+  }
+  const root = huffmanData.root;
+  const containerWidth = Math.max(svg.parentElement.clientWidth - 20, 400);
+  // 计算布局
+  const maxDepth = layoutTree(root, containerWidth);
+  // SVG 高度
+  const svgHeight = 50 + (maxDepth + 1) * 65;
+  svg.setAttribute('height', svgHeight);
+  svg.setAttribute('width', containerWidth);
+
+  // 渐变定义
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  // 叶子渐变（绿色）
+  const leafGrad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+  leafGrad.setAttribute('id', 'leafGrad');
+  leafGrad.setAttribute('x1', '0%'); leafGrad.setAttribute('y1', '0%');
+  leafGrad.setAttribute('x2', '0%'); leafGrad.setAttribute('y2', '100%');
+  leafGrad.appendChild(makeStop('0%', '#6ee7b7'));
+  leafGrad.appendChild(makeStop('100%', '#059669'));
+  defs.appendChild(leafGrad);
+  // 内部节点渐变（蓝色）
+  const innerGrad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+  innerGrad.setAttribute('id', 'innerGrad');
+  innerGrad.setAttribute('x1', '0%'); innerGrad.setAttribute('y1', '0%');
+  innerGrad.setAttribute('x2', '0%'); innerGrad.setAttribute('y2', '100%');
+  innerGrad.appendChild(makeStop('0%', '#93c5fd'));
+  innerGrad.appendChild(makeStop('100%', '#2563eb'));
+  defs.appendChild(innerGrad);
+  // 新节点渐变（金色高亮）
+  const newGrad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+  newGrad.setAttribute('id', 'newGrad');
+  newGrad.setAttribute('x1', '0%'); newGrad.setAttribute('y1', '0%');
+  newGrad.setAttribute('x2', '0%'); newGrad.setAttribute('y2', '100%');
+  newGrad.appendChild(makeStop('0%', '#fde68a'));
+  newGrad.appendChild(makeStop('100%', '#d97706'));
+  defs.appendChild(newGrad);
+  svg.appendChild(defs);
+
+  // 判断每个节点是否已激活（显示）
+  // 叶子：始终激活
+  // 内部节点：createdOrder <= currentStep 才激活
+  const isActive = (node) => {
+    if (!node) return false;
+    if (node.isLeaf) return true;
+    return node.createdOrder <= currentStep;
+  };
+  // 判断是否是当前步刚创建的新节点
+  const isNew = (node) => {
+    if (!node || node.isLeaf) return false;
+    return node.createdOrder === currentStep;
+  };
+  // 判断是否是当前步即将合并的两个（currentStep < steps.length 时）
+  const willMerge = (node) => {
+    if (currentStep >= huffmanData.steps.length) return false;
+    const next = huffmanData.steps[currentStep];
+    return node === next.treeA || node === next.treeB;
+  };
+
+  // 先画连线（在节点下方）
+  function drawEdges(node) {
+    if (!node) return;
+    if (node.left) {
+      if (isActive(node) && isActive(node.left)) {
+        drawEdge(node, node.left, '0');
+      }
+      drawEdges(node.left);
+    }
+    if (node.right) {
+      if (isActive(node) && isActive(node.right)) {
+        drawEdge(node, node.right, '1');
+      }
+      drawEdges(node.right);
+    }
+  }
+  function drawEdge(parent, child, label) {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', parent.x); line.setAttribute('y1', parent.y);
+    line.setAttribute('x2', child.x); line.setAttribute('y2', child.y);
+    line.setAttribute('stroke', willMerge(child) ? '#f87171' : '#64748b');
+    line.setAttribute('stroke-width', willMerge(child) ? '3' : '2');
+    if (willMerge(child)) {
+      line.setAttribute('stroke-dasharray', '5,3');
+    }
+    svg.appendChild(line);
+    // 边标签 0/1
+    const mx = (parent.x + child.x) / 2;
+    const my = (parent.y + child.y) / 2;
+    // 背景圆，让数字清晰
+    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    bg.setAttribute('cx', mx); bg.setAttribute('cy', my);
+    bg.setAttribute('r', '9');
+    bg.setAttribute('fill', '#0f172a');
+    bg.setAttribute('stroke', '#475569');
+    svg.appendChild(bg);
+    const lbl = makeSvgText(svg, label, mx, my + 4, '#fbbf24', '11', 'middle');
+    lbl.setAttribute('font-weight', 'bold');
+  }
+  drawEdges(root);
+
+  // 再画节点
+  function drawNodes(node) {
+    if (!node) return;
+    if (!isActive(node)) {
+      // 未激活：仍递归（叶子已激活，内部可能未激活但子已激活）
+      drawNodes(node.left);
+      drawNodes(node.right);
+      return;
+    }
+    drawNode(node);
+    drawNodes(node.left);
+    drawNodes(node.right);
+  }
+  function drawNode(node) {
+    const r = node.isLeaf ? 18 : 20;
+    const cx = node.x, cy = node.y;
+    // 外圈高亮（即将合并 or 新创建）
+    if (willMerge(node)) {
+      const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      halo.setAttribute('cx', cx); halo.setAttribute('cy', cy);
+      halo.setAttribute('r', r + 5);
+      halo.setAttribute('fill', 'none');
+      halo.setAttribute('stroke', '#f87171');
+      halo.setAttribute('stroke-width', '2');
+      halo.setAttribute('stroke-dasharray', '4,3');
+      halo.style.animation = 'pulse 1s infinite';
+      svg.appendChild(halo);
+    }
+    // 主圆
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', cx); circle.setAttribute('cy', cy);
+    circle.setAttribute('r', r);
+    if (isNew(node)) {
+      circle.setAttribute('fill', 'url(#newGrad)');
+    } else if (node.isLeaf) {
+      circle.setAttribute('fill', 'url(#leafGrad)');
+    } else {
+      circle.setAttribute('fill', 'url(#innerGrad)');
+    }
+    circle.setAttribute('stroke', '#1e293b');
+    circle.setAttribute('stroke-width', '2');
+    svg.appendChild(circle);
+    // 权值文字
+    const wTxt = makeSvgText(svg, node.weight, cx, cy + 4, '#fff', '12', 'middle');
+    wTxt.setAttribute('font-weight', 'bold');
+    // 叶子：在下方显示字符
+    if (node.isLeaf && node.char) {
+      const charTxt = makeSvgText(svg, node.char, cx, cy + r + 14, '#6ee7b7', '13', 'middle');
+      charTxt.setAttribute('font-weight', 'bold');
+    }
+  }
+  drawNodes(root);
+}
+
+// ====== SVG 辅助：创建 stop 与 text ======
+function makeStop(offset, color) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+  s.setAttribute('offset', offset);
+  s.setAttribute('stop-color', color);
+  return s;
+}
+function makeSvgText(parent, text, x, y, fill, fontSize, anchor) {
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', x); t.setAttribute('y', y);
+  t.setAttribute('fill', fill);
+  t.setAttribute('font-size', fontSize);
+  if (anchor) t.setAttribute('text-anchor', anchor);
+  t.textContent = text;
+  parent.appendChild(t);
+  return t;
+}
+
+// ====== 编码表绘制 ======
+function drawCodeTable() {
+  const tbody = document.getElementById('codeTbody');
+  tbody.innerHTML = '';
+  if (!huffmanData) return;
+  const items = huffmanData.charList;
+  const codes = huffmanData.codes;
+  items.forEach(it => {
+    const code = codes[it.char] || '';
+    const len = code.length;
+    const contrib = it.weight * len;
+    const tr = document.createElement('tr');
+    tr.className = 'highlight';
+    tr.innerHTML = `
+      <td><b>${it.char}</b></td>
+      <td>${it.weight}</td>
+      <td class="code">${code}</td>
+      <td>${len}</td>
+      <td>${it.weight}×${len}=${contrib}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ====== 统计卡片 ======
+function drawStats() {
+  const grid = document.getElementById('statGrid');
+  grid.innerHTML = '';
+  if (!huffmanData) return;
+  const cards = [
+    {label: '字符种类数 n', value: huffmanData.n, sub: '叶子节点数'},
+    {label: '总频次 Σf', value: huffmanData.totalWeight, sub: '所有字符频次之和'},
+    {label: 'WPL 带权路径长度', value: huffmanData.wpl, sub: 'Σ 权值×路径长度'},
+    {label: '哈夫曼平均码长', value: huffmanData.avgLen.toFixed(3), sub: 'WPL / 总频次', cls: 'compare'},
+    {label: '等长编码位数', value: huffmanData.equalBits, sub: '⌈log₂n⌉ = ' + huffmanData.equalBits},
+    {label: '哈夫曼节省', value: (((huffmanData.equalBits - huffmanData.avgLen) / huffmanData.equalBits) * 100).toFixed(1) + '%', sub: '相对等长编码', cls: 'compare'}
+  ];
+  cards.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'stat-card' + (c.cls ? ' ' + c.cls : '');
+    div.innerHTML = `<div class="label">${c.label}</div><div class="value">${c.value}</div><div class="sub">${c.sub}</div>`;
+    grid.appendChild(div);
+  });
+}
+
+// ====== 单步执行 ======
+function stepForward() {
+  if (!huffmanData) {
+    startBuild();
+    if (!huffmanData) return;
+  }
+  if (currentStep < huffmanData.steps.length) {
+    currentStep++;
+    drawAll();
+    if (currentStep >= huffmanData.steps.length) {
+      stopPlay();
+      document.getElementById('stepHint').textContent = `构建完成！共 ${huffmanData.steps.length} 次合并，WPL=${huffmanData.wpl}，平均码长=${huffmanData.avgLen.toFixed(3)} 位`;
+    }
+  } else {
+    stopPlay();
+  }
+}
+
+// ====== 自动播放 ======
+function autoPlay() {
+  if (playing) { stopPlay(); return; }
+  if (!huffmanData) {
+    startBuild();
+    if (!huffmanData) return;
+  }
+  if (currentStep >= huffmanData.steps.length) {
+    currentStep = 0;
+    drawAll();
+  }
+  playing = true;
+  document.getElementById('playBtn').textContent = '⏸ 暂停';
+  playTimer = setInterval(stepForward, intervalMs());
+}
+function stopPlay() {
+  playing = false;
+  document.getElementById('playBtn').textContent = '⏯ 自动播放';
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+}
+function intervalMs() {
+  return 1600 - playSpeed * 140;
+}
+function onSpeedChange() {
+  playSpeed = parseInt(document.getElementById('speedRange').value);
+  document.getElementById('speedVal').textContent = playSpeed;
+  if (playing) {
+    clearInterval(playTimer);
+    playTimer = setInterval(stepForward, intervalMs());
+  }
+}
+
+// ====== 重置 ======
+function resetView() {
+  stopPlay();
+  huffmanData = null;
+  currentStep = 0;
+  document.getElementById('treeSvg').innerHTML = '';
+  document.getElementById('treeSvg').setAttribute('height', 60);
+  document.getElementById('forestStatus').innerHTML = '<span class="label">森林：</span><span style="color:#64748b">尚未构建</span>';
+  document.getElementById('stepHint').textContent = '尚未开始';
+  document.getElementById('codeTbody').innerHTML = '';
+  document.getElementById('statGrid').innerHTML = '';
+}
+
+// ====== 初始化 ======
+window.addEventListener('load', () => {
+  renderInputTable(defaultItems);
+  onSpeedChange();
+});
+// 窗口尺寸变化时重绘树
+window.addEventListener('resize', () => {
+  if (huffmanData) drawTree();
+});
+</script>
+</body>
+</html>

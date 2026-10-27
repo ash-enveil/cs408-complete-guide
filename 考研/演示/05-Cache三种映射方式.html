@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cache 三种映射方式可视化</title>
+<style>
+  /* ====== 全局样式：深色背景、清晰配色 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 12px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+  }
+  /* ====== 参数面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .params {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+  }
+  .param-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input, .param-item select {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 4px 6px;
+    border-radius: 5px;
+    width: 70px;
+    font-size: 0.85rem;
+  }
+  .param-item input:focus, .param-item select:focus {
+    outline: none;
+    border-color: #60a5fa;
+  }
+  /* ====== 按钮 ====== */
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.orange { background: #f59e0b; }
+  .btn.orange:hover { background: #d97706; }
+  .btn.red { background: #ef4444; }
+  .btn.red:hover { background: #dc2626; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+  /* ====== 速度控制 ====== */
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .speed-control input[type="range"] { width: 100px; }
+  /* ====== 主显示区 ====== */
+  .main-area {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 768px) {
+    .main-area { grid-template-columns: 1fr; }
+  }
+  .column {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    min-height: 300px;
+  }
+  .column-title {
+    text-align: center;
+    color: #fbbf24;
+    font-weight: bold;
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed #475569;
+  }
+  /* ====== 主存方块 ====== */
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+    gap: 5px;
+  }
+  .mem-block {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    padding: 6px 2px;
+    text-align: center;
+    font-size: 0.8rem;
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+  .mem-block:hover { border-color: #60a5fa; }
+  .mem-block.current {
+    background: #f59e0b;
+    color: #000;
+    font-weight: bold;
+    transform: scale(1.1);
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+  }
+  .mem-block.loaded {
+    background: #1e3a5f;
+    border-color: #60a5fa;
+  }
+  /* ====== Cache 行 ====== */
+  .cache-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cache-row {
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.3s;
+  }
+  .cache-row.target {
+    border-color: #f59e0b;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+  }
+  .cache-row.hit {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.2);
+  }
+  .cache-row.conflict {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.2);
+    animation: shake 0.4s;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  .cache-row-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.8rem;
+  }
+  .cache-row-tag { color: #fbbf24; font-weight: bold; }
+  .cache-row-block { color: #e2e8f0; }
+  .cache-row.empty { color: #64748b; font-style: italic; }
+  .cache-row-label {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    min-width: 40px;
+  }
+  /* ====== 组相联分组 ====== */
+  .group-container {
+    border: 2px dashed #8b5cf6;
+    border-radius: 6px;
+    padding: 6px;
+    margin-bottom: 6px;
+  }
+  .group-label {
+    color: #a78bfa;
+    font-size: 0.75rem;
+    margin-bottom: 4px;
+    font-weight: bold;
+  }
+  /* ====== 中间映射区 ====== */
+  .mapping-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 200px;
+  }
+  .arrow {
+    font-size: 2rem;
+    color: #f59e0b;
+    animation: pulse 1s infinite;
+    margin: 10px 0;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  .mapping-info {
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    font-size: 0.8rem;
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  .mapping-info .formula {
+    color: #fbbf24;
+    font-family: "Courier New", monospace;
+    font-size: 0.85rem;
+    margin: 4px 0;
+  }
+  .mapping-info .result {
+    color: #10b981;
+    font-weight: bold;
+    margin-top: 4px;
+  }
+  /* ====== 地址划分 ====== */
+  .address-layout {
+    margin-top: 8px;
+  }
+  .address-bar {
+    display: flex;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    overflow: hidden;
+    margin: 6px 0;
+  }
+  .addr-segment {
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 0.75rem;
+    border-right: 1px solid #475569;
+  }
+  .addr-segment:last-child { border-right: none; }
+  .addr-segment .bit-label {
+    font-weight: bold;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .addr-segment .bit-value {
+    font-family: "Courier New", monospace;
+  }
+  .seg-tag { background: #7c3aed; }
+  .seg-group { background: #0891b2; }
+  .seg-block { background: #65a30d; }
+  /* ====== 日志区 ====== */
+  .log-area {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    font-family: "Courier New", monospace;
+  }
+  .log-line { padding: 2px 0; border-bottom: 1px dashed #1e293b; }
+  .log-line.hit { color: #10b981; }
+  .log-line.miss { color: #ef4444; }
+  .log-line.replace { color: #f59e0b; }
+  .log-line.info { color: #60a5fa; }
+  /* ====== 统计区 ====== */
+  .stats {
+    display: flex;
+    gap: 12px;
+    justify-content: space-around;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .stat-value {
+    font-size: 1.4rem;
+    font-weight: bold;
+    color: #fbbf24;
+  }
+  .stat-label {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  /* ====== 模式选择卡片 ====== */
+  .mode-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .mode-tab {
+    background: #1e293b;
+    border: 2px solid #334155;
+    color: #94a3b8;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .mode-tab:hover { border-color: #60a5fa; color: #e2e8f0; }
+  .mode-tab.active {
+    background: #1e40af;
+    border-color: #60a5fa;
+    color: #fff;
+    font-weight: bold;
+  }
+  .mode-desc {
+    background: rgba(15, 23, 42, 0.6);
+    border-left: 3px solid #60a5fa;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+  }
+  /* ====== 队列显示（FIFO/LRU） ====== */
+  .queue-display {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+  }
+  .queue-items {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .queue-item {
+    background: #334155;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: "Courier New", monospace;
+  }
+</style>
+</head>
+<body>
+<h1>Cache 三种映射方式可视化</h1>
+<div class="subtitle">直接映射 · 全相联映射 · 组相联映射 —— 计算机组成原理核心考点</div>
+
+<!-- 参数面板 -->
+<div class="panel">
+  <div class="params">
+    <div class="param-item">
+      <label>主存块数：</label>
+      <input type="number" id="memBlocks" value="16" min="4" max="64" step="1">
+    </div>
+    <div class="param-item">
+      <label>Cache 行数：</label>
+      <input type="number" id="cacheLines" value="4" min="2" max="16" step="1">
+    </div>
+    <div class="param-item">
+      <label>每组行数（路数）：</label>
+      <input type="number" id="waysPerSet" value="2" min="1" max="8" step="1">
+    </div>
+    <div class="param-item">
+      <label>替换算法：</label>
+      <select id="replaceAlgo">
+        <option value="FIFO">FIFO（先进先出）</option>
+        <option value="LRU">LRU（最近最少使用）</option>
+      </select>
+    </div>
+    <button class="btn green" onclick="applyConfig()">应用配置</button>
+  </div>
+</div>
+
+<!-- 映射方式选择 -->
+<div class="mode-tabs">
+  <div class="mode-tab active" data-mode="direct" onclick="switchMode('direct')">直接映射</div>
+  <div class="mode-tab" data-mode="full" onclick="switchMode('full')">全相联映射</div>
+  <div class="mode-tab" data-mode="set" onclick="switchMode('set')">组相联映射</div>
+</div>
+<div class="mode-desc" id="modeDesc"></div>
+
+<!-- 控制按钮 -->
+<div class="panel">
+  <div class="params">
+    <div class="param-item">
+      <label>访问块号：</label>
+      <input type="number" id="inputBlock" value="0" min="0">
+    </div>
+    <button class="btn" onclick="stepAccess()">单步访问</button>
+    <button class="btn orange" onclick="randomAccess()">随机访问</button>
+    <button class="btn green" onclick="toggleAutoPlay()" id="autoBtn">自动播放</button>
+    <button class="btn gray" onclick="resetAll()">重置</button>
+    <div class="speed-control">
+      <label>速度：</label>
+      <input type="range" id="speedRange" min="200" max="2000" value="1000" step="100">
+      <span id="speedVal">1.0s</span>
+    </div>
+  </div>
+</div>
+
+<!-- 主显示区：主存 | 映射信息 | Cache -->
+<div class="main-area">
+  <!-- 左：主存 -->
+  <div class="column">
+    <div class="column-title">主存（按块号排列）</div>
+    <div class="memory-grid" id="memoryGrid"></div>
+  </div>
+
+  <!-- 中：映射信息 -->
+  <div class="column">
+    <div class="column-title">映射过程</div>
+    <div class="mapping-area" id="mappingArea">
+      <div class="mapping-info" id="mappingInfo">
+        <div>请点击"单步访问"或"随机访问"</div>
+      </div>
+      <div class="arrow" id="arrow" style="display:none;">➜</div>
+      <div class="address-layout" id="addressLayout"></div>
+      <div class="queue-display" id="queueDisplay" style="display:none;">
+        <div style="color:#fbbf24;font-weight:bold;" id="queueTitle">替换队列</div>
+        <div class="queue-items" id="queueItems"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右：Cache -->
+  <div class="column">
+    <div class="column-title">Cache 行</div>
+    <div id="cacheContainer"></div>
+  </div>
+</div>
+
+<!-- 统计区 -->
+<div class="panel">
+  <div class="stats">
+    <div class="stat-box">
+      <div class="stat-value" id="statAccess">0</div>
+      <div class="stat-label">总访问</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statHit" style="color:#10b981;">0</div>
+      <div class="stat-label">命中</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statMiss" style="color:#ef4444;">0</div>
+      <div class="stat-label">缺失</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="statRate" style="color:#fbbf24;">0%</div>
+      <div class="stat-label">命中率</div>
+    </div>
+  </div>
+</div>
+
+<!-- 操作日志 -->
+<div class="panel">
+  <div class="column-title" style="color:#60a5fa;">操作日志</div>
+  <div class="log-area" id="logArea">
+    <div class="log-line info">系统就绪，请选择映射方式并访问主存块。</div>
+  </div>
+</div>
+
+<script>
+/* ========================================================
+ * Cache 三种映射方式可视化 - 核心逻辑
+ * 实现直接映射、全相联映射、组相联映射三种方式的动画演示
+ * ======================================================== */
+
+// 全局状态
+let state = {
+  mode: 'direct',       // 映射方式：direct / full / set
+  memBlocks: 16,         // 主存块数
+  cacheLines: 4,         // Cache 行数
+  waysPerSet: 2,         // 每组行数（路数）
+  replaceAlgo: 'FIFO',   // 替换算法
+  cache: [],             // Cache 数组，每项 { tag, block, valid, time, queueOrder }
+  accessCount: 0,        // 访问次数
+  hitCount: 0,           // 命中次数
+  missCount: 0,          // 缺失次数
+  autoPlay: false,       // 自动播放
+  autoTimer: null,       // 定时器
+  currentBlock: -1,      // 当前访问的块号
+  counter: 0,            // 全局计数器，用于 LRU/FIFO
+  loadedBlocks: new Set(), // 已加载到 Cache 的块
+};
+
+// 各映射方式的描述
+const modeDescriptions = {
+  direct: '【直接映射】主存块号 mod Cache 行数 = Cache 行号。每个主存块只能映射到唯一一行，冲突率高、实现简单、查找快。',
+  full: '【全相联映射】主存块可放在 Cache 任意空闲行。冲突率最低、命中率最高，但比较器复杂、成本高。',
+  set: '【组相联映射】主存块号 mod 组数 = 组号，组内任意放置。兼顾直接映射的简洁与全相联的低冲突，是实际 Cache 最常用的方式。'
+};
+
+/* ====== 初始化 Cache 数组 ====== */
+function initCache() {
+  state.cache = [];
+  for (let i = 0; i < state.cacheLines; i++) {
+    state.cache.push({
+      valid: false,
+      tag: null,
+      block: null,
+      loadTime: 0,        // 加载时间（FIFO 用）
+      lastUsed: 0,        // 最近访问时间（LRU 用）
+      queueOrder: 0       // 队列顺序
+    });
+  }
+  state.loadedBlocks.clear();
+}
+
+/* ====== 计算地址划分（位数） ====== */
+function calcAddressBits() {
+  // 块内地址位数（简化：主存块数即为块数，假设块内地址 4 位）
+  const blockBits = 4; // 块内地址位数（演示用固定值）
+  let tagBits = 0, groupBits = 0, lineBits = 0;
+
+  if (state.mode === 'direct') {
+    // 直接映射：主存块号 = Tag + 行号 + 块内地址
+    lineBits = Math.log2(state.cacheLines);
+    tagBits = Math.log2(state.memBlocks) - lineBits;
+  } else if (state.mode === 'full') {
+    // 全相联：主存块号 = Tag + 块内地址（无行号/组号）
+    tagBits = Math.log2(state.memBlocks);
+  } else if (state.mode === 'set') {
+    // 组相联：主存块号 = Tag + 组号 + 块内地址
+    const numGroups = state.cacheLines / state.waysPerSet;
+    groupBits = Math.log2(numGroups);
+    tagBits = Math.log2(state.memBlocks) - groupBits;
+  }
+  return { tagBits, groupBits, lineBits, blockBits };
+}
+
+/* ====== 计算映射位置（Cache 行号或组号） ====== */
+function calcMapping(blockNum) {
+  if (state.mode === 'direct') {
+    // 直接映射：块号 mod 行数
+    return { type: 'line', index: blockNum % state.cacheLines };
+  } else if (state.mode === 'full') {
+    // 全相联：任意空闲行（返回所有行，由替换算法决定）
+    return { type: 'any', index: -1 };
+  } else {
+    // 组相联：块号 mod 组数
+    const numGroups = Math.max(1, state.cacheLines / state.waysPerSet);
+    return { type: 'group', index: blockNum % numGroups, numGroups };
+  }
+}
+
+/* ====== 访问一个主存块 ====== */
+function accessBlock(blockNum) {
+  if (blockNum < 0 || blockNum >= state.memBlocks) {
+    addLog('块号 ' + blockNum + ' 超出范围（0~' + (state.memBlocks - 1) + '）', 'miss');
+    return;
+  }
+
+  state.accessCount++;
+  state.counter++;
+  state.currentBlock = blockNum;
+
+  const mapping = calcMapping(blockNum);
+  let hit = false;
+  let replacedBlock = null;
+  let targetLine = -1;
+
+  if (mapping.type === 'line') {
+    // 直接映射：固定行
+    targetLine = mapping.index;
+    const row = state.cache[targetLine];
+    if (row.valid && row.block === blockNum) {
+      hit = true;
+      row.lastUsed = state.counter;
+    } else {
+      // 缺失，可能替换
+      if (row.valid) replacedBlock = row.block;
+      row.valid = true;
+      row.tag = Math.floor(blockNum / state.cacheLines);
+      row.block = blockNum;
+      row.loadTime = state.counter;
+      row.lastUsed = state.counter;
+      row.queueOrder = state.counter;
+      state.loadedBlocks.add(blockNum);
+      if (replacedBlock !== null) state.loadedBlocks.delete(replacedBlock);
+    }
+  } else if (mapping.type === 'any') {
+    // 全相联：查找是否已加载
+    let foundIdx = -1;
+    for (let i = 0; i < state.cacheLines; i++) {
+      if (state.cache[i].valid && state.cache[i].block === blockNum) {
+        foundIdx = i; hit = true; break;
+      }
+    }
+    if (foundIdx >= 0) {
+      targetLine = foundIdx;
+      state.cache[foundIdx].lastUsed = state.counter;
+    } else {
+      // 找空闲行
+      let emptyIdx = -1;
+      for (let i = 0; i < state.cacheLines; i++) {
+        if (!state.cache[i].valid) { emptyIdx = i; break; }
+      }
+      if (emptyIdx >= 0) {
+        targetLine = emptyIdx;
+      } else {
+        // 需要替换：根据算法选择
+        targetLine = selectVictimAll();
+        replacedBlock = state.cache[targetLine].block;
+      }
+      const row = state.cache[targetLine];
+      row.valid = true;
+      row.tag = blockNum;
+      row.block = blockNum;
+      row.loadTime = state.counter;
+      row.lastUsed = state.counter;
+      row.queueOrder = state.counter;
+      state.loadedBlocks.add(blockNum);
+      if (replacedBlock !== null) state.loadedBlocks.delete(replacedBlock);
+    }
+  } else {
+    // 组相联：先定位组，再组内查找
+    const groupStart = mapping.index * state.waysPerSet;
+    const groupEnd = groupStart + state.waysPerSet;
+    let foundIdx = -1;
+    for (let i = groupStart; i < groupEnd; i++) {
+      if (state.cache[i].valid && state.cache[i].block === blockNum) {
+        foundIdx = i; hit = true; break;
+      }
+    }
+    if (foundIdx >= 0) {
+      targetLine = foundIdx;
+      state.cache[foundIdx].lastUsed = state.counter;
+    } else {
+      // 组内找空闲行
+      let emptyIdx = -1;
+      for (let i = groupStart; i < groupEnd; i++) {
+        if (!state.cache[i].valid) { emptyIdx = i; break; }
+      }
+      if (emptyIdx >= 0) {
+        targetLine = emptyIdx;
+      } else {
+        // 组内替换
+        targetLine = selectVictimInGroup(groupStart, groupEnd);
+        replacedBlock = state.cache[targetLine].block;
+      }
+      const row = state.cache[targetLine];
+      row.valid = true;
+      row.tag = Math.floor(blockNum / (state.cacheLines / state.waysPerSet));
+      row.block = blockNum;
+      row.loadTime = state.counter;
+      row.lastUsed = state.counter;
+      row.queueOrder = state.counter;
+      state.loadedBlocks.add(blockNum);
+      if (replacedBlock !== null) state.loadedBlocks.delete(replacedBlock);
+    }
+  }
+
+  // 统计
+  if (hit) state.hitCount++; else state.missCount++;
+
+  // 记录日志
+  let logType = hit ? 'hit' : 'miss';
+  let logMsg = '访问块 ' + blockNum + ' → ';
+  if (state.mode === 'direct') {
+    logMsg += '行 ' + targetLine + '（' + blockNum + ' mod ' + state.cacheLines + ' = ' + targetLine + '）';
+  } else if (state.mode === 'full') {
+    logMsg += '行 ' + targetLine;
+  } else {
+    logMsg += '组 ' + mapping.index + ' 行 ' + targetLine;
+  }
+  if (hit) logMsg += ' ✅ 命中';
+  else {
+    logMsg += ' ❌ 缺失';
+    if (replacedBlock !== null) {
+      logMsg += '（替换块 ' + replacedBlock + '，算法：' + state.replaceAlgo + '）';
+      addLog(logMsg, 'replace');
+      renderAll();
+      return;
+    }
+  }
+  addLog(logMsg, logType);
+  renderAll();
+}
+
+/* ====== 全相联：选择替换行 ====== */
+function selectVictimAll() {
+  if (state.replaceAlgo === 'FIFO') {
+    // 选最早加载的
+    let minTime = Infinity, idx = 0;
+    for (let i = 0; i < state.cacheLines; i++) {
+      if (state.cache[i].loadTime < minTime) {
+        minTime = state.cache[i].loadTime; idx = i;
+      }
+    }
+    return idx;
+  } else {
+    // LRU：选 lastUsed 最小的
+    let minTime = Infinity, idx = 0;
+    for (let i = 0; i < state.cacheLines; i++) {
+      if (state.cache[i].lastUsed < minTime) {
+        minTime = state.cache[i].lastUsed; idx = i;
+      }
+    }
+    return idx;
+  }
+}
+
+/* ====== 组相联：组内选择替换行 ====== */
+function selectVictimInGroup(start, end) {
+  if (state.replaceAlgo === 'FIFO') {
+    let minTime = Infinity, idx = start;
+    for (let i = start; i < end; i++) {
+      if (state.cache[i].loadTime < minTime) {
+        minTime = state.cache[i].loadTime; idx = i;
+      }
+    }
+    return idx;
+  } else {
+    let minTime = Infinity, idx = start;
+    for (let i = start; i < end; i++) {
+      if (state.cache[i].lastUsed < minTime) {
+        minTime = state.cache[i].lastUsed; idx = i;
+      }
+    }
+    return idx;
+  }
+}
+
+/* ====== 渲染主存方块 ====== */
+function renderMemory() {
+  const grid = document.getElementById('memoryGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < state.memBlocks; i++) {
+    const div = document.createElement('div');
+    div.className = 'mem-block';
+    if (i === state.currentBlock) div.classList.add('current');
+    else if (state.loadedBlocks.has(i)) div.classList.add('loaded');
+    div.textContent = '块' + i;
+    div.onclick = () => {
+      document.getElementById('inputBlock').value = i;
+      accessBlock(i);
+    };
+    grid.appendChild(div);
+  }
+}
+
+/* ====== 渲染 Cache 行 ====== */
+function renderCache() {
+  const container = document.getElementById('cacheContainer');
+  container.innerHTML = '';
+
+  const mapping = state.currentBlock >= 0 ? calcMapping(state.currentBlock) : null;
+  let targetLine = -1;
+  if (mapping) {
+    if (mapping.type === 'line') targetLine = mapping.index;
+    else if (mapping.type === 'group') {
+      // 组内目标行需根据是否命中判断（这里高亮整组）
+    }
+  }
+  // 全相联/组相联下找当前块所在行
+  for (let i = 0; i < state.cacheLines; i++) {
+    if (state.cache[i].valid && state.cache[i].block === state.currentBlock) {
+      targetLine = i; break;
+    }
+  }
+
+  if (state.mode === 'set') {
+    // 组相联：按组分组显示
+    const numGroups = Math.max(1, state.cacheLines / state.waysPerSet);
+    for (let g = 0; g < numGroups; g++) {
+      const groupDiv = document.createElement('div');
+      groupDiv.className = 'group-container';
+      if (mapping && mapping.type === 'group' && mapping.index === g) {
+        groupDiv.style.borderColor = '#f59e0b';
+      }
+      const label = document.createElement('div');
+      label.className = 'group-label';
+      label.textContent = '组 ' + g + '（' + state.waysPerSet + ' 路）';
+      groupDiv.appendChild(label);
+
+      const rowsDiv = document.createElement('div');
+      rowsDiv.className = 'cache-rows';
+      for (let i = g * state.waysPerSet; i < (g + 1) * state.waysPerSet; i++) {
+        rowsDiv.appendChild(createCacheRow(i, targetLine));
+      }
+      groupDiv.appendChild(rowsDiv);
+      container.appendChild(groupDiv);
+    }
+  } else {
+    const rowsDiv = document.createElement('div');
+    rowsDiv.className = 'cache-rows';
+    for (let i = 0; i < state.cacheLines; i++) {
+      rowsDiv.appendChild(createCacheRow(i, targetLine));
+    }
+    container.appendChild(rowsDiv);
+  }
+}
+
+/* ====== 创建单个 Cache 行 DOM ====== */
+function createCacheRow(i, targetLine) {
+  const row = state.cache[i];
+  const div = document.createElement('div');
+  div.className = 'cache-row';
+  if (i === targetLine) {
+    div.classList.add('target');
+    if (row.valid && row.block === state.currentBlock) div.classList.add('hit');
+  }
+  const info = document.createElement('div');
+  info.className = 'cache-row-info';
+  const label = document.createElement('div');
+  label.className = 'cache-row-label';
+  label.textContent = state.mode === 'set'
+    ? '行' + i
+    : (state.mode === 'full' ? '行' + i : '行' + i);
+  info.appendChild(label);
+  if (row.valid) {
+    const tagDiv = document.createElement('div');
+    tagDiv.className = 'cache-row-tag';
+    tagDiv.textContent = 'Tag=' + row.tag;
+    info.appendChild(tagDiv);
+    const blkDiv = document.createElement('div');
+    blkDiv.className = 'cache-row-block';
+    blkDiv.textContent = '块' + row.block;
+    info.appendChild(blkDiv);
+  } else {
+    const empty = document.createElement('div');
+    empty.className = 'cache-row empty';
+    empty.textContent = '空闲';
+    info.appendChild(empty);
+  }
+  div.appendChild(info);
+  return div;
+}
+
+/* ====== 渲染映射信息与地址划分 ====== */
+function renderMapping() {
+  const infoDiv = document.getElementById('mappingInfo');
+  const arrow = document.getElementById('arrow');
+  const addrLayout = document.getElementById('addressLayout');
+
+  if (state.currentBlock < 0) {
+    infoDiv.innerHTML = '<div>请点击"单步访问"或"随机访问"</div>';
+    arrow.style.display = 'none';
+    addrLayout.innerHTML = '';
+    document.getElementById('queueDisplay').style.display = 'none';
+    return;
+  }
+
+  arrow.style.display = 'block';
+  const blockNum = state.currentBlock;
+  const mapping = calcMapping(blockNum);
+  const bits = calcAddressBits();
+
+  let formula = '';
+  let resultText = '';
+  if (state.mode === 'direct') {
+    formula = blockNum + ' mod ' + state.cacheLines + ' = ' + mapping.index;
+    resultText = '映射到 Cache 行 ' + mapping.index;
+  } else if (state.mode === 'full') {
+    formula = '可放在任意空闲行';
+    resultText = '查找全相联表';
+  } else {
+    const numGroups = Math.max(1, state.cacheLines / state.waysPerSet);
+    formula = blockNum + ' mod ' + numGroups + ' = ' + mapping.index;
+    resultText = '映射到组 ' + mapping.index + '，组内任放';
+  }
+
+  infoDiv.innerHTML =
+    '<div>访问主存块：<b style="color:#f59e0b;">' + blockNum + '</b></div>' +
+    '<div class="formula">' + formula + '</div>' +
+    '<div class="result">' + resultText + '</div>';
+
+  // 地址划分
+  let segments = '';
+  if (state.mode === 'direct') {
+    const tagVal = Math.floor(blockNum / state.cacheLines);
+    const lineVal = blockNum % state.cacheLines;
+    segments =
+      '<div class="addr-segment seg-tag"><span class="bit-label">Tag</span><span class="bit-value">' + bits.tagBits + '位</span><span class="bit-value">' + tagVal + '</span></div>' +
+      '<div class="addr-segment seg-group"><span class="bit-label">行号</span><span class="bit-value">' + bits.lineBits + '位</span><span class="bit-value">' + lineVal + '</span></div>' +
+      '<div class="addr-segment seg-block"><span class="bit-label">块内地址</span><span class="bit-value">' + bits.blockBits + '位</span></div>';
+  } else if (state.mode === 'full') {
+    segments =
+      '<div class="addr-segment seg-tag"><span class="bit-label">Tag</span><span class="bit-value">' + bits.tagBits + '位</span><span class="bit-value">' + blockNum + '</span></div>' +
+      '<div class="addr-segment seg-block"><span class="bit-label">块内地址</span><span class="bit-value">' + bits.blockBits + '位</span></div>';
+  } else {
+    const numGroups = Math.max(1, state.cacheLines / state.waysPerSet);
+    const tagVal = Math.floor(blockNum / numGroups);
+    const groupVal = blockNum % numGroups;
+    segments =
+      '<div class="addr-segment seg-tag"><span class="bit-label">Tag</span><span class="bit-value">' + bits.tagBits + '位</span><span class="bit-value">' + tagVal + '</span></div>' +
+      '<div class="addr-segment seg-group"><span class="bit-label">组号</span><span class="bit-value">' + bits.groupBits + '位</span><span class="bit-value">' + groupVal + '</span></div>' +
+      '<div class="addr-segment seg-block"><span class="bit-label">块内地址</span><span class="bit-value">' + bits.blockBits + '位</span></div>';
+  }
+  addrLayout.innerHTML =
+    '<div style="font-size:0.8rem;color:#94a3b8;margin-bottom:4px;">主存地址划分：</div>' +
+    '<div class="address-bar">' + segments + '</div>';
+
+  // 替换队列显示
+  renderQueue();
+}
+
+/* ====== 渲染替换队列 ====== */
+function renderQueue() {
+  const qDisplay = document.getElementById('queueDisplay');
+  const qItems = document.getElementById('queueItems');
+  const qTitle = document.getElementById('queueTitle');
+  const validRows = [];
+  for (let i = 0; i < state.cacheLines; i++) {
+    if (state.cache[i].valid) validRows.push({ idx: i, row: state.cache[i] });
+  }
+  if (validRows.length === 0) {
+    qDisplay.style.display = 'none';
+    return;
+  }
+  qDisplay.style.display = 'block';
+  qTitle.textContent = 'Cache 中已加载块（' + state.replaceAlgo + ' 替换顺序）';
+  if (state.replaceAlgo === 'FIFO') {
+    validRows.sort((a, b) => a.row.loadTime - b.row.loadTime);
+  } else {
+    validRows.sort((a, b) => a.row.lastUsed - b.row.lastUsed);
+  }
+  qItems.innerHTML = '';
+  validRows.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'queue-item';
+    if (idx === 0) div.style.background = '#ef4444'; // 优先替换标记
+    div.textContent = (idx === 0 ? '下一替换 → ' : '') + '块' + item.row.block;
+    qItems.appendChild(div);
+  });
+}
+
+/* ====== 渲染统计 ====== */
+function renderStats() {
+  document.getElementById('statAccess').textContent = state.accessCount;
+  document.getElementById('statHit').textContent = state.hitCount;
+  document.getElementById('statMiss').textContent = state.missCount;
+  const rate = state.accessCount > 0
+    ? ((state.hitCount / state.accessCount) * 100).toFixed(1) + '%'
+    : '0%';
+  document.getElementById('statRate').textContent = rate;
+}
+
+/* ====== 渲染日志 ====== */
+function addLog(msg, type) {
+  const logArea = document.getElementById('logArea');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + (type || 'info');
+  const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  line.textContent = '[' + time + '] ' + msg;
+  logArea.appendChild(line);
+  logArea.scrollTop = logArea.scrollHeight;
+}
+
+/* ====== 全部渲染 ====== */
+function renderAll() {
+  renderMemory();
+  renderCache();
+  renderMapping();
+  renderStats();
+}
+
+/* ====== 切换映射方式 ====== */
+function switchMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.mode === mode);
+  });
+  document.getElementById('modeDesc').textContent = modeDescriptions[mode];
+  resetStats();
+  renderAll();
+}
+
+/* ====== 单步访问 ====== */
+function stepAccess() {
+  const input = document.getElementById('inputBlock');
+  let blockNum = parseInt(input.value);
+  if (isNaN(blockNum)) blockNum = 0;
+  accessBlock(blockNum);
+  // 自动递增下一个块号
+  input.value = (blockNum + 1) % state.memBlocks;
+}
+
+/* ====== 随机访问 ====== */
+function randomAccess() {
+  const blockNum = Math.floor(Math.random() * state.memBlocks);
+  document.getElementById('inputBlock').value = blockNum;
+  accessBlock(blockNum);
+}
+
+/* ====== 自动播放 ====== */
+function toggleAutoPlay() {
+  state.autoPlay = !state.autoPlay;
+  const btn = document.getElementById('autoBtn');
+  if (state.autoPlay) {
+    btn.textContent = '停止播放';
+    btn.classList.remove('green');
+    btn.classList.add('red');
+    autoStep();
+  } else {
+    btn.textContent = '自动播放';
+    btn.classList.remove('red');
+    btn.classList.add('green');
+    if (state.autoTimer) {
+      clearTimeout(state.autoTimer);
+      state.autoTimer = null;
+    }
+  }
+}
+
+function autoStep() {
+  if (!state.autoPlay) return;
+  randomAccess();
+  const speed = parseInt(document.getElementById('speedRange').value);
+  state.autoTimer = setTimeout(autoStep, speed);
+}
+
+/* ====== 速度显示 ====== */
+document.getElementById('speedRange').addEventListener('input', function() {
+  document.getElementById('speedVal').textContent = (this.value / 1000).toFixed(1) + 's';
+});
+
+/* ====== 应用配置 ====== */
+function applyConfig() {
+  state.memBlocks = Math.max(4, parseInt(document.getElementById('memBlocks').value) || 16);
+  state.cacheLines = Math.max(2, parseInt(document.getElementById('cacheLines').value) || 4);
+  state.waysPerSet = Math.max(1, parseInt(document.getElementById('waysPerSet').value) || 2);
+  state.replaceAlgo = document.getElementById('replaceAlgo').value;
+
+  // 校验：组相联下行数必须能被路数整除
+  if (state.mode === 'set' && state.cacheLines % state.waysPerSet !== 0) {
+    // 调整路数
+    state.waysPerSet = 1;
+    document.getElementById('waysPerSet').value = 1;
+    addLog('组相联模式下行数必须能被路数整除，已重置路数为 1', 'info');
+  }
+  document.getElementById('inputBlock').max = state.memBlocks - 1;
+  resetStats();
+  renderAll();
+  addLog('配置已更新：主存' + state.memBlocks + '块，Cache ' + state.cacheLines + '行，' + state.waysPerSet + '路', 'info');
+}
+
+/* ====== 重置统计与 Cache ====== */
+function resetStats() {
+  if (state.autoPlay) toggleAutoPlay();
+  state.accessCount = 0;
+  state.hitCount = 0;
+  state.missCount = 0;
+  state.counter = 0;
+  state.currentBlock = -1;
+  initCache();
+}
+
+function resetAll() {
+  resetStats();
+  document.getElementById('logArea').innerHTML =
+    '<div class="log-line info">已重置，请重新访问主存块。</div>';
+  renderAll();
+}
+
+/* ====== 初始化 ====== */
+window.onload = function() {
+  initCache();
+  switchMode('direct');
+  document.getElementById('inputBlock').max = state.memBlocks - 1;
+  renderAll();
+};
+</script>
+</body>
+</html>

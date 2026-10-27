@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PV 操作与经典同步问题可视化</title>
+<style>
+  /* ====== 全局样式：深色背景 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 0.9rem;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+    border-left: 3px solid #60a5fa;
+    padding-left: 8px;
+    font-weight: bold;
+  }
+  /* ====== 信号量卡片 ====== */
+  .sema-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .sema-card {
+    background: #0f172a;
+    border: 2px solid;
+    border-radius: 8px;
+    padding: 10px 14px;
+    min-width: 140px;
+    text-align: center;
+    position: relative;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .sema-card.mutex { border-color: #3b82f6; color: #3b82f6; }
+  .sema-card.empty { border-color: #10b981; color: #10b981; }
+  .sema-card.full  { border-color: #f59e0b; color: #f59e0b; }
+  .sema-card .name {
+    font-family: "Courier New", monospace;
+    font-size: 0.95rem;
+    font-weight: bold;
+  }
+  .sema-card.mutex .name { color: #60a5fa; }
+  .sema-card.empty .name { color: #34d399; }
+  .sema-card.full  .name { color: #fbbf24; }
+  .sema-card .value {
+    font-size: 2rem;
+    font-weight: bold;
+    font-family: "Courier New", monospace;
+    margin: 4px 0;
+    color: #e2e8f0;
+    transition: color 0.3s;
+  }
+  .sema-card .bar {
+    height: 8px;
+    background: #1e293b;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .sema-card .bar-fill {
+    height: 100%;
+    transition: width 0.4s ease;
+  }
+  .sema-card.mutex .bar-fill { background: #3b82f6; }
+  .sema-card.empty .bar-fill { background: #10b981; }
+  .sema-card.full  .bar-fill { background: #f59e0b; }
+  .sema-card .queue {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    margin-top: 4px;
+    min-height: 16px;
+  }
+  .sema-card .delta {
+    position: absolute;
+    top: 6px; right: 10px;
+    font-size: 0.85rem;
+    font-weight: bold;
+    opacity: 0;
+    transition: opacity 0.3s;
+    font-family: "Courier New", monospace;
+  }
+  .sema-card .delta.show { opacity: 1; }
+  .sema-card.flash {
+    transform: scale(1.06);
+    box-shadow: 0 0 16px currentColor;
+  }
+  /* ====== 主舞台 ====== */
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr auto 2fr auto 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+  .role {
+    background: #0f172a;
+    border: 2px solid #475569;
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    position: relative;
+    transition: all 0.3s;
+  }
+  .role.producer { border-color: #3b82f6; }
+  .role.consumer { border-color: #f59e0b; }
+  .role .name {
+    font-weight: bold;
+    font-size: 0.95rem;
+    margin-bottom: 2px;
+  }
+  .role.producer .name { color: #60a5fa; }
+  .role.consumer .name { color: #fbbf24; }
+  .role .icon { font-size: 1.8rem; margin: 2px 0; }
+  .role .state {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    background: #1e293b;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .role .state.running { background: #1e40af; color: #fff; }
+  .role .state.blocked { background: #7f1d1d; color: #fca5a5; }
+  .role .pc {
+    font-family: "Courier New", monospace;
+    font-size: 0.7rem;
+    color: #64748b;
+    margin-top: 4px;
+    min-height: 16px;
+  }
+  .role.blocked-role {
+    border-color: #ef4444 !important;
+    animation: pulse-red 1s infinite;
+  }
+  .role.wake-role { animation: flash-orange 0.8s; }
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+    50% { box-shadow: 0 0 16px rgba(239, 68, 68, 0.7); }
+  }
+  @keyframes flash-orange {
+    0%, 100% { box-shadow: 0 0 0 rgba(245, 158, 11, 0); }
+    50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.9); }
+  }
+  .arrow {
+    font-size: 1.6rem;
+    color: #475569;
+    font-weight: bold;
+    text-align: center;
+    transition: color 0.3s, transform 0.3s;
+  }
+  .arrow.active-left  { color: #3b82f6; transform: translateX(-3px); }
+  .arrow.active-right { color: #f59e0b; transform: translateX(3px); }
+  /* ====== 缓冲区 ====== */
+  .buffer-wrap {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .buffer-label {
+    text-align: center;
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-bottom: 8px;
+  }
+  .buffer-cells {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .cell {
+    width: 48px;
+    height: 48px;
+    border: 2px solid #475569;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 0.95rem;
+    background: #1e293b;
+    position: relative;
+    transition: all 0.3s;
+  }
+  .cell.filled {
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    color: #fff;
+    border-color: #60a5fa;
+  }
+  .cell .ptr {
+    position: absolute;
+    font-size: 0.62rem;
+    font-weight: bold;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: "Courier New", monospace;
+  }
+  .cell .ptr.in  { top: -12px; left: 50%; transform: translateX(-50%); background: #3b82f6; color: #fff; }
+  .cell .ptr.out { bottom: -12px; left: 50%; transform: translateX(-50%); background: #f59e0b; color: #fff; }
+  .cell.just-in  { animation: pop-in 0.4s; }
+  .cell.just-out { animation: pop-out 0.4s; }
+  @keyframes pop-in {
+    0% { transform: scale(0.5); background: #fbbf24; }
+    100% { transform: scale(1); }
+  }
+  @keyframes pop-out {
+    0% { transform: scale(1.15); background: #ef4444; }
+    100% { transform: scale(1); }
+  }
+  .ptr-legend {
+    text-align: center;
+    font-size: 0.72rem;
+    color: #64748b;
+    margin-top: 12px;
+  }
+  /* ====== 当前操作 + 日志 ====== */
+  .op-current {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    font-family: "Courier New", monospace;
+    font-size: 0.88rem;
+    min-height: 50px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .op-current .op-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: bold;
+    margin: 0 4px;
+  }
+  .op-current .op-P { background: #7c2d12; color: #fed7aa; }
+  .op-current .op-V { background: #065f46; color: #bbf7d0; }
+  .op-current .sem-empty { color: #34d399; font-weight: bold; }
+  .op-current .sem-mutex { color: #60a5fa; font-weight: bold; }
+  .op-current .sem-full  { color: #fbbf24; font-weight: bold; }
+  .op-current .delta { color: #fbbf24; font-weight: bold; margin-left: 6px; }
+  .op-current .block-msg { color: #fca5a5; font-weight: bold; margin-left: 6px; }
+  .op-current .wake-msg  { color: #fbbf24; font-weight: bold; margin-left: 6px; }
+  .log {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px;
+    height: 130px;
+    overflow-y: auto;
+    font-family: "Courier New", monospace;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .log-line { padding: 1px 0; color: #cbd5e1; }
+  .log-line .step { color: #64748b; margin-right: 6px; }
+  .log-line .P { color: #fb923c; font-weight: bold; }
+  .log-line .V { color: #34d399; font-weight: bold; }
+  .log-line .block { color: #ef4444; }
+  .log-line .wake  { color: #fbbf24; }
+  /* ====== 控制台 ====== */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+  }
+  .param-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .param-item label { color: #cbd5e1; white-space: nowrap; }
+  .param-item input, .param-item select {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 4px 6px;
+    border-radius: 5px;
+    font-size: 0.85rem;
+  }
+  .param-item input[type="number"] { width: 60px; }
+  .param-item input[type="range"] { width: 120px; }
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green  { background: #10b981; }
+  .btn.green:hover  { background: #059669; }
+  .btn.orange { background: #f59e0b; }
+  .btn.orange:hover { background: #d97706; }
+  .btn.red    { background: #ef4444; }
+  .btn.red:hover    { background: #dc2626; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  /* ====== 伪代码框 ====== */
+  .code-box {
+    background: #0a0f1d;
+    border: 1px solid #1e3a5f;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: "Courier New", "Consolas", monospace;
+    font-size: 0.8rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    color: #e2e8f0;
+  }
+  .code-box .code-line {
+    display: block;
+    padding: 0 4px;
+    border-radius: 3px;
+    transition: background 0.3s;
+  }
+  .code-box .code-line.hl-prod {
+    background: rgba(96, 165, 250, 0.22);
+    box-shadow: inset 3px 0 0 #60a5fa;
+  }
+  .code-box .code-line.hl-cons {
+    background: rgba(245, 158, 11, 0.22);
+    box-shadow: inset 3px 0 0 #f59e0b;
+  }
+  .code-box .kw  { color: #c084fc; }
+  .code-box .fn  { color: #60a5fa; }
+  .code-box .num { color: #fbbf24; }
+  .code-box .cmt { color: #64748b; font-style: italic; }
+  /* ====== 文字说明 ====== */
+  .explain {
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    line-height: 1.7;
+  }
+  .explain h3 {
+    color: #60a5fa;
+    margin: 10px 0 4px 0;
+    font-size: 0.95rem;
+  }
+  .explain ul { padding-left: 22px; }
+  .explain li { margin: 2px 0; }
+  .explain strong { color: #fbbf24; }
+  .explain .tip {
+    background: rgba(245, 158, 11, 0.1);
+    border-left: 3px solid #f59e0b;
+    padding: 6px 10px;
+    margin: 8px 0;
+    border-radius: 4px;
+  }
+  /* ====== 响应式 ====== */
+  @media (max-width: 720px) {
+    .stage {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .arrow { transform: rotate(90deg); }
+    .role { padding: 8px 4px; }
+    .role .icon { font-size: 1.4rem; }
+    .cell { width: 40px; height: 40px; font-size: 0.82rem; }
+    h1 { font-size: 1.15rem; }
+    .sema-card { min-width: 100px; padding: 8px 10px; }
+    .sema-card .value { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+  <h1>PV 操作与经典同步问题可视化</h1>
+  <div class="subtitle">生产者-消费者问题 · 信号量同步与互斥 · 单步观察阻塞与唤醒</div>
+
+  <!-- ====== 信号量展示 ====== -->
+  <div class="panel">
+    <div class="panel-title">三个信号量实时值</div>
+    <div class="sema-row">
+      <div class="sema-card mutex" id="sema-mutex">
+        <div class="name">mutex</div>
+        <div class="delta" id="delta-mutex"></div>
+        <div class="value" id="val-mutex">1</div>
+        <div class="bar"><div class="bar-fill" id="bar-mutex" style="width:100%"></div></div>
+        <div class="queue" id="q-mutex">等待队列：空</div>
+      </div>
+      <div class="sema-card empty" id="sema-empty">
+        <div class="name">empty</div>
+        <div class="delta" id="delta-empty"></div>
+        <div class="value" id="val-empty">5</div>
+        <div class="bar"><div class="bar-fill" id="bar-empty" style="width:100%"></div></div>
+        <div class="queue" id="q-empty">等待队列：空</div>
+      </div>
+      <div class="sema-card full" id="sema-full">
+        <div class="name">full</div>
+        <div class="delta" id="delta-full"></div>
+        <div class="value" id="val-full">0</div>
+        <div class="bar"><div class="bar-fill" id="bar-full" style="width:0%"></div></div>
+        <div class="queue" id="q-full">等待队列：空</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 主舞台 ====== -->
+  <div class="panel">
+    <div class="panel-title">生产者 / 缓冲区 / 消费者</div>
+    <div class="stage">
+      <div class="role producer" id="role-producer">
+        <div class="name">生产者 P</div>
+        <div class="icon">🏭</div>
+        <div class="state" id="state-producer">就绪</div>
+        <div class="pc" id="pc-producer">PC: P(empty)</div>
+      </div>
+      <div class="arrow" id="arrow-left">⇨</div>
+      <div class="buffer-wrap">
+        <div class="buffer-label">循环缓冲区（容量 <span id="bufSizeLabel">5</span>）</div>
+        <div class="buffer-cells" id="bufferCells"></div>
+        <div class="ptr-legend">
+          <span style="color:#3b82f6;">■ in 指针（生产位置）</span> &nbsp;·&nbsp;
+          <span style="color:#f59e0b;">■ out 指针（消费位置）</span>
+        </div>
+      </div>
+      <div class="arrow" id="arrow-right">⇦</div>
+      <div class="role consumer" id="role-consumer">
+        <div class="name">消费者 C</div>
+        <div class="icon">🛒</div>
+        <div class="state" id="state-consumer">就绪</div>
+        <div class="pc" id="pc-consumer">PC: P(full)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 当前操作与日志 ====== -->
+  <div class="panel">
+    <div class="panel-title">当前操作 / 执行日志</div>
+    <div class="op-current" id="opCurrent">点击「单步」开始执行第一步…</div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <!-- ====== 控制台 ====== -->
+  <div class="panel">
+    <div class="panel-title">控制台</div>
+    <div class="controls">
+      <div class="param-item">
+        <label>缓冲区大小 (3-8)</label>
+        <input type="number" id="bufSize" min="3" max="8" value="5">
+      </div>
+      <div class="param-item">
+        <label>速度</label>
+        <input type="range" id="speed" min="100" max="1500" value="700" step="50">
+        <span id="speedVal" style="color:#94a3b8;font-size:0.78rem;">700ms</span>
+      </div>
+      <button class="btn" id="btnStep">单步执行</button>
+      <button class="btn green" id="btnAuto">自动播放</button>
+      <button class="btn red" id="btnReset">重置</button>
+    </div>
+  </div>
+
+  <!-- ====== 伪代码框 ====== -->
+  <div class="panel">
+    <div class="panel-title">经典 PV 解法（伪代码，高亮当前执行行）</div>
+    <div class="code-box" id="codeBox"><span class="code-line" id="line-init"><span class="cmt">// 信号量初值与共享变量</span>
+<span class="kw">semaphore</span> mutex = <span class="num">1</span>, empty = <span class="num">N</span>, full = <span class="num">0</span>;
+<span class="kw">int</span> in = <span class="num">0</span>, out = <span class="num">0</span>;
+<span class="kw">item</span> buffer[N];
+
+<span class="cmt">// 生产者进程</span></span><span class="code-line" id="line-prod-0"><span class="kw">void</span> <span class="fn">producer</span>() {</span><span class="code-line" id="line-prod-1">  <span class="fn">P</span>(empty);   <span class="cmt">// ① 申请空位，无则阻塞</span></span><span class="code-line" id="line-prod-2">  <span class="fn">P</span>(mutex);   <span class="cmt">// ② 申请互斥访问缓冲区</span></span><span class="code-line" id="line-prod-3">  buffer[in] = item; in = (in+<span class="num">1</span>) % N;  <span class="cmt">// ③ 入队</span></span><span class="code-line" id="line-prod-4">  <span class="fn">V</span>(mutex);   <span class="cmt">// ④ 释放互斥</span></span><span class="code-line" id="line-prod-5">  <span class="fn">V</span>(full);    <span class="cmt">// ⑤ 通知有产品</span></span><span class="code-line">}</span>
+
+<span class="cmt">// 消费者进程</span><span class="code-line" id="line-cons-0"><span class="kw">void</span> <span class="fn">consumer</span>() {</span><span class="code-line" id="line-cons-1">  <span class="fn">P</span>(full);    <span class="cmt">// ① 申请产品，无则阻塞</span></span><span class="code-line" id="line-cons-2">  <span class="fn">P</span>(mutex);   <span class="cmt">// ② 申请互斥</span></span><span class="code-line" id="line-cons-3">  item = buffer[out]; out = (out+<span class="num">1</span>) % N;  <span class="cmt">// ③ 出队</span></span><span class="code-line" id="line-cons-4">  <span class="fn">V</span>(mutex);   <span class="cmt">// ④ 释放互斥</span></span><span class="code-line" id="line-cons-5">  <span class="fn">V</span>(empty);   <span class="cmt">// ⑤ 通知有空位</span></span><span class="code-line">}</span></div>
+  </div>
+
+  <!-- ====== 原理说明 ====== -->
+  <div class="panel">
+    <div class="panel-title">原理说明</div>
+    <div class="explain">
+      <h3>P/V 原语语义</h3>
+      <ul>
+        <li><strong>P(s)</strong>（wait）：s.value --；若 s.value &lt; 0，进程阻塞并加入 s 的等待队列。</li>
+        <li><strong>V(s)</strong>（signal）：s.value ++；若 s.value ≤ 0，从 s 的等待队列唤醒一个进程。</li>
+        <li>P/V 是<strong>原语</strong>（不可中断），执行期间不能被调度打断。</li>
+      </ul>
+
+      <h3>互斥 vs 同步</h3>
+      <ul>
+        <li><strong>互斥</strong>：多个进程竞争同一临界资源（缓冲区），用 mutex=1 保证任一时刻仅一个进入临界区。</li>
+        <li><strong>同步</strong>：进程间有先后顺序约束（生产在前、消费在后），用 empty/full 协调顺序。</li>
+      </ul>
+
+      <h3>为什么 mutex = 1？</h3>
+      <ul>
+        <li>mutex 是<strong>二元信号量</strong>，初值 1 表示临界区"空闲可用"，第一个 P 成功进入，后续 P 全部阻塞。</li>
+        <li>每次 V 后 value 回到 1，保证下一轮互斥仍成立。</li>
+      </ul>
+
+      <h3>empty 与 full 的作用</h3>
+      <ul>
+        <li><strong>empty</strong>（初值 N）：表示缓冲区空位数。生产者每生产一个 P 减 1，消费者每消费一个 V 加 1。</li>
+        <li><strong>full</strong>（初值 0）：表示缓冲区已有产品数。生产者每生产一个 V 加 1，消费者每消费一个 P 减 1。</li>
+        <li>empty + full = N 恒成立（不变量）。</li>
+      </ul>
+
+      <div class="tip">
+        <strong>408 易错点</strong>：P 操作顺序不能颠倒！必须先 P(empty/full) 再 P(mutex)，否则可能死锁——
+        例如先 P(mutex) 再 P(empty)，当缓冲区满时生产者持 mutex 等 empty，消费者需 mutex 才能消费释放 empty，互相等待 → 死锁。
+      </div>
+    </div>
+  </div>
+
+<script>
+// =====================================================
+// PV 操作与同步问题可视化 - 主逻辑
+// 所有代码自包含，无外部依赖
+// =====================================================
+
+// ----- 全局状态 -----
+let state = null;        // 状态对象
+let autoTimer = null;    // 自动播放定时器句柄
+let stepCounter = 0;     // 步数计数器
+
+// 生产者程序：每一步的 P/V 或动作（pc 索引对应）
+const PRODUCER_PROG = [
+  { op: 'P', sem: 'empty', desc: 'P(empty) 申请空位' },
+  { op: 'P', sem: 'mutex', desc: 'P(mutex) 申请互斥' },
+  { op: 'PRODUCE',         desc: '生产产品并放入缓冲区' },
+  { op: 'V', sem: 'mutex', desc: 'V(mutex) 释放互斥' },
+  { op: 'V', sem: 'full',  desc: 'V(full) 通知有产品' }
+];
+// 消费者程序
+const CONSUMER_PROG = [
+  { op: 'P', sem: 'full',  desc: 'P(full) 申请产品' },
+  { op: 'P', sem: 'mutex', desc: 'P(mutex) 申请互斥' },
+  { op: 'CONSUME',         desc: '从缓冲区取出产品消费' },
+  { op: 'V', sem: 'mutex', desc: 'V(mutex) 释放互斥' },
+  { op: 'V', sem: 'empty', desc: 'V(empty) 通知有空位' }
+];
+const PROG_LEN = 5;
+
+// ----- 工具：DOM 选择 -----
+const $ = id => document.getElementById(id);
+
+// ----- 初始化状态 -----
+function initState(N) {
+  N = N || 5;
+  state = {
+    N: N,
+    mutex: 1,
+    empty: N,
+    full: 0,
+    buffer: new Array(N).fill(null),
+    in: 0,
+    out: 0,
+    producer: { pc: 0, blocked: false, blockedOn: null },
+    consumer: { pc: 0, blocked: false, blockedOn: null },
+    turn: 'producer',   // 当前轮到的进程
+    waitQueues: { mutex: [], empty: [], full: [] },
+    itemCount: 0        // 已生产产品总数（用于编号）
+  };
+  stepCounter = 0;
+}
+
+// ----- 渲染信号量 -----
+function renderSemaphores() {
+  const N = state.N;
+  // mutex（最大值 1）
+  $('val-mutex').textContent = state.mutex;
+  $('bar-mutex').style.width = (Math.max(state.mutex, 0) / 1 * 100) + '%';
+  $('q-mutex').textContent = '等待队列：' + (state.waitQueues.mutex.length ? state.waitQueues.mutex.join(',') : '空');
+  // empty（最大值 N）
+  $('val-empty').textContent = state.empty;
+  $('bar-empty').style.width = (Math.max(state.empty, 0) / N * 100) + '%';
+  $('q-empty').textContent = '等待队列：' + (state.waitQueues.empty.length ? state.waitQueues.empty.join(',') : '空');
+  // full（最大值 N）
+  $('val-full').textContent = state.full;
+  $('bar-full').style.width = (Math.max(state.full, 0) / N * 100) + '%';
+  $('q-full').textContent = '等待队列：' + (state.waitQueues.full.length ? state.waitQueues.full.join(',') : '空');
+}
+
+// ----- 渲染缓冲区 -----
+function renderBuffer(justInIdx, justOutIdx) {
+  const wrap = $('bufferCells');
+  wrap.innerHTML = '';
+  for (let i = 0; i < state.N; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (state.buffer[i] !== null ? ' filled' : '');
+    if (justInIdx === i) cell.classList.add('just-in');
+    if (justOutIdx === i) cell.classList.add('just-out');
+    if (state.buffer[i] !== null) cell.textContent = state.buffer[i];
+    // in 指针
+    if (state.in === i) {
+      const ptr = document.createElement('span');
+      ptr.className = 'ptr in';
+      ptr.textContent = 'in';
+      cell.appendChild(ptr);
+    }
+    // out 指针
+    if (state.out === i) {
+      const ptr = document.createElement('span');
+      ptr.className = 'ptr out';
+      ptr.textContent = 'out';
+      cell.appendChild(ptr);
+    }
+    wrap.appendChild(cell);
+  }
+  $('bufSizeLabel').textContent = state.N;
+}
+
+// ----- 渲染角色状态 -----
+function renderRoles() {
+  // 生产者
+  const p = state.producer;
+  $('pc-producer').textContent = 'PC: ' + PRODUCER_PROG[p.pc].desc;
+  const pStateEl = $('state-producer');
+  const pRoleEl = $('role-producer');
+  pStateEl.className = 'state ' + (p.blocked ? 'blocked' : (state.turn === 'producer' ? 'running' : ''));
+  pStateEl.textContent = p.blocked ? '阻塞' : (state.turn === 'producer' ? '运行中' : '就绪');
+  pRoleEl.classList.toggle('blocked-role', p.blocked);
+  // 消费者
+  const c = state.consumer;
+  $('pc-consumer').textContent = 'PC: ' + CONSUMER_PROG[c.pc].desc;
+  const cStateEl = $('state-consumer');
+  const cRoleEl = $('role-consumer');
+  cStateEl.className = 'state ' + (c.blocked ? 'blocked' : (state.turn === 'consumer' ? 'running' : ''));
+  cStateEl.textContent = c.blocked ? '阻塞' : (state.turn === 'consumer' ? '运行中' : '就绪');
+  cRoleEl.classList.toggle('blocked-role', c.blocked);
+}
+
+// ----- 高亮伪代码中当前执行行 -----
+// 注意：伪代码中 line-prod-0 / line-cons-0 是函数声明行，真正的操作行从下标 1 开始
+// 所以高亮 "即将执行的下一行" = pc + 1
+function highlightCode() {
+  // 清除所有高亮
+  document.querySelectorAll('.code-line').forEach(el => {
+    el.classList.remove('hl-prod', 'hl-cons');
+  });
+  // 高亮当前进程即将执行的下一行
+  if (state.turn === 'producer') {
+    const line = $('line-prod-' + (state.producer.pc + 1));
+    if (line) line.classList.add('hl-prod');
+  } else {
+    const line = $('line-cons-' + (state.consumer.pc + 1));
+    if (line) line.classList.add('hl-cons');
+  }
+}
+
+// ----- 渲染全部 -----
+function renderAll(justInIdx, justOutIdx) {
+  renderSemaphores();
+  renderBuffer(justInIdx, justOutIdx);
+  renderRoles();
+  highlightCode();
+}
+
+// ----- 显示当前操作 -----
+function showCurrent(html) {
+  $('opCurrent').innerHTML = html;
+}
+
+// ----- 添加日志 -----
+function addLog(html) {
+  const log = $('log');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = '<span class="step">#' + (++stepCounter) + '</span>' + html;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  // 限制日志条数，避免内存膨胀
+  while (log.children.length > 200) log.removeChild(log.firstChild);
+}
+
+// ----- 信号量闪烁动画 -----
+function flashSema(sem, delta) {
+  const card = $('sema-' + sem);
+  const dEl = $('delta-' + sem);
+  dEl.textContent = (delta > 0 ? '+' : '') + delta;
+  dEl.style.color = delta > 0 ? '#34d399' : '#fb923c';
+  dEl.classList.add('show');
+  card.classList.add('flash');
+  setTimeout(() => {
+    dEl.classList.remove('show');
+    card.classList.remove('flash');
+  }, 600);
+}
+
+// ----- 角色唤醒动画 -----
+function wakeRoleAnim(role) {
+  const el = $('role-' + role);
+  el.classList.add('wake-role');
+  setTimeout(() => el.classList.remove('wake-role'), 800);
+}
+
+// ----- 箭头动画 -----
+function flashArrow(side) {
+  const el = $('arrow-' + side);
+  el.classList.add(side === 'left' ? 'active-left' : 'active-right');
+  setTimeout(() => {
+    el.classList.remove('active-left', 'active-right');
+  }, 500);
+}
+
+// ----- 进程名转中文 -----
+function cnProc(name) {
+  return name === 'producer' ? '生产者' : '消费者';
+}
+
+// ----- P 操作 -----
+function POp(procName, sem) {
+  const proc = state[procName];
+  const oldVal = state[sem];
+  state[sem] -= 1;
+  const newVal = state[sem];
+  flashSema(sem, -1);
+  // 箭头方向：生产者操作左边箭头，消费者操作右边箭头
+  flashArrow(procName === 'producer' ? 'left' : 'right');
+
+  if (newVal < 0) {
+    // 阻塞：加入等待队列，pc 不前进
+    proc.blocked = true;
+    proc.blockedOn = sem;
+    state.waitQueues[sem].push(procName);
+    showCurrent(
+      `<span class="op-tag op-P">P</span>(<span class="sem-${sem}">${sem}</span>) ` +
+      `由 <strong>${cnProc(procName)}</strong> 执行 ` +
+      `<span class="delta">${sem}: ${oldVal} → ${newVal}</span>` +
+      `<span class="block-msg">⚠ ${sem} &lt; 0，进程阻塞！</span>`
+    );
+    addLog(`<span class="P">P(${sem})</span> ${procName}: ${oldVal}→${newVal} <span class="block">[阻塞]</span>`);
+    return 'blocked';
+  } else {
+    showCurrent(
+      `<span class="op-tag op-P">P</span>(<span class="sem-${sem}">${sem}</span>) ` +
+      `由 <strong>${cnProc(procName)}</strong> 执行 ` +
+      `<span class="delta">${sem}: ${oldVal} → ${newVal}</span>`
+    );
+    addLog(`<span class="P">P(${sem})</span> ${procName}: ${oldVal}→${newVal}`);
+    return 'ok';
+  }
+}
+
+// ----- V 操作 -----
+function VOp(procName, sem) {
+  const oldVal = state[sem];
+  state[sem] += 1;
+  const newVal = state[sem];
+  flashSema(sem, +1);
+  flashArrow(procName === 'producer' ? 'left' : 'right');
+
+  let wakeMsg = '';
+  if (newVal <= 0) {
+    // 唤醒一个等待者
+    const waiter = state.waitQueues[sem].shift();
+    if (waiter) {
+      const wProc = state[waiter];
+      wProc.blocked = false;
+      wProc.blockedOn = null;
+      // 越过阻塞它的 P 操作（pc 前进一格）
+      wProc.pc = (wProc.pc + 1) % PROG_LEN;
+      wakeRoleAnim(waiter);
+      wakeMsg = `<span class="wake-msg">☀ 唤醒 ${cnProc(waiter)}</span>`;
+      addLog(`<span class="V">V(${sem})</span> ${procName}: ${oldVal}→${newVal} <span class="wake">[唤醒 ${waiter}]</span>`);
+    }
+  } else {
+    addLog(`<span class="V">V(${sem})</span> ${procName}: ${oldVal}→${newVal}`);
+  }
+  showCurrent(
+    `<span class="op-tag op-V">V</span>(<span class="sem-${sem}">${sem}</span>) ` +
+    `由 <strong>${cnProc(procName)}</strong> 执行 ` +
+    `<span class="delta">${sem}: ${oldVal} → ${newVal}</span>` +
+    wakeMsg
+  );
+}
+
+// ----- 执行一步 -----
+function step() {
+  // 选择当前进程：若 turn 的进程被阻塞，切换到另一个
+  let procName = state.turn;
+  if (state[procName].blocked) {
+    procName = (procName === 'producer') ? 'consumer' : 'producer';
+    state.turn = procName;
+  }
+  // 安全检查：若两者都阻塞则死锁（正常情况下不应发生）
+  if (state[procName].blocked) {
+    showCurrent('<span class="block-msg">⚠ 死锁！两个进程都被阻塞。</span>');
+    stopAuto();
+    return;
+  }
+
+  const proc = state[procName];
+  const prog = (procName === 'producer') ? PRODUCER_PROG : CONSUMER_PROG;
+  const cur = prog[proc.pc];
+  let justInIdx = -1, justOutIdx = -1;
+  let blocked = false;
+
+  if (cur.op === 'P') {
+    const r = POp(procName, cur.sem);
+    if (r === 'blocked') {
+      blocked = true;
+      // pc 不动，切换 turn
+      state.turn = (procName === 'producer') ? 'consumer' : 'producer';
+    } else {
+      proc.pc = (proc.pc + 1) % PROG_LEN;
+    }
+  } else if (cur.op === 'V') {
+    VOp(procName, cur.sem);
+    proc.pc = (proc.pc + 1) % PROG_LEN;
+  } else if (cur.op === 'PRODUCE') {
+    // 生产一个产品入队
+    state.itemCount++;
+    const item = 'P' + state.itemCount;
+    state.buffer[state.in] = item;
+    justInIdx = state.in;
+    state.in = (state.in + 1) % state.N;
+    proc.pc = (proc.pc + 1) % PROG_LEN;
+    flashArrow('left');
+    showCurrent(
+      `<strong>${cnProc(procName)}</strong> 执行：<span class="sem-mutex">${cur.desc}</span> ` +
+      `→ 入队产品 <span class="delta">${item}</span>`
+    );
+    addLog(`PRODUCE 入队 ${item} (in=${state.in})`);
+  } else if (cur.op === 'CONSUME') {
+    // 从缓冲区出队一个产品
+    const item = state.buffer[state.out];
+    state.buffer[state.out] = null;
+    justOutIdx = state.out;
+    state.out = (state.out + 1) % state.N;
+    proc.pc = (proc.pc + 1) % PROG_LEN;
+    flashArrow('right');
+    showCurrent(
+      `<strong>${cnProc(procName)}</strong> 执行：<span class="sem-mutex">${cur.desc}</span> ` +
+      `→ 出队产品 <span class="delta">${item}</span>`
+    );
+    addLog(`CONSUME 出队 ${item} (out=${state.out})`);
+  }
+
+  // 若未阻塞，切换 turn（让两个进程交替执行）
+  if (!blocked) {
+    state.turn = (procName === 'producer') ? 'consumer' : 'producer';
+  }
+
+  renderAll(justInIdx, justOutIdx);
+}
+
+// ----- 自动播放 -----
+function startAuto() {
+  const speed = parseInt($('speed').value, 10);
+  autoTimer = setInterval(step, speed);
+  $('btnAuto').textContent = '暂停';
+  $('btnAuto').classList.remove('green');
+  $('btnAuto').classList.add('orange');
+}
+function stopAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+  }
+  $('btnAuto').textContent = '自动播放';
+  $('btnAuto').classList.add('green');
+  $('btnAuto').classList.remove('orange');
+}
+
+// ----- 重置 -----
+function reset() {
+  stopAuto();
+  let N = parseInt($('bufSize').value, 10);
+  if (isNaN(N)) N = 5;
+  N = Math.max(3, Math.min(8, N));
+  $('bufSize').value = N;
+  initState(N);
+  $('log').innerHTML = '';
+  showCurrent('已重置。点击「单步执行」开始第一步…');
+  renderAll();
+}
+
+// ----- 事件绑定 -----
+function bindEvents() {
+  $('btnStep').addEventListener('click', () => {
+    if (autoTimer) stopAuto();
+    step();
+  });
+  $('btnAuto').addEventListener('click', () => {
+    if (autoTimer) stopAuto();
+    else startAuto();
+  });
+  $('btnReset').addEventListener('click', reset);
+  $('speed').addEventListener('input', e => {
+    $('speedVal').textContent = e.target.value + 'ms';
+    if (autoTimer) {
+      stopAuto();
+      startAuto();
+    }
+  });
+  $('bufSize').addEventListener('change', reset);
+}
+
+// ----- 启动 -----
+window.addEventListener('DOMContentLoaded', () => {
+  bindEvents();
+  reset();
+});
+</script>
+</body>
+</html>

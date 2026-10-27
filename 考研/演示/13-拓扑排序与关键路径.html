@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拓扑排序与关键路径可视化</title>
+<style>
+/* ============ 全局样式与深色背景 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0b1220;
+  --panel: #1e293b;
+  --panel-2: #1c2a44;
+  --border: #334155;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #60a5fa;
+  --accent-2: #a78bfa;
+  --yellow: #facc15;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --cyan: #22d3ee;
+}
+html, body {
+  background: radial-gradient(circle at top, #1e293b 0%, #0b1220 60%);
+  color: var(--text);
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+.container { max-width: 1100px; margin: 0 auto; padding: 12px; }
+
+/* ============ 标题区 ============ */
+header { text-align: center; padding: 14px 8px 4px; }
+header h1 {
+  font-size: 1.6rem;
+  background: linear-gradient(90deg, #60a5fa, #a78bfa, #f472b6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+/* ============ 卡片区块 ============ */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+}
+.card h2 {
+  font-size: 1rem; color: #93c5fd;
+  margin-bottom: 8px; font-weight: 600;
+  border-left: 3px solid var(--accent); padding-left: 8px;
+}
+.card h3 { font-size: 0.9rem; color: var(--accent); margin: 8px 0; font-weight: 600; }
+
+/* ============ 控制区 ============ */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; justify-content: center; margin: 6px 0;
+}
+.controls label { font-size: 0.88rem; color: #cbd5e1; }
+select, button {
+  background: var(--panel-2);
+  border: 1px solid #475569;
+  color: var(--text);
+  padding: 6px 12px; border-radius: 6px;
+  font-size: 0.88rem; cursor: pointer;
+  transition: all 0.15s;
+}
+select { padding: 6px 8px; }
+button:hover:not(:disabled) {
+  background: #1e40af; border-color: #60a5fa;
+  transform: translateY(-1px);
+}
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.primary { background: #1e40af; border-color: #3b82f6; }
+button.success { background: #166534; border-color: #22c55e; }
+button.danger  { background: #7f1d1d; border-color: #ef4444; }
+button.active-mode {
+  background: #1d4ed8; border-color: #60a5fa;
+  box-shadow: 0 0 10px rgba(96,165,250,0.5);
+}
+.speed-wrap {
+  display: flex; align-items: center; gap: 6px;
+  color: #cbd5e1; font-size: 0.86rem;
+}
+input[type="range"] { accent-color: var(--accent); }
+
+/* ============ SVG 画布 ============ */
+.svg-wrap {
+  width: 100%; overflow-x: auto;
+  background: #0b1220;
+  border-radius: 10px;
+  border: 1px solid var(--panel-2);
+  padding: 8px;
+}
+svg.graph {
+  width: 100%; min-width: 640px; height: auto;
+  display: block;
+}
+.edge-line { transition: stroke 0.3s, stroke-width 0.3s; }
+.edge-critical {
+  stroke: var(--red) !important; stroke-width: 4 !important;
+  filter: drop-shadow(0 0 4px rgba(239,68,68,0.6));
+}
+.edge-relaxed { stroke-dasharray: 6 4; opacity: 0.7; }
+@keyframes nodePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(1.08); }
+}
+.node-active { animation: nodePulse 0.8s ease-in-out infinite; transform-origin: center; }
+.legend {
+  display: flex; flex-wrap: wrap; gap: 14px;
+  justify-content: center; margin-top: 10px;
+  font-size: 0.82rem; color: #cbd5e1;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-color { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.legend-line { width: 20px; height: 3px; display: inline-block; border-radius: 2px; }
+
+/* ============ 步骤说明 ============ */
+.step-info {
+  background: #0b1220;
+  border-left: 4px solid var(--orange);
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin: 10px 0;
+  font-size: 0.92rem;
+  min-height: 48px;
+  color: #fde68a;
+  line-height: 1.7;
+}
+.step-info .badge {
+  display: inline-block; padding: 1px 6px;
+  background: var(--orange); color: #0b1220;
+  border-radius: 4px; font-size: 0.78rem;
+  font-weight: 700; margin-right: 6px;
+}
+
+/* ============ 队列与拓扑序列展示 ============ */
+.queue-row {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  align-items: center; margin-top: 8px;
+}
+.queue-row .label { color: var(--muted); font-size: 0.86rem; margin-right: 6px; }
+.q-item {
+  display: inline-block; min-width: 30px; text-align: center;
+  padding: 4px 8px; border-radius: 6px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  color: var(--text); font-size: 0.88rem; font-weight: 600;
+}
+.q-item.in-queue { background: #1e3a8a; border-color: var(--accent); color: #dbeafe; }
+.q-item.popped { background: #14532d; border-color: var(--green); color: #dcfce7; }
+.q-arrow { color: var(--muted); }
+.seq-output {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; margin-top: 8px;
+  min-height: 44px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 6px; font-size: 0.9rem;
+}
+.seq-output .placeholder { color: var(--muted); font-size: 0.85rem; }
+.seq-output .seq-item {
+  display: inline-block; min-width: 30px; text-align: center;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 4px; padding: 3px 8px; color: var(--text);
+}
+.seq-output .seq-item.last {
+  background: var(--yellow); color: #0b1220;
+  border-color: var(--yellow); font-weight: 700;
+}
+
+/* ============ 状态表 ============ */
+.table-wrap { overflow-x: auto; }
+table.state-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.86rem; min-width: 540px;
+}
+table.state-table th, table.state-table td {
+  border: 1px solid #334155;
+  padding: 6px 8px; text-align: center;
+}
+table.state-table th {
+  background: var(--panel-2); color: #93c5fd;
+}
+table.state-table td.changed {
+  background: #7f1d1d; color: #fef2f2; font-weight: bold;
+}
+table.state-table td.zero {
+  background: #14532d; color: #dcfce7; font-weight: bold;
+}
+table.state-table td.crit {
+  background: #7f1d1d; color: #fee2e2; font-weight: bold;
+}
+.hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+.hint code {
+  background: var(--bg); padding: 2px 5px;
+  border-radius: 4px; color: var(--yellow);
+}
+.stat-row {
+  display: flex; gap: 14px; flex-wrap: wrap;
+  margin-top: 10px; font-size: 0.86rem; color: var(--muted);
+}
+.stat-row b { color: var(--accent-2); }
+
+/* ============ 原理说明 ============ */
+.principle { font-size: 0.88rem; color: #cbd5e1; }
+.principle strong { color: #93c5fd; }
+.principle code {
+  background: #0b1220; padding: 2px 6px;
+  border-radius: 4px; color: #fbbf24;
+}
+.principle ul { padding-left: 20px; margin-top: 6px; }
+.principle li { margin: 4px 0; }
+.principle .tip {
+  background: var(--panel-2); border-left: 3px solid var(--accent-2);
+  padding: 6px 10px; margin-top: 8px;
+  border-radius: 4px; color: #e9d5ff;
+}
+footer {
+  text-align: center; padding: 14px;
+  color: var(--muted); font-size: 0.8rem;
+}
+
+/* ============ 移动端适配 ============ */
+@media (max-width: 640px) {
+  header h1 { font-size: 1.3rem; }
+  .card { padding: 10px; }
+  button, select { font-size: 0.82rem; padding: 5px 10px; }
+  table.state-table { font-size: 0.78rem; }
+  table.state-table th, table.state-table td { padding: 4px 5px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>拓扑排序与关键路径可视化</h1>
+    <p>AOV 网 → 拓扑排序（活动顶点）/ AOE 网 → 关键路径（活动边）</p>
+  </header>
+
+  <!-- 模式与示例切换 -->
+  <div class="card">
+    <div class="controls">
+      <button id="mode-aov" class="active-mode primary">拓扑排序 (AOV)</button>
+      <button id="mode-aoe">关键路径 (AOE)</button>
+      <label>示例：
+        <select id="example-select"></select>
+      </label>
+    </div>
+  </div>
+
+  <!-- 图可视化 -->
+  <div class="card">
+    <h2 id="graph-title">AOV 网 - 拓扑排序</h2>
+    <div class="svg-wrap">
+      <svg id="graph-svg" class="graph" viewBox="0 0 720 360" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <!-- 控制按钮 -->
+  <div class="card">
+    <div class="controls">
+      <button id="btn-step" class="success">▶ 单步</button>
+      <button id="btn-auto" class="primary">⏩ 自动播放</button>
+      <button id="btn-reset" class="danger">↺ 重置</button>
+      <div class="speed-wrap">
+        速度：
+        <input type="range" id="speed-range" min="200" max="2000" step="100" value="900">
+        <span id="speed-label">900ms</span>
+      </div>
+    </div>
+    <div class="step-info" id="step-info">点击"单步"或"自动播放"开始演示。</div>
+    <div class="queue-row" id="queue-row">
+      <span class="label">入度为 0 的队列：</span>
+      <span class="placeholder" style="color:#64748b;font-size:0.85rem">空</span>
+    </div>
+    <div class="queue-row" id="seq-row">
+      <span class="label">拓扑序列：</span>
+      <span class="placeholder" style="color:#64748b;font-size:0.85rem">尚未开始</span>
+    </div>
+  </div>
+
+  <!-- 状态表（AOV: 入度表 / AOE: ve vl 表 + 活动表）-->
+  <div class="card" id="state-card">
+    <h2 id="state-title">顶点入度状态表</h2>
+    <div class="table-wrap" id="state-table-wrap"></div>
+    <div class="stat-row" id="stat-row"></div>
+  </div>
+
+  <!-- 原理说明 -->
+  <div class="card">
+    <h2>原理说明</h2>
+    <div class="principle">
+      <ul>
+        <li><strong>AOV 网（Activity On Vertex）</strong>：顶点表示活动，有向边表示先后约束；<strong>拓扑排序</strong>给出一个可执行顺序。</li>
+        <li><strong>AOE 网（Activity On Edge）</strong>：边表示活动，边权表示活动持续时间；顶点表示事件，<strong>关键路径</strong>是从源点到汇点最长路径。</li>
+        <li><strong>事件 ve（最早发生时间）</strong>：正序拓扑递推 <code>ve[j] = max{ ve[i] + w(i,j) }</code>，源点 ve = 0。</li>
+        <li><strong>事件 vl（最迟发生时间）</strong>：逆序递推 <code>vl[i] = min{ vl[j] - w(i,j) }</code>，汇点 vl = ve。</li>
+        <li><strong>活动 e 与 l</strong>：e(i→j) = ve[i]；l(i→j) = vl[j] - w(i→j)；<strong>松弛时间 d = l - e</strong>。</li>
+        <li><strong>关键活动</strong>：d = 0 的活动；<strong>关键路径</strong>由所有关键活动组成（红色加粗路径）。</li>
+        <li><strong>关键路径不一定唯一</strong>：当多条路径长度相等时，缩短工期需同时缩短所有关键路径上的关键活动。</li>
+        <li><strong>缩短工期</strong>：只能缩短关键活动；非关键活动缩短不影响总工期。</li>
+        <li><strong>并行执行</strong>：AOE 中不同分支的活动可并行进行，总工期由最长分支决定。</li>
+      </ul>
+      <div class="tip">提示：环检测——若拓扑序列长度 &lt; 顶点数，则图中存在环，无法完成拓扑排序。</div>
+    </div>
+  </div>
+
+  <footer>CS408 计算机考研复习 · 拓扑排序与关键路径可视化</footer>
+</div>
+
+<script>
+/* ===================================================================
+ * 拓扑排序与关键路径可视化
+ * 全部计算与渲染均在浏览器本地完成，无外部依赖
+ * ================================================================== */
+
+(function () {
+  'use strict';
+
+  /* ---------- 工具：取顶点 id 对应字符 ---------- */
+  function vname(i) { return 'V' + (i + 1); }
+
+  /* ---------- 预设示例图 ----------
+   * 每个示例包含：
+   *   vertexCount: 顶点数
+   *   edges: [from, to, weight]（AOV 模式忽略 weight）
+   *   positions: 每个顶点在 SVG 中的坐标 [x, y]
+   * -----------------------------------------------------------------*/
+  const EXAMPLES = {
+    /* 示例 1：经典 6 顶点 AOE（教材常见，含两条关键路径候选） */
+    aoe6: {
+      name: '示例1·6顶点经典AOE',
+      vertexCount: 6,
+      edges: [
+        [0, 1, 3], [0, 2, 2],
+        [1, 3, 2], [1, 4, 4],
+        [2, 3, 1], [2, 4, 5],
+        [3, 5, 6], [4, 5, 2]
+      ],
+      positions: [[60, 180], [220, 90], [220, 270], [380, 90], [380, 270], [540, 180]]
+    },
+    /* 示例 2：7 顶点 AOV/AOE（含分支汇聚） */
+    aov7: {
+      name: '示例2·7顶点课程排序',
+      vertexCount: 7,
+      edges: [
+        [0, 1, 1], [0, 2, 1],
+        [1, 3, 1], [2, 3, 1], [2, 5, 1],
+        [3, 4, 1], [5, 4, 1],
+        [4, 6, 1], [3, 6, 1]
+      ],
+      positions: [[60, 180], [200, 90], [200, 270], [340, 180], [480, 90], [480, 270], [620, 180]]
+    },
+    /* 示例 3：8 顶点较大 AOE */
+    aoe8: {
+      name: '示例3·8顶点工程AOE',
+      vertexCount: 8,
+      edges: [
+        [0, 1, 5], [0, 2, 4],
+        [1, 3, 3], [2, 3, 4], [2, 5, 6],
+        [3, 4, 2], [3, 6, 4],
+        [5, 6, 3], [4, 7, 4], [6, 7, 2]
+      ],
+      positions: [[50, 180], [180, 80], [180, 280], [330, 180], [460, 80], [460, 280], [590, 180], [700, 180]]
+    },
+    /* 示例 4：含环示例（用于环检测演示） */
+    cycle: {
+      name: '示例4·含环(检测演示)',
+      vertexCount: 5,
+      edges: [
+        [0, 1, 1], [1, 2, 1], [2, 3, 1],
+        [3, 1, 1], [2, 4, 1], [3, 4, 1]
+      ],
+      positions: [[60, 180], [200, 100], [340, 100], [480, 180], [620, 100]]
+    }
+  };
+
+  /* ---------- 全局状态 ---------- */
+  const state = {
+    mode: 'aov',          // 'aov' | 'aoe'
+    exampleKey: 'aoe6',
+    graph: null,          // 当前图数据
+    // AOV 步骤状态
+    inDegree: [],          // 当前入度
+    queue: [],             // 入度为 0 队列
+    topoSeq: [],           // 拓扑输出序列
+    removedEdges: new Set(), // 已删除边索引
+    visited: new Set(),    // 已出队顶点
+    finished: false,
+    // AOE 状态
+    ve: [], vl: [],
+    activities: [],        // { from, to, weight, e, l, d, critical }
+    criticalPathLength: 0,
+    // 动画控制
+    stepIdx: 0,
+    steps: [],             // 预生成的步骤序列
+    autoTimer: null,
+    speed: 900
+  };
+
+  /* ---------- DOM 引用 ---------- */
+  const svg = document.getElementById('graph-svg');
+  const graphTitle = document.getElementById('graph-title');
+  const legendEl = document.getElementById('legend');
+  const stepInfoEl = document.getElementById('step-info');
+  const queueRowEl = document.getElementById('queue-row');
+  const seqRowEl = document.getElementById('seq-row');
+  const stateTableWrap = document.getElementById('state-table-wrap');
+  const stateTitleEl = document.getElementById('state-title');
+  const statRowEl = document.getElementById('stat-row');
+  const exampleSelect = document.getElementById('example-select');
+  const speedRange = document.getElementById('speed-range');
+  const speedLabel = document.getElementById('speed-label');
+  const btnStep = document.getElementById('btn-step');
+  const btnAuto = document.getElementById('btn-auto');
+  const btnReset = document.getElementById('btn-reset');
+  const modeAOV = document.getElementById('mode-aov');
+  const modeAOE = document.getElementById('mode-aoe');
+
+  /* ---------- 初始化下拉 ---------- */
+  function initExampleSelect() {
+    Object.keys(EXAMPLES).forEach(k => {
+      const opt = document.createElement('option');
+      opt.value = k;
+      opt.textContent = EXAMPLES[k].name;
+      exampleSelect.appendChild(opt);
+    });
+    exampleSelect.value = state.exampleKey;
+  }
+
+  /* ---------- 加载示例 ---------- */
+  function loadExample(key) {
+    const ex = EXAMPLES[key];
+    if (!ex) return;
+    state.exampleKey = key;
+    const n = ex.vertexCount;
+    state.graph = {
+      n: n,
+      edges: ex.edges.map((e, i) => ({ from: e[0], to: e[1], weight: e[2], idx: i })),
+      positions: ex.positions.map(p => [p[0], p[1]])
+    };
+    resetState();
+    renderGraph();
+    renderLegend();
+    renderStateTable();
+    renderQueueAndSeq();
+    setStepInfo('已加载示例：' + ex.name + '。点击"单步"或"自动播放"开始。', null);
+    updateModeUI();
+  }
+
+  /* ---------- 重置算法状态 ---------- */
+  function resetState() {
+    const g = state.graph;
+    if (!g) return;
+    state.inDegree = new Array(g.n).fill(0);
+    g.edges.forEach(e => { state.inDegree[e.to]++; });
+    state.queue = [];
+    state.topoSeq = [];
+    state.removedEdges = new Set();
+    state.visited = new Set();
+    state.finished = false;
+    state.ve = new Array(g.n).fill(0);
+    state.vl = new Array(g.n).fill(0);
+    state.activities = [];
+    state.criticalPathLength = 0;
+    state.stepIdx = 0;
+    state.steps = [];
+    stopAuto();
+  }
+
+  /* ---------- 生成 AOV 拓扑排序步骤序列 ----------
+   * 算法说明：每次循环先入队所有当前入度为 0 且未出队且未在队列中的顶点，
+   * 然后出队队首并删除其所有出边（更新入度）。
+   * 若队空但仍有顶点未出队 → 存在环。
+   * ----------------------------------------------------------------- */
+  function buildAOVSteps() {
+    const g = state.graph;
+    const inDeg = new Array(g.n).fill(0);
+    g.edges.forEach(e => { inDeg[e.to]++; });
+    const removed = new Set();
+    const queue = [];
+    const poppedSet = new Set();
+    const seq = [];
+    let safety = 0;
+    while (safety++ < 2000) {
+      // 入队所有入度为 0 且未出队且未在队列中的顶点（按编号顺序）
+      for (let i = 0; i < g.n; i++) {
+        if (inDeg[i] === 0 && !poppedSet.has(i) && !queue.includes(i)) {
+          queue.push(i);
+          seq.push({ type: 'enqueue', v: i, inDeg: inDeg.slice(), queue: queue.slice() });
+        }
+      }
+      if (queue.length === 0) {
+        // 队列空，判断是否还有未出队顶点
+        const left = g.n - poppedSet.size;
+        seq.push({ type: 'done', leftInGraph: left });
+        break;
+      }
+      // 出队队首
+      const v = queue.shift();
+      poppedSet.add(v);
+      seq.push({ type: 'pop', v: v, inDeg: inDeg.slice(), queue: queue.slice() });
+      // 删除出边并更新入度
+      g.edges.forEach((e, i) => {
+        if (e.from === v && !removed.has(i)) {
+          removed.add(i);
+          inDeg[e.to]--;
+          seq.push({
+            type: 'removeEdge', edgeIdx: i, from: e.from, to: e.to,
+            inDeg: inDeg.slice(), queue: queue.slice()
+          });
+        }
+      });
+    }
+    state.steps = seq;
+  }
+
+  /* ---------- 生成 AOE 关键路径步骤序列 ---------- */
+  function buildAOESteps() {
+    const g = state.graph;
+    // 1. 先做拓扑排序计算 ve
+    const inDeg = new Array(g.n).fill(0);
+    g.edges.forEach(e => { inDeg[e.to]++; });
+    const ve = new Array(g.n).fill(0);
+    const topo = [];
+    const queue = [];
+    const removed = new Set();
+    const seq = [];
+    let safety = 0;
+    while (safety++ < 1000) {
+      const newZeros = [];
+      for (let i = 0; i < g.n; i++) {
+        if (inDeg[i] === 0 && !topo.includes(i) && !queue.includes(i)) newZeros.push(i);
+      }
+      if (newZeros.length === 0) break;
+      newZeros.forEach(v => { queue.push(v); });
+      const v = queue.shift();
+      topo.push(v);
+      seq.push({ type: 've-pop', v: v, ve: ve.slice(), inDeg: inDeg.slice(), topo: topo.slice(), queue: queue.slice() });
+      g.edges.forEach((e, i) => {
+        if (e.from === v && !removed.has(i)) {
+          removed.add(i);
+          inDeg[e.to]--;
+          // 正序递推 ve
+          if (ve[v] + e.weight > ve[e.to]) {
+            ve[e.to] = ve[v] + e.weight;
+            seq.push({ type: 've-update', from: v, to: e.to, newVE: ve[e.to], ve: ve.slice() });
+          }
+        }
+      });
+    }
+    // 2. 找汇点（出度为 0 的顶点）
+    const outDeg = new Array(g.n).fill(0);
+    g.edges.forEach(e => outDeg[e.from]++);
+    let sink = -1;
+    for (let i = 0; i < g.n; i++) if (outDeg[i] === 0) { sink = i; break; }
+    if (sink === -1) sink = g.n - 1;
+    const totalDuration = ve[sink];
+    seq.push({ type: 've-done', sink: sink, totalDuration: totalDuration, ve: ve.slice() });
+    // 3. 逆序递推 vl
+    const vl = new Array(g.n).fill(totalDuration);
+    const revTopo = topo.slice().reverse();
+    revTopo.forEach(v => {
+      g.edges.forEach(e => {
+        if (e.from === v) {
+          if (vl[e.to] - e.weight < vl[v]) {
+            vl[v] = vl[e.to] - e.weight;
+          }
+        }
+      });
+    });
+    seq.push({ type: 'vl-done', vl: vl.slice() });
+    // 4. 计算活动 e, l, d
+    const acts = g.edges.map(e => ({
+      from: e.from, to: e.to, weight: e.weight,
+      e: ve[e.from],
+      l: vl[e.to] - e.weight,
+      d: 0, critical: false
+    }));
+    acts.forEach(a => { a.d = a.l - a.e; a.critical = (a.d === 0); });
+    seq.push({ type: 'acts-done', activities: acts.map(a => Object.assign({}, a)) });
+    state.ve = ve; state.vl = vl; state.activities = acts;
+    state.criticalPathLength = totalDuration;
+    state.steps = seq;
+  }
+
+  /* ---------- 渲染 SVG 图 ---------- */
+  function renderGraph(highlightStep) {
+    const g = state.graph;
+    if (!g) return;
+    // 自适应 viewBox
+    const xs = g.positions.map(p => p[0]);
+    const ys = g.positions.map(p => p[1]);
+    const minX = Math.min.apply(null, xs) - 50;
+    const maxX = Math.max.apply(null, xs) + 50;
+    const minY = Math.min.apply(null, ys) - 40;
+    const maxY = Math.max.apply(null, ys) + 40;
+    svg.setAttribute('viewBox', minX + ' ' + minY + ' ' + (maxX - minX) + ' ' + (maxY - minY));
+    // 清空
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // defs：渐变
+    const ns = 'http://www.w3.org/2000/svg';
+    const defs = document.createElementNS(ns, 'defs');
+    const grads = [
+      ['grad-normal', '#1e3a8a', '#3b82f6'],
+      ['grad-queue', '#065f46', '#10b981'],
+      ['grad-pop', '#4c1d95', '#a78bfa'],
+      ['grad-critical', '#7f1d1d', '#ef4444'],
+      ['grad-sink', '#78350f', '#f59e0b']
+    ];
+    grads.forEach(([id, c1, c2]) => {
+      const lg = document.createElementNS(ns, 'linearGradient');
+      lg.setAttribute('id', id);
+      lg.setAttribute('x1', '0%'); lg.setAttribute('y1', '0%');
+      lg.setAttribute('x2', '0%'); lg.setAttribute('y2', '100%');
+      const s1 = document.createElementNS(ns, 'stop');
+      s1.setAttribute('offset', '0%'); s1.setAttribute('stop-color', c1);
+      const s2 = document.createElementNS(ns, 'stop');
+      s2.setAttribute('offset', '100%'); s2.setAttribute('stop-color', c2);
+      lg.appendChild(s1); lg.appendChild(s2);
+      defs.appendChild(lg);
+    });
+    // 箭头 marker
+    ['arrow', 'arrow-crit'].forEach((id, idx) => {
+      const m = document.createElementNS(ns, 'marker');
+      m.setAttribute('id', id);
+      m.setAttribute('viewBox', '0 0 10 10');
+      m.setAttribute('refX', '8'); m.setAttribute('refY', '5');
+      m.setAttribute('markerWidth', '6'); m.setAttribute('markerHeight', '6');
+      m.setAttribute('orient', 'auto-start-reverse');
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z');
+      p.setAttribute('fill', idx === 0 ? '#64748b' : '#ef4444');
+      m.appendChild(p);
+      defs.appendChild(m);
+    });
+    svg.appendChild(defs);
+
+    // 顶点状态判断函数
+    function vertexFill(i) {
+      if (state.mode === 'aov') {
+        if (state.visited.has(i)) return 'url(#grad-pop)';
+        if (state.queue.indexOf(i) >= 0) return 'url(#grad-queue)';
+        if (state.inDegree[i] === 0 && !state.visited.has(i)) return 'url(#grad-queue)';
+        return 'url(#grad-normal)';
+      } else {
+        // AOE：源点用 sink 渐变，汇点用 sink 渐变，关键路径节点高亮
+        const outDeg = g.edges.filter(e => e.from === i).length;
+        if (outDeg === 0) return 'url(#grad-sink)';
+        const inDeg = g.edges.filter(e => e.to === i).length;
+        if (inDeg === 0) return 'url(#grad-sink)';
+        // 关键节点
+        const isCrit = state.activities.some(a => a.critical && (a.from === i || a.to === i));
+        if (isCrit) return 'url(#grad-critical)';
+        return 'url(#grad-normal)';
+      }
+    }
+
+    // 先画边
+    g.edges.forEach((e, i) => {
+      const fromP = g.positions[e.from];
+      const toP = g.positions[e.to];
+      // 边起点终点偏移，避免压住节点圆
+      const dx = toP[0] - fromP[0], dy = toP[1] - fromP[1];
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      const r = 22;
+      const x1 = fromP[0] + dx / len * r;
+      const y1 = fromP[1] + dy / len * r;
+      const x2 = toP[0] - dx / len * r;
+      const y2 = toP[1] - dy / len * r;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+      line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+      line.setAttribute('stroke', '#64748b');
+      line.setAttribute('stroke-width', '2');
+      line.setAttribute('marker-end', 'url(#arrow)');
+      line.setAttribute('class', 'edge-line');
+      // 状态判断
+      const removed = state.removedEdges.has(i);
+      if (state.mode === 'aov') {
+        if (removed) {
+          line.setAttribute('stroke', '#1e293b');
+          line.setAttribute('stroke-dasharray', '4 4');
+          line.setAttribute('opacity', '0.35');
+          line.removeAttribute('marker-end');
+        }
+      } else {
+        // AOE
+        const act = state.activities[i];
+        if (act && act.critical) {
+          line.setAttribute('class', 'edge-line edge-critical');
+          line.setAttribute('marker-end', 'url(#arrow-crit)');
+        }
+      }
+      svg.appendChild(line);
+      // 边权（AOE 模式显示）
+      if (state.mode === 'aoe') {
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        // 权重背景
+        const bg = document.createElementNS(ns, 'rect');
+        const w = 18, h = 14;
+        bg.setAttribute('x', mx - w / 2);
+        bg.setAttribute('y', my - h / 2);
+        bg.setAttribute('width', w); bg.setAttribute('height', h);
+        bg.setAttribute('rx', 3);
+        bg.setAttribute('fill', '#0b1220');
+        bg.setAttribute('stroke', '#475569');
+        svg.appendChild(bg);
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', mx); t.setAttribute('y', my + 4);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('fill', '#fbbf24');
+        t.setAttribute('font-size', '11');
+        t.setAttribute('font-weight', 'bold');
+        t.textContent = e.weight;
+        svg.appendChild(t);
+      }
+    });
+
+    // 画顶点
+    for (let i = 0; i < g.n; i++) {
+      const p = g.positions[i];
+      // 高亮判断
+      let isHL = false;
+      if (highlightStep) {
+        if (highlightStep.v === i || highlightStep.from === i || highlightStep.to === i) isHL = true;
+      }
+      const group = document.createElementNS(ns, 'g');
+      group.setAttribute('transform', 'translate(' + p[0] + ',' + p[1] + ')');
+      if (isHL) group.setAttribute('class', 'node-active');
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', 0); c.setAttribute('cy', 0);
+      c.setAttribute('r', 22);
+      c.setAttribute('fill', vertexFill(i));
+      c.setAttribute('stroke', isHL ? '#fde68a' : '#475569');
+      c.setAttribute('stroke-width', isHL ? '3' : '1.5');
+      group.appendChild(c);
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('y', 4);
+      t.setAttribute('fill', '#ffffff');
+      t.setAttribute('font-size', '13');
+      t.setAttribute('font-weight', 'bold');
+      t.textContent = vname(i);
+      group.appendChild(t);
+      // 入度标注（AOV 模式下方）
+      if (state.mode === 'aov') {
+        const deg = document.createElementNS(ns, 'text');
+        deg.setAttribute('text-anchor', 'middle');
+        deg.setAttribute('y', 42);
+        deg.setAttribute('fill', state.inDegree[i] === 0 ? '#4ade80' : '#94a3b8');
+        deg.setAttribute('font-size', '11');
+        deg.textContent = '入度:' + state.inDegree[i];
+        group.appendChild(deg);
+      } else {
+        // AOE 模式下方显示 ve / vl
+        const veT = document.createElementNS(ns, 'text');
+        veT.setAttribute('text-anchor', 'middle');
+        veT.setAttribute('y', 42);
+        veT.setAttribute('fill', '#22d3ee');
+        veT.setAttribute('font-size', '10');
+        veT.textContent = 've:' + state.ve[i];
+        group.appendChild(veT);
+        const vlT = document.createElementNS(ns, 'text');
+        vlT.setAttribute('text-anchor', 'middle');
+        vlT.setAttribute('y', 56);
+        vlT.setAttribute('fill', '#fbbf24');
+        vlT.setAttribute('font-size', '10');
+        vlT.textContent = 'vl:' + state.vl[i];
+        group.appendChild(vlT);
+      }
+      svg.appendChild(group);
+    }
+  }
+
+  /* ---------- 渲染图例 ---------- */
+  function renderLegend() {
+    legendEl.innerHTML = '';
+    if (state.mode === 'aov') {
+      const items = [
+        ['grad-normal', '未处理'],
+        ['grad-queue', '入度为0(队列中)'],
+        ['grad-pop', '已出队'],
+        ['', '已删除边', true]
+      ];
+      items.forEach(it => {
+        const span = document.createElement('span');
+        span.className = 'legend-item';
+        if (it[2]) {
+          span.innerHTML = '<span class="legend-line" style="background:#1e293b;border:1px dashed #475569"></span>' + it[1];
+        } else {
+          span.innerHTML = '<span class="legend-color" style="background:' + gradColor(it[0]) + '"></span>' + it[1];
+        }
+        legendEl.appendChild(span);
+      });
+    } else {
+      const items = [
+        ['grad-critical', '关键活动(红色)'],
+        ['grad-normal', '普通活动'],
+        ['grad-sink', '源点/汇点'],
+        ['#ef4444', '关键路径', true]
+      ];
+      items.forEach(it => {
+        const span = document.createElement('span');
+        span.className = 'legend-item';
+        if (it[3]) {
+          span.innerHTML = '<span class="legend-line" style="background:' + it[0] + '"></span>' + it[1];
+        } else {
+          span.innerHTML = '<span class="legend-color" style="background:' + gradColor(it[0]) + '"></span>' + it[1];
+        }
+        legendEl.appendChild(span);
+      });
+    }
+  }
+  function gradColor(id) {
+    const map = {
+      'grad-normal': 'linear-gradient(180deg,#3b82f6,#1e3a8a)',
+      'grad-queue': 'linear-gradient(180deg,#10b981,#065f46)',
+      'grad-pop': 'linear-gradient(180deg,#a78bfa,#4c1d95)',
+      'grad-critical': 'linear-gradient(180deg,#ef4444,#7f1d1d)',
+      'grad-sink': 'linear-gradient(180deg,#f59e0b,#78350f)'
+    };
+    return map[id] || id;
+  }
+
+  /* ---------- 渲染队列与序列 ---------- */
+  function renderQueueAndSeq() {
+    // 队列
+    queueRowEl.innerHTML = '<span class="label">入度为 0 的队列：</span>';
+    if (state.queue.length === 0) {
+      queueRowEl.innerHTML += '<span class="placeholder" style="color:#64748b;font-size:0.85rem">空</span>';
+    } else {
+      state.queue.forEach((v, i) => {
+        const sp = document.createElement('span');
+        sp.className = 'q-item in-queue';
+        sp.textContent = vname(v);
+        queueRowEl.appendChild(sp);
+        if (i < state.queue.length - 1) {
+          const arr = document.createElement('span');
+          arr.className = 'q-arrow';
+          arr.textContent = '←';
+          queueRowEl.appendChild(arr);
+        }
+      });
+      queueRowEl.innerHTML += '<span style="color:#64748b;font-size:0.8rem;margin-left:8px">(队首→队尾)</span>';
+    }
+    // 拓扑序列
+    seqRowEl.innerHTML = '<span class="label">' + (state.mode === 'aov' ? '拓扑序列' : '拓扑序列(用于ve递推)') + '：</span>';
+    if (state.topoSeq.length === 0) {
+      seqRowEl.innerHTML += '<span class="placeholder" style="color:#64748b;font-size:0.85rem">尚未开始</span>';
+    } else {
+      state.topoSeq.forEach((v, i) => {
+        const sp = document.createElement('span');
+        sp.className = 'seq-item' + (i === state.topoSeq.length - 1 ? ' last' : '');
+        sp.textContent = vname(v);
+        seqRowEl.appendChild(sp);
+        if (i < state.topoSeq.length - 1) {
+          const arr = document.createElement('span');
+          arr.className = 'q-arrow';
+          arr.textContent = '→';
+          seqRowEl.appendChild(arr);
+        }
+      });
+    }
+  }
+
+  /* ---------- 渲染状态表 ---------- */
+  function renderStateTable() {
+    const g = state.graph;
+    if (!g) { stateTableWrap.innerHTML = ''; return; }
+    let html = '';
+    if (state.mode === 'aov') {
+      html = '<table class="state-table"><thead><tr><th>顶点</th>';
+      for (let i = 0; i < g.n; i++) html += '<th>' + vname(i) + '</th>';
+      html += '</tr></thead><tbody>';
+      html += '<tr><td>初始入度</td>';
+      const initDeg = new Array(g.n).fill(0);
+      g.edges.forEach(e => initDeg[e.to]++);
+      for (let i = 0; i < g.n; i++) html += '<td>' + initDeg[i] + '</td>';
+      html += '</tr>';
+      html += '<tr><td>当前入度</td>';
+      for (let i = 0; i < g.n; i++) {
+        const cls = state.inDegree[i] === 0 ? 'zero' : '';
+        html += '<td class="' + cls + '">' + state.inDegree[i] + '</td>';
+      }
+      html += '</tr>';
+      html += '<tr><td>状态</td>';
+      for (let i = 0; i < g.n; i++) {
+        let s = '未处理', cls = '';
+        if (state.visited.has(i)) { s = '已出队'; cls = 'changed'; }
+        else if (state.queue.indexOf(i) >= 0) { s = '队列中'; }
+        else if (state.inDegree[i] === 0) { s = '可入队'; cls = 'zero'; }
+        html += '<td class="' + cls + '">' + s + '</td>';
+      }
+      html += '</tr></tbody></table>';
+    } else {
+      // AOE: ve vl 表
+      html = '<table class="state-table"><thead><tr><th>顶点</th>';
+      for (let i = 0; i < g.n; i++) html += '<th>' + vname(i) + '</th>';
+      html += '</tr></thead><tbody>';
+      html += '<tr><td>ve 最早发生</td>';
+      for (let i = 0; i < g.n; i++) html += '<td>' + state.ve[i] + '</td>';
+      html += '</tr>';
+      html += '<tr><td>vl 最迟发生</td>';
+      for (let i = 0; i < g.n; i++) html += '<td>' + state.vl[i] + '</td>';
+      html += '</tr></tbody></table>';
+      // 活动表
+      html += '<h3 style="margin-top:12px">活动表（边 e/l/d）</h3>';
+      html += '<table class="state-table"><thead><tr><th>活动</th><th>权重</th><th>e(最早开始)</th><th>l(最迟开始)</th><th>d=l-e(松弛)</th><th>关键?</th></tr></thead><tbody>';
+      state.activities.forEach(a => {
+        const cls = a.critical ? 'crit' : '';
+        html += '<tr><td>' + vname(a.from) + '→' + vname(a.to) + '</td>';
+        html += '<td>' + a.weight + '</td>';
+        html += '<td>' + a.e + '</td>';
+        html += '<td>' + a.l + '</td>';
+        html += '<td class="' + cls + '">' + a.d + '</td>';
+        html += '<td class="' + cls + '">' + (a.critical ? '√' : '') + '</td>';
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+    }
+    stateTableWrap.innerHTML = html;
+
+    // 统计行
+    let stat = '';
+    if (state.mode === 'aov') {
+      stat = '<span>顶点总数：<b>' + g.n + '</b></span>';
+      stat += '<span>已输出：<b>' + state.topoSeq.length + '</b></span>';
+      stat += '<span>剩余：<b>' + (g.n - state.topoSeq.length) + '</b></span>';
+      if (state.finished) {
+        if (state.topoSeq.length === g.n) {
+          stat += '<span style="color:#4ade80">✓ 拓扑排序完成</span>';
+        } else {
+          stat += '<span style="color:#ef4444">⚠ 检测到环（剩余 ' + (g.n - state.topoSeq.length) + ' 个顶点无法输出）</span>';
+        }
+      }
+    } else {
+      stat = '<span>顶点总数：<b>' + g.n + '</b></span>';
+      stat += '<span>活动总数：<b>' + g.edges.length + '</b></span>';
+      stat += '<span>关键活动数：<b style="color:#ef4444">' + state.activities.filter(a => a.critical).length + '</b></span>';
+      stat += '<span>项目总工期：<b style="color:#f59e0b">' + state.criticalPathLength + '</b></span>';
+    }
+    statRowEl.innerHTML = stat;
+  }
+
+  /* ---------- 设置步骤说明 ---------- */
+  function setStepInfo(text, badge) {
+    let html = '';
+    if (badge) html += '<span class="badge">' + badge + '</span>';
+    html += text;
+    stepInfoEl.innerHTML = html;
+  }
+
+  /* ---------- 模式 UI ---------- */
+  function updateModeUI() {
+    modeAOV.classList.toggle('active-mode', state.mode === 'aov');
+    modeAOE.classList.toggle('active-mode', state.mode === 'aoe');
+    graphTitle.textContent = state.mode === 'aov'
+      ? 'AOV 网 - 拓扑排序（顶点表示活动）'
+      : 'AOE 网 - 关键路径（边表示活动，权为持续时间）';
+    stateTitleEl.textContent = state.mode === 'aov'
+      ? '顶点入度状态表'
+      : '事件 ve/vl 与活动 e/l/d 状态表';
+    btnStep.disabled = false;
+    btnAuto.disabled = false;
+  }
+
+  /* ---------- AOV 单步执行 ---------- */
+  function stepAOV() {
+    if (state.steps.length === 0) buildAOVSteps();
+    if (state.stepIdx >= state.steps.length) {
+      state.finished = true;
+      setStepInfo('拓扑排序演示结束。', '完成');
+      renderStateTable();
+      return false;
+    }
+    const s = state.steps[state.stepIdx++];
+    switch (s.type) {
+      case 'enqueue':
+        state.inDegree = s.inDeg.slice();
+        state.queue = s.queue.slice();
+        setStepInfo('顶点 ' + vname(s.v) + ' 入度为 0，入队。', '入队');
+        break;
+      case 'pop': {
+        state.inDegree = s.inDeg.slice();
+        state.queue = s.queue.slice();
+        state.topoSeq.push(s.v);
+        state.visited.add(s.v);
+        setStepInfo('顶点 ' + vname(s.v) + ' 出队，加入拓扑序列（当前长度 ' + state.topoSeq.length + '）。', '出队');
+        break;
+      }
+      case 'removeEdge':
+        state.inDegree = s.inDeg.slice();
+        state.queue = s.queue.slice();
+        state.removedEdges.add(s.edgeIdx);
+        setStepInfo('删除边 ' + vname(s.from) + '→' + vname(s.to) + '，' + vname(s.to) + ' 入度变为 ' + s.inDeg[s.to] + '。', '删边');
+        break;
+      case 'done':
+        state.finished = true;
+        if (s.leftInGraph === 0) {
+          setStepInfo('拓扑排序完成，序列长度 = 顶点数，无环。', '完成');
+        } else {
+          setStepInfo('剩余 ' + s.leftInGraph + ' 个顶点无法入队，存在环！拓扑序列长度 (' + state.topoSeq.length + ') < 顶点数 (' + state.graph.n + ')。', '⚠环');
+        }
+        break;
+    }
+    renderGraph(s);
+    renderQueueAndSeq();
+    renderStateTable();
+    return state.stepIdx < state.steps.length;
+  }
+
+  /* ---------- AOE 单步执行 ---------- */
+  function stepAOE() {
+    if (state.steps.length === 0) buildAOESteps();
+    if (state.stepIdx >= state.steps.length) {
+      setStepInfo('关键路径计算完成。', '完成');
+      return false;
+    }
+    const s = state.steps[state.stepIdx++];
+    switch (s.type) {
+      case 've-pop':
+        state.ve = s.ve.slice();
+        state.topoSeq = s.topo.slice();
+        state.queue = s.queue.slice();
+        state.inDegree = s.inDeg.slice();
+        setStepInfo('正序递推 ve：处理事件 ' + vname(s.v) + '，其 ve=' + s.ve[s.v] + '。', 've递推');
+        break;
+      case 've-update':
+        state.ve = s.ve.slice();
+        setStepInfo('更新 ' + vname(s.from) + '→' + vname(s.to) + '：ve[' + vname(s.to) + '] = ' + s.newVE + '。', '更新ve');
+        break;
+      case 've-done':
+        state.ve = s.ve.slice();
+        state.criticalPathLength = s.totalDuration;
+        setStepInfo('源点到汇点 ' + vname(s.sink) + ' 的 ve = ' + s.totalDuration + '（项目总工期）。', '总工期');
+        break;
+      case 'vl-done':
+        state.vl = s.vl.slice();
+        setStepInfo('逆序递推 vl 完成（汇点 vl = ve = ' + state.criticalPathLength + '）。', 'vl递推');
+        break;
+      case 'acts-done':
+        state.activities = s.activities;
+        setStepInfo('计算活动 e、l、d 完成。关键活动（d=0）已用红色高亮。共 ' + state.activities.filter(a => a.critical).length + ' 个关键活动。', '关键路径');
+        break;
+    }
+    renderGraph(s);
+    renderQueueAndSeq();
+    renderStateTable();
+    return state.stepIdx < state.steps.length;
+  }
+
+  /* ---------- 单步入口 ---------- */
+  function doStep() {
+    if (state.mode === 'aov') stepAOV();
+    else stepAOE();
+  }
+
+  /* ---------- 自动播放 ---------- */
+  function startAuto() {
+    if (state.autoTimer) { stopAuto(); return; }
+    btnAuto.textContent = '⏸ 暂停';
+    state.autoTimer = setInterval(function () {
+      const cont = state.mode === 'aov' ? stepAOV() : stepAOE();
+      if (!cont) stopAuto();
+    }, state.speed);
+  }
+  function stopAuto() {
+    if (state.autoTimer) {
+      clearInterval(state.autoTimer);
+      state.autoTimer = null;
+    }
+    btnAuto.textContent = '⏩ 自动播放';
+  }
+
+  /* ---------- 重置 ---------- */
+  function doReset() {
+    stopAuto();
+    resetState();
+    renderGraph();
+    renderStateTable();
+    renderQueueAndSeq();
+    setStepInfo('已重置。点击"单步"或"自动播放"开始。', null);
+  }
+
+  /* ---------- 速度变化 ---------- */
+  function onSpeed() {
+    state.speed = parseInt(speedRange.value, 10);
+    speedLabel.textContent = state.speed + 'ms';
+    if (state.autoTimer) {
+      stopAuto();
+      startAuto();
+    }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  btnStep.addEventListener('click', function () { stopAuto(); doStep(); });
+  btnAuto.addEventListener('click', startAuto);
+  btnReset.addEventListener('click', doReset);
+  speedRange.addEventListener('input', onSpeed);
+  exampleSelect.addEventListener('change', function () {
+    loadExample(exampleSelect.value);
+  });
+  modeAOV.addEventListener('click', function () {
+    if (state.mode === 'aov') return;
+    state.mode = 'aov';
+    loadExample(state.exampleKey);
+  });
+  modeAOE.addEventListener('click', function () {
+    if (state.mode === 'aoe') return;
+    state.mode = 'aoe';
+    loadExample(state.exampleKey);
+  });
+
+  /* ---------- 启动 ---------- */
+  initExampleSelect();
+  loadExample(state.exampleKey);
+})();
+</script>
+</body>
+</html>

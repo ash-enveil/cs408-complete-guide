@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>指令流水线三类冒险可视化</title>
+<style>
+  /* ====== 全局样式：深色主题，与同仓库其他演示一致 ====== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 12px;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    color: #60a5fa;
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+  }
+  .subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.82rem;
+    margin-bottom: 14px;
+  }
+
+  /* ====== 顶部 Tab 切换三类冒险 ====== */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .tab {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    transition: all 0.2s;
+  }
+  .tab:hover { border-color: #60a5fa; color: #60a5fa; }
+  .tab.active {
+    background: #3b82f6;
+    color: #fff;
+    border-color: #3b82f6;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+  }
+
+  /* ====== 面板 ====== */
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    color: #fbbf24;
+    font-size: 0.95rem;
+    font-weight: bold;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed #475569;
+  }
+
+  /* ====== 控制条 ====== */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+  }
+  .btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.green { background: #10b981; }
+  .btn.green:hover { background: #059669; }
+  .btn.gray { background: #64748b; }
+  .btn.gray:hover { background: #475569; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+  }
+  .speed-control input[type="range"] { width: 110px; accent-color: #60a5fa; }
+
+  /* ====== 子模式切换（控制冒险的三种策略） ====== */
+  .sub-tabs {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .sub-tab {
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #cbd5e1;
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.82rem;
+  }
+  .sub-tab:hover { border-color: #fbbf24; color: #fbbf24; }
+  .sub-tab.active {
+    background: #f59e0b;
+    color: #1e293b;
+    border-color: #f59e0b;
+    font-weight: bold;
+  }
+
+  /* ====== 时空图容器（可横向滚动） ====== */
+  .grids-wrap {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .grids-wrap.compare {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 820px) {
+    .grids-wrap.compare { grid-template-columns: 1fr; }
+  }
+  .grid-box {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .grid-box-title {
+    text-align: center;
+    color: #93c5fd;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+    font-weight: bold;
+  }
+  .grid-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pipeline-grid {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+  }
+  .cell {
+    border: 1px solid #334155;
+    padding: 7px 4px;
+    text-align: center;
+    border-radius: 5px;
+    font-size: clamp(0.7rem, 1.5vw, 0.82rem);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: box-shadow 0.25s;
+  }
+  .cell.header {
+    background: #1e293b;
+    color: #cbd5e1;
+    font-weight: bold;
+  }
+  .cell.label {
+    background: #1e293b;
+    text-align: right;
+    padding-right: 8px;
+    color: #e2e8f0;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(0.68rem, 1.3vw, 0.82rem);
+  }
+  /* 各流水段配色 */
+  .cell.s-IF    { background: #3b82f6; color: #fff; font-weight: bold; }
+  .cell.s-ID    { background: #10b981; color: #fff; font-weight: bold; }
+  .cell.s-EX    { background: #fbbf24; color: #000; font-weight: bold; }
+  .cell.s-MEM   { background: #f97316; color: #fff; font-weight: bold; }
+  .cell.s-WB    { background: #a855f7; color: #fff; font-weight: bold; }
+  .cell.s-stall { background: #6b7280; color: #fff; font-style: italic; }
+  .cell.s-flush { background: #7f1d1d; color: #fca5a5; font-weight: bold; }
+  .cell.empty   { background: transparent; border: 1px dashed #334155; color: #475569; }
+  .cell.current {
+    box-shadow: 0 0 0 2px #fff inset;
+    outline: 2px solid #fbbf24;
+    outline-offset: -2px;
+  }
+  .cell.future  { opacity: 0.35; }
+
+  /* ====== 性能指标区 ====== */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .metric {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .metric-label {
+    color: #94a3b8;
+    font-size: 0.75rem;
+    margin-bottom: 2px;
+  }
+  .metric-value {
+    color: #fbbf24;
+    font-size: 1rem;
+    font-weight: bold;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+  }
+  .metric-formula {
+    color: #64748b;
+    font-size: 0.7rem;
+    margin-top: 2px;
+  }
+
+  /* ====== 图例 ====== */
+  .legend {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    font-size: 0.78rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #cbd5e1;
+  }
+  .legend-box {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+
+  /* ====== 说明区 ====== */
+  .desc {
+    font-size: 0.82rem;
+    color: #cbd5e1;
+    line-height: 1.7;
+  }
+  .desc h3 {
+    color: #fbbf24;
+    font-size: 0.92rem;
+    margin: 8px 0 4px;
+  }
+  .desc p { margin-bottom: 6px; }
+  .desc ul { margin: 4px 0 6px 18px; }
+  .desc code {
+    background: #0f172a;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #93c5fd;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+  }
+  .desc .formula {
+    background: #0f172a;
+    padding: 6px 10px;
+    border-left: 3px solid #60a5fa;
+    margin: 4px 0;
+    font-family: "JetBrains Mono", "Courier New", monospace;
+    color: #93c5fd;
+    border-radius: 4px;
+  }
+
+  .info-line {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.82rem;
+    margin-top: 8px;
+  }
+  .info-line .hl { color: #fbbf24; font-weight: bold; }
+
+  /* ====== 当前执行横幅 ====== */
+  .current-banner {
+    background: linear-gradient(90deg, #1e3a5f, #1e293b);
+    border: 1px solid #fbbf24;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+  }
+  .current-banner .banner-label {
+    color: #fbbf24;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .current-banner .banner-inst {
+    font-family: "JetBrains Mono", monospace;
+    color: #86efac;
+    font-weight: bold;
+    background: rgba(30,41,59,0.8);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+  .current-banner .banner-stage {
+    color: #fde047;
+    font-weight: bold;
+  }
+  .current-banner .banner-desc {
+    color: #94a3b8;
+    flex: 1;
+    min-width: 200px;
+  }
+  /* 格子 hover 提示 */
+  .cell { position: relative; cursor: default; }
+  .cell:not(.empty):hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #fbbf24;
+    border-radius: 5px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    font-family: -apple-system, sans-serif;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  /* 周期数少时格子更大 */
+  .cell.header { font-weight: bold; font-size: clamp(0.72rem, 1.3vw, 0.85rem); }
+</style>
+</head>
+<body>
+  <h1>指令流水线三类冒险可视化</h1>
+  <div class="subtitle">经典 5 级流水线 IF / ID / EX / MEM / WB · 结构 / 数据 / 控制 冒险对比</div>
+
+  <!-- 顶部 Tab：切换三类冒险 -->
+  <div class="tabs">
+    <div class="tab active" data-tab="structural">结构冒险（资源冲突）</div>
+    <div class="tab" data-tab="data">数据冒险（数据相关）</div>
+    <div class="tab" data-tab="control">控制冒险（转移指令）</div>
+  </div>
+
+  <!-- 控制条 -->
+  <div class="panel">
+    <div class="controls">
+      <button class="btn green" id="btnStep">单步 ▶</button>
+      <button class="btn" id="btnPlay">自动播放</button>
+      <button class="btn gray" id="btnReset">重置</button>
+      <div class="speed-control">
+        <span>速度</span>
+        <input type="range" id="speed" min="200" max="2000" value="900" step="100">
+        <span id="speedVal">900ms</span>
+      </div>
+    </div>
+    <div class="info-line" id="infoLine">当前周期：<span class="hl">0</span> / 总周期数：<span class="hl">0</span></div>
+  </div>
+
+  <!-- 时空图区 -->
+  <div class="panel">
+    <div class="panel-title" id="gridPanelTitle">结构冒险演示</div>
+    <!-- 子模式切换（仅控制冒险显示） -->
+    <div class="sub-tabs" id="subTabs" style="display:none;">
+      <div class="sub-tab active" data-sub="ctrl_stall">暂停（冲刷）</div>
+      <div class="sub-tab" data-sub="ctrl_predict">预测成功</div>
+      <div class="sub-tab" data-sub="ctrl_delay">延迟分支</div>
+    </div>
+
+    <!-- 图例 -->
+    <div class="legend">
+      <div class="legend-item"><span class="legend-box" style="background:#3b82f6"></span>IF 取指</div>
+      <div class="legend-item"><span class="legend-box" style="background:#10b981"></span>ID 译码</div>
+      <div class="legend-item"><span class="legend-box" style="background:#fbbf24"></span>EX 执行</div>
+      <div class="legend-item"><span class="legend-box" style="background:#f97316"></span>MEM 访存</div>
+      <div class="legend-item"><span class="legend-box" style="background:#a855f7"></span>WB 写回</div>
+      <div class="legend-item"><span class="legend-box" style="background:#6b7280"></span>stall 暂停</div>
+      <div class="legend-item"><span class="legend-box" style="background:#7f1d1d"></span>flush 冲刷</div>
+    </div>
+
+    <div class="grids-wrap" id="gridsWrap">
+      <!-- 时空图由 JS 动态生成 -->
+    </div>
+  </div>
+
+  <!-- 性能指标 -->
+  <div class="panel">
+    <div class="panel-title">流水线性能指标</div>
+    <div class="metrics" id="metrics"></div>
+  </div>
+
+  <!-- 说明区 -->
+  <div class="panel">
+    <div class="panel-title">知识点说明</div>
+    <div class="desc" id="desc"></div>
+  </div>
+
+<script>
+/* ===================================================================
+ * 指令流水线三类冒险可视化
+ * 5 级流水线：IF(取指) → ID(译码) → EX(执行) → MEM(访存) → WB(写回)
+ * 三类冒险：结构冒险 / 数据冒险 / 控制冒险
+ * =================================================================== */
+
+// 流水线级数
+const K = 5;
+
+// 场景定义：每个场景包含指令列表、时空图 schedule、说明文字
+// schedule[i][j] 表示指令 i 在周期 j+1 所处流水段
+// 取值：'IF'|'ID'|'EX'|'MEM'|'WB'|'stall'|'flush'|'' (空字符串表示未到/已结束)
+const scenarios = {
+  // ---------- 结构冒险：load 指令 MEM 与下一条 IF 争用同一存储器 ----------
+  structural: {
+    title: '结构冒险（资源冲突）',
+    instructions: [
+      'load  r1, [r2]',
+      'add   r3, r4, r5'
+    ],
+    // 单端口存储器：IF 和 MEM 同周期访问同一存储器 → add 在 T4 暂停一拍
+    schedule: [
+      ['IF', 'ID', 'EX', 'MEM', 'WB', '', ''],
+      ['',   'IF', 'ID', 'stall', 'EX', 'MEM', 'WB']
+    ],
+    desc: `
+      <h3>结构冒险（Structural Hazard）</h3>
+      <p>定义：多条指令<strong>同一时钟周期</strong>争用同一硬件资源（如存储器端口、功能部件）。</p>
+      <p>本例：只有<strong>一个存储器端口</strong>，<code>load</code> 在 T4 处于 MEM（访存），下一条 <code>add</code> 也需要 T4 进行 IF（取指），两者冲突 → <code>add</code> 在 T4 插入 stall，T5 才能取指。</p>
+      <h3>解决方案</h3>
+      <ul>
+        <li><strong>资源重复</strong>：分离的指令 Cache 与数据 Cache（哈佛结构），IF/MEM 不再冲突。</li>
+        <li><strong>端口增加</strong>：多端口寄存器堆，避免 ID 读与 WB 写冲突。</li>
+        <li><strong>暂停</strong>：冲突时插入 stall（代价：损失吞吐率）。</li>
+      </ul>
+      <div class="formula">代价：每个结构冒险 stall 损失 1 个时钟周期</div>
+    `
+  },
+
+  // ---------- 数据冒险（无旁路）：sub 需要等 add 的 WB 完成 ----------
+  data_no_fwd: {
+    title: '数据冒险 · 无旁路（写后读 RAW）',
+    instructions: [
+      'add  r1, r2, r3   ; r1 = r2 + r3',
+      'sub  r4, r1, r5   ; 读 r1'
+    ],
+    // sub 在 T3 ID 检测到 RAW，需等 add 的 WB（T5）完成后才能取 r1
+    // 插入 2 拍 stall（T4、T5），T6 才能进入 EX
+    schedule: [
+      ['IF', 'ID', 'EX',  'MEM',  'WB', '', '', ''],
+      ['',   'IF', 'ID',  'stall','stall','EX', 'MEM', 'WB']
+    ],
+    desc: `
+      <h3>数据冒险（Data Hazard）· 无旁路</h3>
+      <p>定义：后继指令需要前一条指令的结果，但该结果尚未写回寄存器堆，造成<strong>写后读（RAW）</strong>相关。</p>
+      <p>本例：<code>add r1,r2,r3</code> 在 T5（WB）才把结果写回 r1；<code>sub r4,r1,r5</code> 必须在 ID 阶段读到正确 r1。无旁路时 sub 在 T3 检测到冒险 → 插入 2 拍 stall（T4、T5）→ T6 才能进入 EX。</p>
+      <div class="formula">代价：每个 RAW 冒险通常损失 2 个时钟周期（无旁路时）</div>
+      <p>其他相关：WAR（写后读反）、WAW（写写）—— 在 5 级顺序流水线中一般不会发生，主要出现在乱序执行。</p>
+    `
+  },
+
+  // ---------- 数据冒险（有旁路 EX→EX 转发）：无需 stall ----------
+  data_fwd: {
+    title: '数据冒险 · 有旁路（EX→EX 转发）',
+    instructions: [
+      'add  r1, r2, r3   ; r1 = r2 + r3',
+      'sub  r4, r1, r5   ; 读 r1'
+    ],
+    // EX→EX 转发：add EX(T3) 末产生结果，sub EX(T4) 直接使用，无 stall
+    // 列数与 data_no_fwd 对齐（8 列），便于并排对比；T7/T8 为空（sub 已完成）
+    schedule: [
+      ['IF', 'ID', 'EX', 'MEM', 'WB', '', '', ''],
+      ['',   'IF', 'ID', 'EX',  'MEM', 'WB', '', '']
+    ],
+    desc: `
+      <h3>数据冒险 · 有旁路（Forwarding / Bypassing）</h3>
+      <p>核心思想：运算结果<strong>无需等 WB 写回寄存器堆</strong>，直接从 EX/MEM 流水段寄存器转发给后继指令的 EX 输入。</p>
+      <p>本例：<code>add</code> 在 T3 末（EX 结束）即产生 r1 的结果，<code>sub</code> 在 T4（EX）通过旁路直接取得 r1 → <strong>零 stall</strong>。</p>
+      <h3>常见旁路路径</h3>
+      <ul>
+        <li><strong>EX→EX</strong>（相邻指令，本例）</li>
+        <li><strong>MEM→EX</strong>（间隔 1 条指令）</li>
+        <li><strong>WB→EX</strong>（间隔 2 条指令，从寄存器堆读口转发）</li>
+      </ul>
+      <div class="formula">load-use 冒险：load 的结果在 MEM 末才有效，紧邻 load 的指令仍需 1 拍 stall（旁路无法完全消除）</div>
+    `
+  },
+
+  // ---------- 控制冒险 - 暂停：分支结果在 MEM 算出，冲刷 2 条已取指令 ----------
+  ctrl_stall: {
+    title: '控制冒险 · 暂停（冲刷已取指令）',
+    instructions: [
+      'beq  r1,r2, target  ; 分支',
+      'add  r3,r4,r5      ; 已取 → 冲刷',
+      'sub  r6,r7,r8      ; 已取 → 冲刷',
+      'target: lw r9,[r10]'
+    ],
+    // BEQ 在 T4 (MEM) 确定分支，add/sub 已 IF+ID 被冲刷
+    // target 在 T5 才能开始 IF
+    schedule: [
+      ['IF', 'ID', 'EX', 'MEM',  'WB', '',  '',  '',  ''],
+      ['',   'IF', 'ID', 'flush','',   '',  '',  '',  ''],   // add 已 IF+ID，T4 冲刷
+      ['',   '',   'IF', 'flush','',   '',  '',  '',  ''],   // sub 已 IF，T4 冲刷
+      ['',   '',   '',   '',    'IF', 'ID','EX','MEM','WB']
+    ],
+    desc: `
+      <h3>控制冒险 · 暂停法（Stall / Flush）</h3>
+      <p>定义：转移/分支指令的目标地址在 MEM（或更晚）才算出，但后续指令已经进入 IF/ID，若分支真的发生，这些指令必须<strong>冲刷（Flush）</strong>。</p>
+      <p>本例：<code>beq</code> 在 T4（MEM）确定分支目标，<code>add</code>/<code>sub</code> 已被取入流水线 → 全部冲刷，<code>target</code> 从 T5 开始重新 IF。</p>
+      <div class="formula">代价：分支结果在 MEM 算出 → 冲刷 2 条；在 EX 算出 → 冲刷 1 条</div>
+    `
+  },
+
+  // ---------- 控制冒险 - 预测成功：假设不分支，继续取后续指令 ----------
+  ctrl_predict: {
+    title: '控制冒险 · 预测成功（预测不分支）',
+    instructions: [
+      'beq  r1,r2, target  ; 预测不分支',
+      'add  r3,r4,r5      ; 继续取，实际也执行',
+      'sub  r6,r7,r8      ; 继续取，实际也执行'
+    ],
+    // 预测不分支，且分支实际不发生 → add/sub 正常执行，零 stall
+    schedule: [
+      ['IF', 'ID', 'EX', 'MEM', 'WB', '',  ''],
+      ['',   'IF', 'ID', 'EX',  'MEM', 'WB', ''],
+      ['',   '',   'IF', 'ID',  'EX',  'MEM','WB']
+    ],
+    desc: `
+      <h3>控制冒险 · 预测法（Branch Prediction）</h3>
+      <p>核心思想：在分支结果算出前，<strong>预测分支是否发生</strong>，按预测方向继续取指。最简单的预测是"预测不分支"（即假设分支条件不成立）。</p>
+      <p>本例：预测 <code>beq</code> 不发生 → 直接继续取 <code>add</code>/<code>sub</code>；若实际确实不发生（本例情况），则<strong>零代价</strong>。</p>
+      <h3>预测错误时的代价</h3>
+      <p>若实际分支发生，已取指令需冲刷，重新从 target 取指——代价等同于暂停法。因此预测法的关键是<strong>预测准确率</strong>。</p>
+      <ul>
+        <li>静态预测：固定方向（不分支 / 向后分支则发生）</li>
+        <li>动态预测：BHT/BTB 历史表，准确率更高</li>
+      </ul>
+    `
+  },
+
+  // ---------- 控制冒险 - 延迟分支：在分支后插入延迟槽 ----------
+  ctrl_delay: {
+    title: '控制冒险 · 延迟分支（Delay Slot）',
+    instructions: [
+      'beq  r1,r2, target ; 分支',
+      'add  r3,r4,r5      ; 延迟槽指令（必执行）',
+      'target: sub r6,r7,r8'
+    ],
+    // 延迟槽指令在分支结果算出前就已 IF，无论分支与否都执行 → 零 stall
+    schedule: [
+      ['IF', 'ID', 'EX', 'MEM', 'WB', '',  ''],
+      ['',   'IF', 'ID', 'EX',  'MEM', 'WB', ''],
+      ['',   '',   'IF', 'ID',  'EX',  'MEM','WB']
+    ],
+    desc: `
+      <h3>控制冒险 · 延迟分支（Delayed Branch）</h3>
+      <p>核心思想：在分支指令后预留<strong>一个或多个延迟槽（Delay Slot）</strong>，延迟槽中的指令无论分支与否都执行——把"必做"的工作填入延迟槽，从而隐藏分支延迟。</p>
+      <p>本例：把 <code>add</code> 安排在 <code>beq</code> 的延迟槽中，<code>add</code> 与分支结果无关、必须执行；分支目标 <code>sub</code> 在 T3 IF，零冲刷。</p>
+      <h3>延迟槽的填充策略（编译器优化）</h3>
+      <ul>
+        <li><strong>从前填充</strong>：把分支前的独立指令移入延迟槽（最优）</li>
+        <li><strong>从目标填充</strong>：从分支目标处取一条指令</li>
+        <li><strong>从 fall-through 填充</strong>：从分支不发生路径取指令</li>
+        <li><strong>NOP 填充</strong>：实在没有可用指令时填空操作（最差，等同暂停）</li>
+      </ul>
+      <div class="formula">现代高性能处理器（如 x86）通过硬件动态预测 + 乱序执行已基本不使用延迟分支；MIPS 等早期 RISC 仍保留</div>
+    `
+  }
+};
+
+/* ========== 全局状态 ========== */
+const state = {
+  tab: 'structural',         // 当前主 tab
+  sub: 'ctrl_stall',         // 控制冒险子模式
+  cycle: 0,                  // 当前推进到的周期（0=未开始，1..N）
+  playing: false,            // 是否自动播放
+  timer: null,               // 自动播放定时器
+  speed: 900                 // 动画间隔（ms）
+};
+
+/* ========== 工具：根据当前 tab+sub 决定要显示的场景 ========== */
+function getCurrentScenario() {
+  if (state.tab === 'structural') return scenarios.structural;
+  if (state.tab === 'data') return null; // 数据冒险并排两个
+  if (state.tab === 'control') return scenarios[state.sub];
+}
+
+/* ========== 渲染时空图 ==========
+ * scenario: 场景对象
+ * containerId: 容器元素 id
+ * title: 子标题
+ */
+function renderGrid(scenario, containerId, title) {
+  const wrap = document.getElementById(containerId);
+  const totalCycles = scenario.schedule[0].length;
+  // 构建 grid 列定义：第一列是指令名，后面每个周期一列
+  // 根据周期数动态调整：周期少时格子宽，多时紧凑
+  const minCol = totalCycles <= 6 ? 56 : (totalCycles <= 10 ? 42 : 32);
+  const labelCol = totalCycles <= 6 ? 'minmax(90px, 1.4fr)' : 'minmax(70px, 1.2fr)';
+  const cols = `${labelCol} repeat(${totalCycles}, minmax(${minCol}px, 1fr))`;
+
+  let html = `<div class="grid-box-title">${title}</div>`;
+  html += `<div class="grid-scroll"><div class="pipeline-grid" style="grid-template-columns:${cols}">`;
+
+  // 表头行
+  html += `<div class="cell label">指令 \\ 周期</div>`;
+  for (let c = 1; c <= totalCycles; c++) {
+    const cur = c === state.cycle;
+    html += `<div class="cell header ${cur ? 'current' : (c > state.cycle ? 'future' : '')}">T${c}</div>`;
+  }
+
+  // 各指令行
+  scenario.instructions.forEach((inst, i) => {
+    html += `<div class="cell label">${inst}</div>`;
+    for (let c = 0; c < totalCycles; c++) {
+      const stage = scenario.schedule[i][c];
+      const cur = (c + 1) === state.cycle;
+      const future = (c + 1) > state.cycle;
+      let cls = 'cell';
+      let txt = '';
+      if (!stage) {
+        cls += ' empty';
+        txt = '';
+      } else if (stage === 'stall') {
+        cls += ' s-stall';
+        txt = 'stall';
+      } else if (stage === 'flush') {
+        cls += ' s-flush';
+        txt = '×';
+      } else {
+        cls += ' s-' + stage;
+        txt = stage;
+      }
+      if (cur) cls += ' current';
+      else if (future) cls += ' future';
+      const stageDesc = {
+        IF: '取指：从指令Cache读指令',
+        ID: '译码：读寄存器堆、判断分支',
+        EX: '执行：ALU运算/算地址',
+        MEM: '访存：读写数据Cache',
+        WB: '写回：结果写回寄存器堆'
+      };
+      let tip = '';
+      if (stageDesc[stage]) {
+        tip = `${scenario.instructions[i].trim()} · T${c+1} ${stage}: ${stageDesc[stage]}`;
+      } else if (stage === 'stall') {
+        tip = `${scenario.instructions[i].trim()} · T${c+1} 暂停：等待资源/数据`;
+      } else if (stage === 'flush') {
+        tip = `${scenario.instructions[i].trim()} · T${c+1} 冲刷：分支预测失败`;
+      }
+      html += `<div class="${cls}" data-tip="${tip}">${txt}</div>`;
+    }
+  });
+
+  html += `</div></div>`;
+  wrap.innerHTML = html;
+}
+
+/* ========== 渲染当前 tab 的所有时空图 ========== */
+function renderAll() {
+  const wrap = document.getElementById('gridsWrap');
+  const title = document.getElementById('gridPanelTitle');
+  const subTabs = document.getElementById('subTabs');
+
+  if (state.tab === 'structural') {
+    title.textContent = '结构冒险演示';
+    subTabs.style.display = 'none';
+    wrap.className = 'grids-wrap';
+    wrap.innerHTML = '<div id="gridSingle"></div>';
+    renderGrid(scenarios.structural, 'gridSingle', '单端口存储器：IF 与 MEM 冲突');
+  } else if (state.tab === 'data') {
+    title.textContent = '数据冒险演示（无旁路 vs 有旁路 对比）';
+    subTabs.style.display = 'none';
+    wrap.className = 'grids-wrap compare';
+    wrap.innerHTML = '<div id="gridNoFwd"></div><div id="gridFwd"></div>';
+    renderGrid(scenarios.data_no_fwd, 'gridNoFwd', '无旁路：插入 2 拍 stall');
+    renderGrid(scenarios.data_fwd,    'gridFwd',    '有旁路：EX→EX 转发，零 stall');
+  } else if (state.tab === 'control') {
+    title.textContent = '控制冒险演示';
+    subTabs.style.display = 'flex';
+    wrap.className = 'grids-wrap';
+    wrap.innerHTML = '<div id="gridCtrl"></div>';
+    renderGrid(scenarios[state.sub], 'gridCtrl', scenarios[state.sub].title);
+  }
+
+  renderMetrics();
+  renderDesc();
+  updateInfo();
+  renderBanner();
+}
+
+/* ========== 渲染性能指标 ==========
+ * 公式：
+ *   理论总周期数 = k + n - 1  （无 stall）
+ *   实际总周期数 = schedule 列数
+ *   吞吐率 TP = n / 实际周期数  （理想 = 1）
+ *   加速比 S = (n*k) / 实际周期数
+ *   效率  E = n / 实际周期数  (= TP，因 k 固定)
+ */
+function renderMetrics() {
+  const wrap = document.getElementById('metrics');
+  const sc = getCurrentScenario();
+  // 数据冒险并排时，使用无旁路场景作为主要展示对象（更体现代价）
+  const scen = sc || scenarios.data_no_fwd;
+  const n = scen.instructions.length;
+  const totalCycles = scen.schedule[0].length;
+  const theoryCycles = K + n - 1;
+  const stallCycles = totalCycles - theoryCycles;
+  const TP = (n / totalCycles).toFixed(3);
+  const TP_theory = (n / theoryCycles).toFixed(3);
+  const S = (n * K / totalCycles).toFixed(3);
+  const S_theory = (n * K / theoryCycles).toFixed(3);
+  const E = (n / totalCycles).toFixed(3);
+  const E_theory = (n / theoryCycles).toFixed(3);
+
+  wrap.innerHTML = `
+    <div class="metric">
+      <div class="metric-label">指令数 n</div>
+      <div class="metric-value">${n}</div>
+      <div class="metric-formula">参与流水线的指令条数</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">流水线级数 k</div>
+      <div class="metric-value">${K}</div>
+      <div class="metric-formula">IF/ID/EX/MEM/WB = 5</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">理论总周期数</div>
+      <div class="metric-value">${theoryCycles}</div>
+      <div class="metric-formula">k + n - 1 (无 stall)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">实际总周期数</div>
+      <div class="metric-value">${totalCycles}</div>
+      <div class="metric-formula">含 stall/flush</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">stall 拍数</div>
+      <div class="metric-value" style="color:#ef4444">${stallCycles >= 0 ? stallCycles : 0}</div>
+      <div class="metric-formula">实际 - 理论</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">吞吐率 TP（实际）</div>
+      <div class="metric-value">${TP}</div>
+      <div class="metric-formula">理论 ${TP_theory}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">加速比 S（实际）</div>
+      <div class="metric-value">${S}</div>
+      <div class="metric-formula">理论 ${S_theory}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">效率 E（实际）</div>
+      <div class="metric-value">${E}</div>
+      <div class="metric-formula">理论 ${E_theory}</div>
+    </div>
+  `;
+}
+
+/* ========== 渲染说明区 ========== */
+function renderDesc() {
+  const sc = getCurrentScenario();
+  const scen = sc || scenarios.data_no_fwd;
+  // 数据冒险 tab 合并显示两个说明
+  let html = scen.desc;
+  if (state.tab === 'data') {
+    html = scenarios.data_no_fwd.desc + '<hr style="border-color:#475569;margin:10px 0">' + scenarios.data_fwd.desc;
+  }
+  // 通用公式区
+  html += `
+    <h3>流水线性能指标公式</h3>
+    <div class="formula">理论总周期数：T_理论 = k + n - 1   （k 级、n 条指令、无 stall）</div>
+    <div class="formula">实际总周期数：T_实际 = k + n - 1 + stall 拍数</div>
+    <div class="formula">吞吐率：TP = n / T   （条/周期，理想值趋近 1）</div>
+    <div class="formula">加速比：S = (n × k) / T   （vs 不用流水线时 n×k 个周期）</div>
+    <div class="formula">效率：  E = (n × k) / (k × T) = n / T = TP   （流水线设备利用率）</div>
+    <h3>三类冒险总结</h3>
+    <ul>
+      <li><strong>结构冒险</strong>：资源冲突 → 资源重复 / 分离 Cache / 暂停</li>
+      <li><strong>数据冒险</strong>：数据相关（RAW/WAR/WAW） → 旁路转发 / 暂停 / 编译器调度</li>
+      <li><strong>控制冒险</strong>：转移指令 → 暂停冲刷 / 分支预测 / 延迟分支</li>
+    </ul>
+  `;
+  document.getElementById('desc').innerHTML = html;
+}
+
+/* ========== 更新进度信息 ========== */
+function renderBanner() {
+  const banner = document.getElementById('currentBanner');
+  const sc = getCurrentScenario();
+  if (!sc || state.cycle === 0) { banner.style.display = 'none'; return; }
+  banner.style.display = 'flex';
+  // 找出当前周期在工作的所有指令和阶段
+  let active = [];
+  sc.instructions.forEach((inst, i) => {
+    const stage = sc.schedule[i][state.cycle - 1];
+    if (stage && stage !== 'stall' && stage !== 'flush' && stage !== '') {
+      active.push({inst: inst.trim(), stage: stage});
+    }
+  });
+  if (active.length === 0) {
+    banner.innerHTML = '<span class="banner-label">当前 T' + state.cycle + '：</span><span class="banner-desc">流水线空闲或stall周期</span>';
+    return;
+  }
+  const stageColors = {IF:'#60a5fa', ID:'#34d399', EX:'#fbbf24', MEM:'#fb923c', WB:'#c084fc'};
+  let items = active.map(a =>
+    `<span style="color:${stageColors[a.stage]||'#fff'}">${a.inst} <b>[${a.stage}]</b></span>`
+  ).join(' &nbsp;|&nbsp; ');
+  banner.innerHTML = `<span class="banner-label">⏱ T${state.cycle}:</span> ${items}`;
+}
+
+function updateInfo() {
+  const sc = getCurrentScenario();
+  const scen = sc || scenarios.data_no_fwd;
+  const total = scen.schedule[0].length;
+  document.getElementById('infoLine').innerHTML =
+    `当前周期：<span class="hl">${state.cycle}</span> / 总周期数：<span class="hl">${total}</span>` +
+    (state.playing ? ' （自动播放中）' : '');
+}
+
+/* ========== 单步推进 ========== */
+function stepForward() {
+  const sc = getCurrentScenario();
+  const scen = sc || scenarios.data_no_fwd;
+  const total = scen.schedule[0].length;
+  if (state.cycle >= total) {
+    // 数据冒险并排时，使用无旁路场景的总周期数（更长那个）
+    if (state.tab === 'data') {
+      const t1 = scenarios.data_no_fwd.schedule[0].length;
+      const t2 = scenarios.data_fwd.schedule[0].length;
+      const maxT = Math.max(t1, t2);
+      if (state.cycle < maxT) {
+        state.cycle++;
+        renderAll();
+        return;
+      }
+    }
+    pause();
+    return;
+  }
+  state.cycle++;
+  renderAll();
+}
+
+/* ========== 自动播放控制 ========== */
+function play() {
+  if (state.playing) { pause(); return; }
+  state.playing = true;
+  document.getElementById('btnPlay').textContent = '暂停 ⏸';
+  state.timer = setInterval(stepForward, state.speed);
+  updateInfo();
+}
+function pause() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('btnPlay').textContent = '自动播放';
+  updateInfo();
+}
+
+/* ========== 重置 ========== */
+function reset() {
+  pause();
+  state.cycle = 0;
+  renderAll();
+}
+
+/* ========== 事件绑定 ========== */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    state.tab = t.dataset.tab;
+    pause();
+    state.cycle = 0;
+    renderAll();
+  });
+});
+document.querySelectorAll('.sub-tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.sub-tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    state.sub = t.dataset.sub;
+    pause();
+    state.cycle = 0;
+    renderAll();
+  });
+});
+document.getElementById('btnStep').addEventListener('click', () => {
+  pause();
+  stepForward();
+});
+document.getElementById('btnPlay').addEventListener('click', play);
+document.getElementById('btnReset').addEventListener('click', reset);
+document.getElementById('speed').addEventListener('input', e => {
+  state.speed = parseInt(e.target.value);
+  document.getElementById('speedVal').textContent = state.speed + 'ms';
+  if (state.playing) {
+    clearInterval(state.timer);
+    state.timer = setInterval(stepForward, state.speed);
+  }
+});
+
+/* ========== 初始化 ========== */
+renderAll();
+</script>
+</body>
+</html>
